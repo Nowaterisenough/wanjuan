@@ -25,7 +25,7 @@ class BooksAdapterList2(
     private val fragment: Fragment,
     private val callBack: CallBack,
     private val lifecycle: Lifecycle
-) : BaseBooksAdapter<ItemBookshelfList2Binding>(context, callBack) {
+) : BaseBooksAdapter<ItemBookshelfList2Binding>(context, callBack, compact = true) {
 
     override fun getViewBinding(parent: ViewGroup): ItemBookshelfList2Binding {
         return ItemBookshelfList2Binding.inflate(inflater, parent, false)

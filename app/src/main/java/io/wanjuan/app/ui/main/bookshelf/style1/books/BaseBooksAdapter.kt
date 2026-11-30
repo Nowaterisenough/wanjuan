@@ -12,7 +12,7 @@ import io.wanjuan.app.base.adapter.ItemViewHolder
 import io.wanjuan.app.data.entities.Book
 import io.wanjuan.app.help.book.isUpError
 
-abstract class BaseBooksAdapter<VB : ViewBinding>(context: Context, private val seriesCallback: CallBack, private val grid: Boolean = false) :
+abstract class BaseBooksAdapter<VB : ViewBinding>(context: Context, private val seriesCallback: CallBack, private val grid: Boolean = false, private val compact: Boolean = false) :
     DiffRecyclerAdapter<Any, VB>(context) {
 
     override val keepScrollPosition = true
@@ -80,12 +80,16 @@ abstract class BaseBooksAdapter<VB : ViewBinding>(context: Context, private val 
 
     // Distinct types also keep the grid and list series cards apart in the shared holder pools.
     override fun getItemViewType(position: Int): Int = if (getItem(position) is BookSeries) {
-        if (grid) 3 else 2
+        when {
+            grid -> 3
+            compact -> 4
+            else -> 2
+        }
     } else 0
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ItemViewHolder {
         if (viewType == 0) return super.onCreateViewHolder(parent, viewType)
-        val view = SeriesShelfView(context, grid)
+        val view = SeriesShelfView(context, grid, compact)
         return ItemViewHolder(ViewBinding { view })
     }
 

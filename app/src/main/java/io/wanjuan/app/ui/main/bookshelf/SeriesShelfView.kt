@@ -2,8 +2,7 @@ package io.wanjuan.app.ui.main.bookshelf
 
 import android.content.Context
 import android.graphics.Color
-import android.graphics.Matrix
-import android.graphics.RectF
+import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
 import android.util.TypedValue
@@ -21,37 +20,50 @@ import io.wanjuan.app.data.entities.Book
 import io.wanjuan.app.lib.theme.primaryTextColor
 import io.wanjuan.app.ui.widget.image.CoverImageView
 import io.wanjuan.app.utils.dpToPx
+import kotlin.math.abs
+import kotlin.math.acos
+import kotlin.math.atan2
 import kotlin.math.ceil
+import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
-internal class SeriesShelfView(context: Context, grid: Boolean) : LinearLayout(context) {
-    private val covers = SeriesCoverStack(context)
+internal class SeriesShelfView(context: Context, grid: Boolean, compact: Boolean = false) : LinearLayout(context) {
+    private val gutter = 2 * resources.getDimensionPixelSize(R.dimen.bookshelf_grid_cover_spacing)
+    private val titleSpacing = resources.getDimensionPixelSize(R.dimen.bookshelf_grid_title_spacing)
+    private val covers = SeriesCoverStack(context, gutter, grid, titleSpacing / 2)
     private val count = TextView(context)
     private val title = TextView(context)
 
     init {
         orientation = if (grid) VERTICAL else HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-        val padding = (if (grid) 8 else 12).dpToPx()
-        setPadding(padding, 6.dpToPx(), padding, 6.dpToPx())
+        gravity = if (grid) Gravity.TOP else Gravity.CENTER_VERTICAL
         isFocusable = true
         setBackgroundResource(R.drawable.bg_item_focused_on_tv)
         val selectable = TypedValue()
         context.theme.resolveAttribute(android.R.attr.selectableItemBackground, selectable, true)
         if (selectable.resourceId != 0) foreground = context.getDrawable(selectable.resourceId)
-        addView(covers, LayoutParams(if (grid) MATCH_PARENT else 76.dpToPx(), WRAP_CONTENT))
+        val listWidth = if (compact) R.dimen.bookshelf_compact_cover_width else R.dimen.bookshelf_list_cover_width
+        val stackWidth = if (grid) MATCH_PARENT else resources.getDimensionPixelSize(listWidth) + 2 * (gutter + covers.sideSpace)
+        addView(covers, LayoutParams(stackWidth, WRAP_CONTENT))
         val caption = LinearLayout(context).apply {
-            gravity = Gravity.CENTER_VERTICAL
+            gravity = if (grid) Gravity.TOP else Gravity.CENTER_VERTICAL
+            if (grid) setPadding(gutter / 2, 0, gutter / 2, 0)
         }
         title.apply {
             setTextColor(context.primaryTextColor)
-            textSize = if (grid) 12f else 16f
+            if (grid) {
+                includeFontPadding = false
+                setTextSize(TypedValue.COMPLEX_UNIT_PX, resources.getDimensionPixelSize(R.dimen.bookshelf_grid_title_size).toFloat())
+            } else textSize = 16f
             maxLines = 2
             ellipsize = TextUtils.TruncateAt.END
         }
         caption.addView(title, LayoutParams(WRAP_CONTENT, WRAP_CONTENT, 1f))
         count.apply {
             setTextColor(context.getColor(R.color.tv_text_summary))
+            if (grid) includeFontPadding = false
             textSize = 11f
             isSingleLine = true
         }
@@ -59,9 +71,20 @@ internal class SeriesShelfView(context: Context, grid: Boolean) : LinearLayout(c
         addView(caption, LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
             if (grid) {
                 gravity = Gravity.CENTER_HORIZONTAL
-                topMargin = 4.dpToPx()
-            } else marginStart = 12.dpToPx()
+                topMargin = titleSpacing - titleSpacing / 2
+            } else marginStart = 4.dpToPx()
         })
+    }
+
+    /** The rotated corners can use the grid decoration without changing the size of a book. */
+    fun useGridSideMargins(offsets: Rect) {
+        val margin = minOf(offsets.left, offsets.right)
+        if (covers.sideSpace != margin) {
+            covers.sideSpace = margin
+            covers.requestLayout()
+        }
+        offsets.left -= margin
+        offsets.right -= margin
     }
 
     fun bind(series: BookSeries, click: () -> Unit, longClick: () -> Unit) {
@@ -75,36 +98,22 @@ internal class SeriesShelfView(context: Context, grid: Boolean) : LinearLayout(c
 }
 
 /** Keep the first volume legible and reveal the next two covers on either side. */
-private class SeriesCoverStack(context: Context) : ViewGroup(context) {
-    // Positions and sizes are relative to the width of the upright front cover.
-    private class Layer(val centerX: Float, val centerY: Float, val width: Float, val tilt: Float) {
-        private val height = width * 4f / 3f
-        val bounds = RectF(centerX - width / 2, centerY - height / 2,
-            centerX + width / 2, centerY + height / 2).also { rect ->
-            Matrix().apply { setRotate(tilt, centerX, centerY) }.mapRect(rect)
-        }
-    }
-
-    private companion object {
-        val layers = listOf(
-            Layer(0f, 0f, 1f, 0f),
-            Layer(-0.29f, -0.13f, 0.90f, -9f),
-            Layer(0.34f, 0.10f, 0.84f, 5f)
-        )
-    }
-
-    private val covers = List(layers.size) { CoverImageView(context) }
-    private val inset = 4.dpToPx()
-    private val stackBounds = RectF()
+private class SeriesCoverStack(context: Context, private val gutter: Int, private val grid: Boolean,
+                               private val titleSpace: Int) : ViewGroup(context) {
+    var sideSpace = if (grid) 0 else 3.dpToPx()
+    private val covers = List(3) { CoverImageView(context) }
+    private val lift = floatArrayOf(0f, 0.13f, 0.05f)
+    private val centers = FloatArray(covers.size)
+    private var stackTop = 0f
+    private var stackBottom = 0f
+    private val edgeInset = 1.dpToPx()
     private var visibleCount = 0
-    private var frontWidth = 0f
 
     init {
         for (index in covers.indices.reversed()) {
             val cover = covers[index]
-            cover.rotation = layers[index].tilt
             cover.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            cover.elevation = (if (index == 0) 2f else 1f) * resources.displayMetrics.density
+            if (index == 0) cover.elevation = 2f * resources.displayMetrics.density
             cover.foreground = GradientDrawable().apply {
                 setColor(if (index == 0) Color.TRANSPARENT else 0x18000000)
                 setStroke(1.dpToPx(), 0x20000000)
@@ -124,30 +133,59 @@ private class SeriesCoverStack(context: Context) : ViewGroup(context) {
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val width = MeasureSpec.getSize(widthMeasureSpec)
-        stackBounds.setEmpty()
-        for (index in 0 until visibleCount) stackBounds.union(layers[index].bounds)
-        if (stackBounds.isEmpty) {
-            setMeasuredDimension(width, 0)
-            return
-        }
-        frontWidth = (width - 2 * inset).coerceAtLeast(0) / stackBounds.width()
+        val singleWidth = (width - 2 * (gutter + sideSpace)).coerceAtLeast(0)
+        val coverWidth = if (grid) (singleWidth * 0.94f).roundToInt() else singleWidth
+        val coverWidthSpec = MeasureSpec.makeMeasureSpec(coverWidth, MeasureSpec.EXACTLY)
+        for (index in 0 until visibleCount) covers[index].measure(coverWidthSpec, heightMeasureSpec)
+
+        val h = covers.first().measuredHeight.toDouble()
+        val w = coverWidth.toDouble()
+        val room = (width - 2 * edgeInset).coerceAtLeast(coverWidth)
+        // Solve w*cos(angle) + h*sin(angle) = room for the largest tilt that fits this cell.
+        val diagonal = hypot(w, h)
+        val maxAngle = if (diagonal > 0) {
+            Math.toDegrees(atan2(h, w) - acos((room / diagonal).coerceIn(0.0, 1.0))).toFloat()
+        } else 0f
+        // Borrow part of the caption gap while keeping its baseline at the ordinary book's height.
+        val gridSlotHeight = singleWidth * 4 / 3 + gutter + titleSpace
+        val heightLimit = if (grid && diagonal > 0) {
+            Math.toDegrees(atan2(w, h) - acos((gridSlotHeight / diagonal).coerceIn(0.0, 1.0))).toFloat()
+        } else 24f
+        val tilt = minOf(maxAngle, heightLimit).coerceIn(0f, 24f)
+        stackTop = 0f
+        stackBottom = 0f
         for (index in 0 until visibleCount) {
-            val coverWidth = (frontWidth * layers[index].width).roundToInt()
-            covers[index].measure(MeasureSpec.makeMeasureSpec(coverWidth, MeasureSpec.EXACTLY), heightMeasureSpec)
+            val cover = covers[index]
+            cover.rotation = when (index) {
+                1 -> -tilt
+                2 -> tilt * 2f / 3f
+                else -> 0f
+            }
+            val radians = Math.toRadians(abs(cover.rotation).toDouble())
+            val halfHeight = ((h * cos(radians) + w * sin(radians)) / 2).toFloat()
+            val center = -coverWidth * lift[index]
+            if (grid) {
+                val maxCenter = (gridSlotHeight - halfHeight).coerceAtLeast(halfHeight)
+                centers[index] = (gridSlotHeight - h.toFloat() / 2f + center).coerceIn(halfHeight, maxCenter)
+                continue
+            }
+            centers[index] = center
+            stackTop = minOf(stackTop, center - halfHeight)
+            stackBottom = maxOf(stackBottom, center + halfHeight)
         }
-        val height = ceil(stackBounds.height() * frontWidth).toInt() + 2 * inset
+        val height = if (grid) gridSlotHeight else maxOf(singleWidth * 4 / 3 + 2 * gutter, ceil(stackBottom - stackTop).toInt() + gutter)
         setMeasuredDimension(width, resolveSize(height, heightMeasureSpec))
     }
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
-        val originX = width / 2f - stackBounds.centerX() * frontWidth
-        val originY = height / 2f - stackBounds.centerY() * frontWidth
+        val originY = if (grid) 0f else (height - stackTop - stackBottom) / 2f
         for (index in 0 until visibleCount) {
             val cover = covers[index]
-            val layer = layers[index]
-            val left = (originX + layer.centerX * frontWidth - cover.measuredWidth / 2f).roundToInt()
-            val top = (originY + layer.centerY * frontWidth - cover.measuredHeight / 2f).roundToInt()
-            cover.layout(left, top, left + cover.measuredWidth, top + cover.measuredHeight)
+            val w = cover.measuredWidth
+            val h = cover.measuredHeight
+            val left = (width - w) / 2
+            val top = (originY + centers[index] - h / 2f).roundToInt()
+            cover.layout(left, top, left + w, top + h)
         }
     }
 }

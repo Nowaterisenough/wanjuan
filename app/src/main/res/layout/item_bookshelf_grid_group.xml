@@ -63,14 +63,14 @@
             android:id="@+id/tv_name"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
+            android:layout_marginTop="@dimen/bookshelf_grid_title_spacing"
             android:ellipsize="end"
             android:gravity="top|center_horizontal"
             android:includeFontPadding="false"
             android:lines="2"
             android:text="@string/book_name"
             android:textColor="@color/primaryText"
-            android:textSize="12sp"
+            android:textSize="@dimen/bookshelf_grid_title_size"
             tools:ignore="RtlHardcoded,RtlSymmetry" />
 
     </LinearLayout>

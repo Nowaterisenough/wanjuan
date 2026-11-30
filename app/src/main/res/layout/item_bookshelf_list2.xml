@@ -13,7 +13,7 @@
 
     <io.wanjuan.app.ui.widget.image.BookshelfCoverImageView
         android:id="@+id/iv_cover"
-        android:layout_width="48dp"
+        android:layout_width="@dimen/bookshelf_compact_cover_width"
         android:layout_height="64dp"
         android:layout_marginStart="8dp"
         android:layout_marginBottom="4dp"

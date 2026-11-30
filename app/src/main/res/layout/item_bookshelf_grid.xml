@@ -16,10 +16,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:paddingTop="4dp"
-        android:paddingBottom="4dp"
-        android:paddingLeft="4dp"
-        android:paddingRight="4dp"
+        android:padding="@dimen/bookshelf_grid_cover_spacing"
         android:scrollbars="none"
         app:layout_constraintTop_toTopOf="parent">
 
@@ -32,7 +29,7 @@
                 android:id="@+id/iv_cover"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_margin="4dp"
+                android:layout_margin="@dimen/bookshelf_grid_cover_spacing"
                 android:scaleType="centerCrop"
                 android:scrollbars="none"
                 android:src="@drawable/image_cover_default"
@@ -82,7 +79,7 @@
             android:id="@+id/tv_name"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
+            android:layout_marginTop="@dimen/bookshelf_grid_title_spacing"
             android:ellipsize="end"
             android:gravity="top|center_horizontal"
             android:includeFontPadding="false"
@@ -90,7 +87,7 @@
             android:scrollbars="none"
             android:text="@string/book_name"
             android:textColor="@color/primaryText"
-            android:textSize="12sp"
+            android:textSize="@dimen/bookshelf_grid_title_size"
             tools:ignore="RtlHardcoded,RtlSymmetry" />
 
     </LinearLayout>

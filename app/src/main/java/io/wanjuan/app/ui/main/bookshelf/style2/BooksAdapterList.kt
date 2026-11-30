@@ -25,7 +25,7 @@ class BooksAdapterList(context: Context, callBack: CallBack) :
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
         return when (viewType) {
-            2 -> object : RecyclerView.ViewHolder(SeriesShelfView(context, grid = false)) {}
+            2 -> object : RecyclerView.ViewHolder(SeriesShelfView(context, grid = false, compact = AppConfig.bookshelfLayout == 1)) {}
             1 -> GroupViewHolder(ItemBookshelfListGroupBinding.inflate(inflater, parent, false))
             else -> {
                 if (AppConfig.bookshelfLayout == 0) { BookViewHolder(ItemBookshelfListBinding.inflate(inflater, parent, false)) }

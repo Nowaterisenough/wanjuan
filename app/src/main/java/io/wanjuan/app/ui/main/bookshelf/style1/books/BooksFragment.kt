@@ -31,6 +31,7 @@ import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.sync.SyncManager
 import io.wanjuan.app.ui.book.info.BookInfoActivity
 import io.wanjuan.app.ui.main.bookshelf.BookSeries
+import io.wanjuan.app.ui.main.bookshelf.SeriesShelfView
 import io.wanjuan.app.ui.main.bookshelf.ShelfSeries
 import io.wanjuan.app.ui.main.bookshelf.showSeries
 import io.wanjuan.app.ui.main.MainViewModel
@@ -177,6 +178,7 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books),
                             outRect.set(bookshelfMargin, bookshelfMargin, bookshelfMargin, bookshelfMargin)
                         }
                     }
+                    (view as? SeriesShelfView)?.useGridSideMargins(outRect)
                 } else {
                     when (position) {
                         0 -> {
