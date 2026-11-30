@@ -49,7 +49,7 @@ class DeltaEngine(
             if (value == null && !local.canDelete(id)) {
                 val replaced = id.objectType == SyncObjectType.Book && previous.observedJson != null &&
                     current.any { (other, json) -> other.objectType == SyncObjectType.Book && other != id &&
-                        DeltaCodec.sameBookTitle(previous.observedJson, json) }
+                        DeltaCodec.isSourceReplacement(previous.observedJson, json) }
                 if (!replaced) continue
             }
             val explicitDelete = id in deletions && !(previous.pendingCreate && previous.remoteJson == null && previous.inFlightChange == null)
@@ -263,9 +263,16 @@ class DeltaEngine(
                     }
                     val acknowledged = old.pendingId == change.id
                     val discardEdit = change.delete && old.pendingId != null && !old.pendingCreate && !old.pendingDelete
-                    var pendingId = old.pendingId?.takeUnless { acknowledged || discardEdit }
                     val flightAcknowledged = flight?.id == change.id
-                    val remainingFlight = old.inFlightChange.takeUnless { flightAcknowledged || discardEdit }
+                    // A delete targeting the previous shelf membership cannot remove a new membership.
+                    // Keep a newer local undo when replaying our own create after a lost acknowledgement.
+                    val restoredBook = change.type == SyncObjectType.Book && change.create && !change.delete &&
+                        old.remoteJson == null && !flightAcknowledged
+                    val obsoleteDelete = restoredBook && old.pendingDelete
+                    var pendingId = old.pendingId?.takeUnless { acknowledged || discardEdit || obsoleteDelete }
+                    val remainingFlight = old.inFlightChange.takeUnless {
+                        flightAcknowledged || discardEdit || (restoredBook && flight?.delete == true)
+                    }
                     var desired = when {
                         pendingId == null -> cloud
                         old.pendingDelete -> null

@@ -1,7 +1,7 @@
 package io.wanjuan.app.sync.delta
 
-import io.wanjuan.app.constant.BookType
 import io.wanjuan.app.data.AppDatabase
+import io.wanjuan.app.help.book.isLocal
 import io.wanjuan.app.help.book.isNotShelf
 import io.wanjuan.app.sync.*
 import io.wanjuan.app.sync.local.SyncDeltaCursor
@@ -47,7 +47,8 @@ class RoomDeltaLocal(
     override fun canDelete(identity: SyncIdentity): Boolean {
         if (identity.objectType != SyncObjectType.Book) return true
         if (db.syncOutboxDao.latestForObject(identity.objectType, identity.objectId)?.operation == "delete") return true
-        return db.bookDao.all.any { SyncIds.bookId(it) == identity.objectId && it.type and BookType.notShelf != 0 }
+        // A local file can have a temporary reader row on a device that has never shelved it.
+        return db.bookDao.all.any { !it.isLocal && it.isNotShelf && SyncIds.bookId(it) == identity.objectId }
     }
 
     override fun consumeLegacyQueue() = db.syncOutboxDao.deleteAll()

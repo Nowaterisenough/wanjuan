@@ -323,6 +323,21 @@ class TestDeltaEngine {
         assertEquals("readded", book(a).customTag)
     }
 
+    @Test fun interruptedOfflineDeleteCannotRemoveARestoredBookOnRefresh() = runBlocking {
+        val remote = Remote(); val phone = Local(); val tablet = Local()
+        val a = engine(phone, remote); val b = engine(tablet, remote)
+        phone.values[id] = content(); a.flush(); b.pull()
+        tablet.values.remove(id)
+        remote.beforeCas = { throw IOException("Disconnected before publication") }
+        assertTrue(runCatching { b.flush() }.isFailure)
+        phone.values.remove(id); a.flush()
+        phone.values[id] = content(tag = "restored"); a.flush()
+        val restarted = engine(tablet, remote)
+        restarted.pull(); assertEquals(0, restarted.flush().uploaded)
+        a.pull(); assertEquals("restored", book(phone).customTag)
+        assertEquals(phone.values, tablet.values)
+    }
+
     @Test fun lostPublishAcknowledgementDoesNotPublishSameEditTwice() = runBlocking {
         val remote = Remote(); val local = Local(); val engine = engine(local, remote)
         local.values[id] = content()

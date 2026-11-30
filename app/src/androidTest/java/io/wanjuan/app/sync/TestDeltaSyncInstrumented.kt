@@ -439,6 +439,39 @@ class TestDeltaSyncInstrumented {
         assertEquals(0, a.engine.flush().uploaded)
     }
 
+    @Test fun refreshRestoresLocalSeriesFromPreviewWithoutDeletingCloudBooks() = runBlocking {
+        val phone = replica(); val tablet = replica()
+        val books = (1..12).map { n -> Book(bookUrl = "wanjuan-library://fixture/series/$n.txt",
+            origin = BookType.localTag, originName = "$n.txt", name = "Volume $n", seriesName = "Series",
+            type = BookType.text or BookType.local, durChapterIndex = n) }
+        phone.db.bookDao.insert(*books.toTypedArray()); phone.engine.flush(); tablet.engine.pull()
+        for (book in tablet.db.bookDao.all) tablet.db.bookDao.update(book.copy(type = book.type or BookType.notShelf))
+        tablet.engine.pull(); tablet.engine.flush(); phone.engine.pull()
+        for (device in listOf(phone, tablet)) {
+            assertEquals(12, device.db.bookDao.all.size)
+            for (book in device.db.bookDao.all) {
+                assertEquals(0, book.type and BookType.notShelf)
+                assertEquals("Series", book.seriesName)
+                assertEquals(books.single { it.bookUrl == book.bookUrl }.durChapterIndex, book.durChapterIndex)
+            }
+        }
+        val book = tablet.db.bookDao.getBook(books.first().bookUrl)!!
+        assertTrue(tablet.books.deleteLocalBook(book)); tablet.engine.flush(); phone.engine.pull()
+        assertNull(phone.db.bookDao.getBook(book.bookUrl))
+    }
+
+    @Test fun sameTitleLocalCopyCannotRemoveTheCloudOriginalOnRefresh() = runBlocking {
+        val phone = replica(); val tablet = replica()
+        val original = Book(bookUrl = "wanjuan-library://fixture/volume.txt", origin = BookType.localTag,
+            name = "Volume", originName = "volume.txt", type = BookType.text or BookType.local)
+        phone.db.bookDao.insert(original); phone.engine.flush(); tablet.engine.pull()
+        tablet.db.bookDao.insert(original.copy(bookUrl = "content://documents/volume.txt"))
+        tablet.engine.pull(); tablet.engine.flush(); phone.engine.pull()
+        assertNotNull(phone.db.bookDao.getBook(original.bookUrl))
+        val fresh = replica(); fresh.engine.pull()
+        assertNotNull(fresh.db.bookDao.getBook(original.bookUrl))
+    }
+
     @Test fun replacingBookUrlDeletesOldIdentityWithoutLosingTheNewBook() = runBlocking {
         val a = replica(); val b = replica()
         val old = Book(bookUrl = "old", origin = "source", name = "Book", author = "Author")

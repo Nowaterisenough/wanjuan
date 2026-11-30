@@ -81,10 +81,14 @@ object DeltaCodec {
     fun isEmptyOrder(type: String, json: String): Boolean =
         type in orderTypes && decode<SyncOrderPayload>(json).items.isEmpty()
 
-    fun sameBookTitle(first: String, second: String): Boolean {
+    fun isSourceReplacement(first: String, second: String): Boolean {
         val a = decode<SyncBookPayload>(first).book
+        // Distinct local file URIs can identify independent copies of the same title.
+        fun isLocal(book: SyncBook) = book.type and BookType.local != 0 || book.origin == BookType.localTag ||
+            book.origin.startsWith("${BookType.localTag}::") || book.origin.startsWith(BookType.webDavTag)
+        if (isLocal(a)) return false
         val b = decode<SyncBookPayload>(second).book
-        return a.name.isNotBlank() && a.name == b.name && a.author == b.author
+        return !isLocal(b) && a.name.isNotBlank() && a.name == b.name && a.author == b.author
     }
 
     fun fields(type: String, before: String?, after: String): List<DeltaField> {
