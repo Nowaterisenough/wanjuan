@@ -6,6 +6,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -14,7 +15,6 @@ import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
-import android.content.pm.ServiceInfo
 import io.wanjuan.app.R
 import io.wanjuan.app.constant.AppLog
 import io.wanjuan.app.constant.NotificationId
@@ -25,30 +25,27 @@ import kotlinx.coroutines.Job
 class BookshelfRefreshService : Service() {
     companion object {
         private const val CHANNEL_ID = "bookshelf_refresh"
-        private const val WAKE_LOCK_TIMEOUT = 10 * 60 * 1000L
+        private const val MAX_REFRESH_MILLIS = 10 * 60 * 1000L
         private val mainHandler = Handler(Looper.getMainLooper())
-        // All access is on the main thread. Completed jobs may precede service creation.
-        private val tasks = linkedSetOf<Job>()
+        // Jobs share one start request until onStartCommand takes ownership on the main thread.
+        private val pendingTasks = linkedSetOf<Job>()
         private var instance: BookshelfRefreshService? = null
         private var progress = ""
 
         fun track(context: Context, task: Job) {
             check(Looper.myLooper() == Looper.getMainLooper())
-            if (task.isCompleted || !tasks.add(task)) return
-            try {
+            if (task.isCompleted || task.isCancelled) return
+            val service = instance
+            if (service != null && service.foreground) {
+                service.addTask(task)
+                return
+            }
+            if (pendingTasks.isEmpty()) {
                 ContextCompat.startForegroundService(
                     context, Intent(context, BookshelfRefreshService::class.java)
                 )
-            } catch (error: Exception) {
-                tasks.remove(task)
-                throw error
             }
-            task.invokeOnCompletion {
-                mainHandler.post {
-                    tasks.remove(task)
-                    instance?.stopIfFinished()
-                }
-            }
+            pendingTasks.add(task)
         }
 
         fun updateProgress(message: String) {
@@ -59,10 +56,13 @@ class BookshelfRefreshService : Service() {
         }
     }
 
-    private val ownedTasks = linkedSetOf<Job>()
+    private val tasks = linkedSetOf<Job>()
     private var wakeLock: PowerManager.WakeLock? = null
     private var foreground = false
-    private var lastStartId = 0
+    private val refreshTimeout = Runnable {
+        stopRefresh()
+        AppLog.put("书架后台刷新达到 10 分钟时限，已停止")
+    }
     private val notificationManager by lazy {
         getSystemService(NotificationManager::class.java)
     }
@@ -85,8 +85,8 @@ class BookshelfRefreshService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        lastStartId = startId
-        ownedTasks.addAll(tasks)
+        pendingTasks.forEach(::addTask)
+        pendingTasks.clear()
         try {
             // Even an already completed task must fulfil startForegroundService's contract.
             ServiceCompat.startForeground(
@@ -94,19 +94,20 @@ class BookshelfRefreshService : Service() {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0
             )
             foreground = true
-            if (tasks.isNotEmpty() && wakeLock?.isHeld != true) {
+            if (tasks.isEmpty()) {
+                stopRefresh()
+            } else if (wakeLock == null) {
+                mainHandler.postDelayed(refreshTimeout, MAX_REFRESH_MILLIS)
                 wakeLock = getSystemService(PowerManager::class.java).newWakeLock(
                     PowerManager.PARTIAL_WAKE_LOCK, "wanjuan:BookshelfRefresh"
                 ).apply {
                     setReferenceCounted(false)
-                    // Bound CPU protection if a source never returns; always release on completion.
-                    acquire(WAKE_LOCK_TIMEOUT)
+                    acquire(MAX_REFRESH_MILLIS)
                 }
             }
-            stopIfFinished()
         } catch (error: Exception) {
+            stopRefresh()
             AppLog.put("书架后台刷新服务启动失败", error)
-            cancelTasksAndStop()
         }
         // Never replay an in-memory UI request after process death.
         return START_NOT_STICKY
@@ -115,42 +116,43 @@ class BookshelfRefreshService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onTimeout(startId: Int, fgsType: Int) {
-        cancelTasksAndStop()
+        stopRefresh()
+        AppLog.put("系统已用尽后台同步时限，已停止书架刷新")
     }
 
     override fun onDestroy() {
-        mainHandler.removeCallbacks(updateNotification)
-        notificationPending = false
-        ownedTasks.forEach { it.cancel() }
-        ownedTasks.clear()
-        releaseWakeLock()
         if (instance === this) instance = null
+        releaseProtection()
+        tasks.forEach { it.cancel() }
+        tasks.clear()
         super.onDestroy()
     }
 
-    private fun stopIfFinished() {
-        if (tasks.any { !it.isCompleted }) return
+    private fun addTask(task: Job) {
+        if (task.isCompleted || task.isCancelled || !tasks.add(task)) return
+        task.invokeOnCompletion {
+            mainHandler.post { instance?.finishTask(task) }
+        }
+    }
+
+    private fun finishTask(task: Job) {
+        if (tasks.remove(task) && tasks.isEmpty() && foreground) stopRefresh()
+    }
+
+    private fun stopRefresh() {
+        // Meet Android's deadline before onDestroy runs any synchronous cancellation handlers.
+        stopSelf()
+        releaseProtection()
+    }
+
+    private fun releaseProtection() {
+        mainHandler.removeCallbacks(refreshTimeout)
         mainHandler.removeCallbacks(updateNotification)
         notificationPending = false
-        releaseWakeLock()
         if (foreground) {
             stopForeground(STOP_FOREGROUND_REMOVE)
             foreground = false
         }
-        stopSelfResult(lastStartId)
-    }
-
-    private fun cancelTasksAndStop() {
-        ownedTasks.forEach { it.cancel() }
-        mainHandler.removeCallbacks(updateNotification)
-        notificationPending = false
-        releaseWakeLock()
-        stopForeground(STOP_FOREGROUND_REMOVE)
-        foreground = false
-        stopSelf()
-    }
-
-    private fun releaseWakeLock() {
         wakeLock?.takeIf { it.isHeld }?.release()
         wakeLock = null
     }

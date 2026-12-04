@@ -2,9 +2,12 @@ package io.wanjuan.app.service
 
 import android.app.ActivityManager
 import android.app.NotificationManager
+import android.content.pm.ServiceInfo
+import android.os.ParcelFileDescriptor
 import android.os.PowerManager
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import io.wanjuan.app.constant.NotificationId
 import io.wanjuan.app.help.LifecycleHelp
@@ -12,8 +15,12 @@ import io.wanjuan.app.sync.SingleFlightSync
 import io.wanjuan.app.sync.startReadingProgressUpload
 import io.wanjuan.app.ui.about.AboutActivity
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -137,27 +144,70 @@ class TestBookshelfRefreshService {
     }
 
     @Test
+    @SdkSuppress(minSdkVersion = 35)
     fun systemTimeoutCancelsWorkAndReleasesWakeLock() = runBlocking {
         val scenario = ActivityScenario.launch(AboutActivity::class.java)
         val task = CompletableDeferred<Unit>()
+        val setting = "activity_manager data_sync_fgs_timeout_duration"
+        val previous = shell("device_config get $setting")
         try {
+            shell("device_config put $setting 3000")
             withContext(Dispatchers.Main) { BookshelfRefreshService.track(context, task) }
             awaitForeground()
             val lock = currentWakeLock()
-            withContext(Dispatchers.Main) { service()!!.onTimeout(1, 1) }
+            val lockHeldAtCancellation = CompletableDeferred<Boolean>()
+            task.invokeOnCompletion { lockHeldAtCancellation.complete(lock.isHeld) }
+            goHome()
             awaitStopped()
             assertTrue(task.isCancelled)
-            assertFalse(lock.isHeld)
+            assertFalse(withTimeout(5_000) { lockHeldAtCancellation.await() })
         } finally {
+            if (previous == "null") shell("device_config delete $setting")
+            else shell("device_config put $setting $previous")
             task.cancel()
             scenario.close()
         }
     }
 
-    private suspend fun goHome() {
-        instrumentation.uiAutomation.executeShellCommand("input keyevent KEYCODE_HOME").use {
-            java.io.FileInputStream(it.fileDescriptor).readBytes()
+    @Test
+    fun nextRefreshCanFinishWhileTimedOutWorkIsStillCleaningUp() = runBlocking {
+        val scenario = ActivityScenario.launch(AboutActivity::class.java)
+        val finishCleanup = CompletableDeferred<Unit>()
+        val oldTask = launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                awaitCancellation()
+            } finally {
+                withContext(NonCancellable) { finishCleanup.await() }
+            }
         }
+        val nextTask = CompletableDeferred<Unit>()
+        try {
+            withContext(Dispatchers.Main) { BookshelfRefreshService.track(context, oldTask) }
+            awaitForeground()
+            withContext(Dispatchers.Main) {
+                service()!!.onTimeout(1, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+                BookshelfRefreshService.track(context, nextTask)
+            }
+            awaitForeground()
+            nextTask.complete(Unit)
+            awaitStopped()
+            assertTrue(oldTask.isCancelled)
+            assertFalse(oldTask.isCompleted)
+            assertFalse(nextTask.isCancelled)
+        } finally {
+            oldTask.cancel()
+            finishCleanup.complete(Unit)
+            nextTask.cancel()
+            scenario.close()
+        }
+    }
+
+    private fun shell(command: String) = ParcelFileDescriptor.AutoCloseInputStream(
+        instrumentation.uiAutomation.executeShellCommand(command)
+    ).bufferedReader().use { it.readText().trim() }
+
+    private suspend fun goHome() {
+        shell("input keyevent KEYCODE_HOME")
         awaitCondition { withContext(Dispatchers.Main) { LifecycleHelp.getResumedActivity() == null } }
     }
 
