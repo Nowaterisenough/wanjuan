@@ -18,8 +18,7 @@
     <FrameLayout
         android:id="@+id/fl_progress"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="@color/book_ant_10">
+        android:layout_height="match_parent">
 
         <ProgressBar
             android:id="@+id/loading"

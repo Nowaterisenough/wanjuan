@@ -1549,7 +1549,7 @@ class TestReadMenuLayout {
     }
 
     @Test
-    fun mangaProgressMinimapReloadsCurrentPageWhenThumbnailFinishesLoading() {
+    fun mangaProgressMinimapRecoversCurrentPageWithoutRestartingAnActiveDecode() {
         val mangaActivity = repoFile("app/src/main/java/io/wanjuan/app/ui/book/manga/ReadMangaActivity.kt").readText()
         val minimapView = repoFile("app/src/main/java/io/wanjuan/app/ui/book/manga/MangaProgressMinimapView.kt").readText()
         val bindBody = mangaActivity.substringAfter("private fun bindMangaProgressMinimap()")
@@ -1573,7 +1573,10 @@ class TestReadMenuLayout {
             )
         )
         assertTrue(mangaActivity.contains("val holder = binding.recyclerView.findViewHolderForAdapterPosition(itemPos) as? MangaAdapter.PageViewHolder"))
-        assertTrue(mangaActivity.contains("if (holder?.binding?.flProgress?.isVisible == false)"))
+        val recovery = mangaActivity.substringAfter("private fun reloadMangaProgressPage(pageIndex: Int)")
+            .substringBefore("private fun scrollMangaBodyToProgressRatio")
+        assertTrue(recovery.contains("holder?.recoverFromCache(page)"))
+        assertFalse(recovery.contains("notifyItemChanged("))
     }
 
     @Test

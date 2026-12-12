@@ -1,6 +1,7 @@
 package io.wanjuan.app.ui.book.manga.recyclerview
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.util.SparseArray
@@ -50,6 +51,7 @@ class MangaAdapter(private val context: Context) :
     var isHorizontal = false
     var isDoubleColumn = false
     var onPageImageReady: ((MangaPage) -> Unit)? = null
+    var pagePreview: ((MangaPage) -> Bitmap?)? = null
 
     private val mDiffCallback: DiffUtil.ItemCallback<Any> = object : DiffUtil.ItemCallback<Any>() {
         override fun areItemsTheSame(oldItem: Any, newItem: Any): Boolean {
@@ -108,6 +110,12 @@ class MangaAdapter(private val context: Context) :
             loadPage(item)
         }
 
+        fun recoverFromCache(page: MangaPage) {
+            val item = getItem(bindingAdapterPosition) as? MangaPage ?: return
+            if (page != item) return
+            if (loadFailed) loadPage(item) else showAvailablePreview()
+        }
+
         private fun loadPage(item: MangaPage, retryAttempt: Int? = null) {
             val isLastImage = item.imageCount > 0 && item.index == item.imageCount - 1
             loadImageWithRetry(
@@ -117,6 +125,7 @@ class MangaAdapter(private val context: Context) :
                 isLastImage,
                 mTransformation,
                 retryAttempt,
+                preview = { pagePreview?.invoke(item) },
             ) {
                 onPageImageReady?.invoke(item)
             }
@@ -200,6 +209,12 @@ class MangaAdapter(private val context: Context) :
                 vh.clearImage()
             }
         }
+    }
+
+    override fun onViewAttachedToWindow(holder: RecyclerView.ViewHolder) {
+        super.onViewAttachedToWindow(holder)
+        // RecyclerView may reattach a cached holder without calling onBindViewHolder.
+        if (holder is PageViewHolder) holder.showAvailablePreview()
     }
 
     override fun onBindViewHolder(vh: RecyclerView.ViewHolder, position: Int) {

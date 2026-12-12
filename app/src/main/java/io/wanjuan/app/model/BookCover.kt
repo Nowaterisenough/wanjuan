@@ -139,6 +139,7 @@ object BookCover {
         loadOnlyWifi: Boolean = false,
         sourceOrigin: String? = null,
         transformation: Transformation<Bitmap>? = null,
+        useMemoryCache: Boolean = false,
     ): RequestBuilder<Drawable> {
         var options = RequestOptions()
             .format(DecodeFormat.PREFER_ARGB_8888)
@@ -152,7 +153,7 @@ object BookCover {
             .apply(options)
             .override(context.resources.displayMetrics.widthPixels, SIZE_ORIGINAL)
             .diskCacheStrategy(DiskCacheStrategy.ALL)
-            .skipMemoryCache(true).let {
+            .skipMemoryCache(!useMemoryCache).let {
                 if (transformation != null) {
                     it.transform(transformation)
                 } else {

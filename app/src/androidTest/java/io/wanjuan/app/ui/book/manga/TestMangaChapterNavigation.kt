@@ -2,11 +2,14 @@ package io.wanjuan.app.ui.book.manga
 
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.drawable.BitmapDrawable
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
 import android.widget.ImageView
 import android.widget.TextView
+import androidx.core.view.doOnPreDraw
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.Lifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -34,6 +37,7 @@ import io.wanjuan.app.model.ReadManga
 import io.wanjuan.app.ui.book.manga.entities.MangaPage
 import io.wanjuan.app.ui.book.manga.recyclerview.MangaAdapter
 import io.wanjuan.app.ui.book.read.MangaMenu
+import io.wanjuan.app.utils.isPad
 import io.wanjuan.app.utils.putPrefBoolean
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -41,9 +45,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
 @RunWith(AndroidJUnit4::class)
@@ -175,11 +181,12 @@ class TestMangaChapterNavigation {
     /** Serve one page locally. Once the scripted failures are exhausted, return a real PNG. */
     private fun withRemotePage(
         vararg replies: Reply,
+        stallGate: CountDownLatch? = null,
         check: ActivityScenario<ReadMangaActivity>.(AtomicInteger) -> Unit,
     ) {
         val image = File(directory, "0.png").readBytes()
         val requests = AtomicInteger()
-        val release = CountDownLatch(1)
+        val release = stallGate ?: CountDownLatch(1)
         val server = object : NanoHTTPD("127.0.0.1", 0) {
             override fun serve(session: IHTTPSession): Response {
                 when (replies.getOrNull(requests.getAndIncrement())) {
@@ -205,6 +212,7 @@ class TestMangaChapterNavigation {
                 isVolume = true
                 url = title
                 tag = "<img src=\"http://127.0.0.1:${server.listeningPort}/$id.png\">"
+                if (stallGate != null) tag += "\n<img src=\"${File(directory, "1.png").absolutePath}\">"
             }
             appDb.bookChapterDao.delByBook(id)
             appDb.bookChapterDao.insert(*chapters.toTypedArray())
@@ -253,6 +261,159 @@ class TestMangaChapterNavigation {
                 at(1, 0) && findViewById<TextView>(R.id.tv_chapter_url).text.toString() == chapters[1].title
             }
         }
+    }
+
+    @Test fun aLateThumbnailDoesNotCancelTheOriginalPageRequest() {
+        val gate = CountDownLatch(1)
+        withRemotePage(Reply.STALLED, stallGate = gate) { requests ->
+            await { at(0, 0) && requests.get() == 1 }
+            var fullImages = 0
+            onActivity { activity ->
+                val adapter = activity.reader.adapter as MangaAdapter
+                val listener = adapter.onPageImageReady
+                adapter.onPageImageReady = { page ->
+                    if (page.chapterIndex == 0 && page.index == 0) fullImages++
+                    listener?.invoke(page)
+                }
+                activity.findViewById<MangaMenu>(R.id.manga_menu).runMenuIn(anim = false)
+            }
+            await { requests.get() == 2 && pageReady() }
+            onActivity { assertEquals("The preview must not report full-size success", 0, fullImages) }
+            gate.countDown()
+            await { fullImages == 1 && pageReady() }
+            assertEquals(2, requests.get())
+        }
+    }
+
+    @Test fun cachedMinimapDragShowsTheRightPageOnItsFirstFrame() = checkCachedSeek()
+
+    @Test fun cachedHorizontalSeekShowsTheRightPageOnItsFirstFrame() = checkCachedSeek(horizontal = true)
+
+    @Test fun cachedSeekAcrossDifferentPageHeights() = checkCachedSeek(mixedHeights = true)
+
+    private fun checkCachedSeek(horizontal: Boolean = false, mixedHeights: Boolean = false) {
+        book.config.mangaHorizontalScroll = horizontal
+        val doubleColumn = context.isPad && !horizontal
+        book.config.mangaDoubleColumn = doubleColumn
+        appDb.bookDao.update(book)
+        val count = 24
+        val colors = List(count) { Color.rgb(10 + it * 10, 170, 80) }
+        val images = colors.mapIndexed { index, color ->
+            val height = if (mixedHeights && index % 3 == 1) 320 else 1120
+            val bitmap = Bitmap.createBitmap(480, height, Bitmap.Config.ARGB_8888)
+            bitmap.eraseColor(color)
+            ByteArrayOutputStream().use { out ->
+                bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+                bitmap.recycle()
+                out.toByteArray()
+            }
+        }
+        val offline = AtomicBoolean()
+        val unexpected = AtomicInteger()
+        val server = object : NanoHTTPD("127.0.0.1", 0) {
+            override fun serve(session: IHTTPSession): Response {
+                if (offline.get()) {
+                    unexpected.incrementAndGet()
+                    return newFixedLengthResponse(Response.Status.INTERNAL_ERROR, MIME_PLAINTEXT, "offline")
+                }
+                val data = images[session.uri.substringAfterLast('/').substringBefore('.').toInt()]
+                return newFixedLengthResponse(Response.Status.OK, "image/png", data.inputStream(), data.size.toLong())
+            }
+        }
+        val preload = AppConfig.mangaPreDownloadNum
+        val cronet = AppConfig.isCronet
+        server.start()
+        try {
+            AppConfig.mangaPreDownloadNum = 0
+            context.putPrefBoolean(PreferKey.cronet, false)
+            BookHelp.saveText(book, chapters[0], colors.indices.joinToString("\n") {
+                "<img src=\"http://127.0.0.1:${server.listeningPort}/$id/$it.png\">"
+            })
+            cache(1)
+            ActivityScenario.launch<ReadMangaActivity>(intent()).use { scenario ->
+                scenario.await { pageReady() }
+                val loaded = mutableSetOf<Int>()
+                scenario.onActivity { activity ->
+                    assertEquals(doubleColumn, activity.findViewById<View>(R.id.webtoon_frame_double_right).isShown)
+                    assertEquals(horizontal, activity.reader.layoutManager?.canScrollHorizontally())
+                    val strip = activity.findViewById<MangaProgressMinimapView>(R.id.manga_progress_minimap)
+                    val listener = strip.onThumbnailReady
+                    strip.onThumbnailReady = { page, url ->
+                        loaded += page
+                        listener?.invoke(page, url)
+                    }
+                    activity.findViewById<MangaMenu>(R.id.manga_menu).runMenuIn(anim = false)
+                }
+                scenario.await { loaded.size == count }
+                offline.set(true)
+                val misses = mutableListOf<String>()
+                val visited = mutableSetOf<Int>()
+                val downTime = SystemClock.uptimeMillis()
+                val jumps = listOf(.75f, .23f, .87f, .39f, .62f, .16f, .80f, .36f, .71f, .71f)
+                jumps.forEachIndexed { i, ratio ->
+                    val frame = CountDownLatch(1)
+                    scenario.onActivity { activity ->
+                        val strip = activity.findViewById<MangaProgressMinimapView>(R.id.manga_progress_minimap)
+                        val action = when (i) {
+                            0 -> MotionEvent.ACTION_DOWN
+                            jumps.lastIndex -> MotionEvent.ACTION_UP
+                            else -> MotionEvent.ACTION_MOVE
+                        }
+                        val e = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action,
+                            strip.width * .5f, strip.height * ratio, 0)
+                        try { strip.dispatchTouchEvent(e) } finally { e.recycle() }
+                        val target = ReadManga.durChapterPos
+                        visited += target
+                        val reader = activity.reader
+                        reader.doOnPreDraw {
+                            val row = reader.pageView(target)
+                            val bitmap = (row?.findViewById<ImageView>(R.id.image)?.drawable as? BitmapDrawable)?.bitmap
+                            if (row == null || row.bottom <= 0 || row.top >= reader.height ||
+                                row.right <= 0 || row.left >= reader.width ||
+                                row.findViewById<View>(R.id.fl_progress).isShown || bitmap == null ||
+                                bitmap.isRecycled || bitmap.getPixel(bitmap.width / 2, bitmap.height / 2) != colors[target]
+                            ) misses += "$target bounds=${row?.top}..${row?.bottom} width=${bitmap?.width}"
+                            if (doubleColumn) {
+                                val right = activity.findViewById<RecyclerView>(R.id.recycler_view_double_right)
+                                for (j in 0 until right.childCount) {
+                                    val v = right.getChildAt(j)
+                                    if (v.bottom <= 0 || v.top >= right.height) continue
+                                    val p = (right.adapter as MangaAdapter).getItem(right.getChildAdapterPosition(v)) as? MangaPage ?: continue
+                                    if (p.chapterIndex != 0) continue
+                                    val b = (v.findViewById<ImageView>(R.id.image).drawable as? BitmapDrawable)?.bitmap
+                                    if (b == null || b.isRecycled || v.findViewById<View>(R.id.fl_progress).isShown ||
+                                        b.getPixel(b.width / 2, b.height / 2) != colors[p.index]
+                                    ) misses += "right ${p.index}"
+                                }
+                            }
+                            frame.countDown()
+                        }
+                        reader.postInvalidateOnAnimation()
+                    }
+                    assertTrue("No draw after seek", frame.await(3, TimeUnit.SECONDS))
+                }
+                scenario.await {
+                    val view = reader.pageView(ReadManga.durChapterPos)
+                    val image = view?.findViewById<ImageView>(R.id.image)
+                    val bitmap = (image?.drawable as? BitmapDrawable)?.bitmap
+                    view != null && bitmap != null && bitmap.width >= 480 && !view.findViewById<View>(R.id.fl_progress).isShown
+                }
+                assertTrue("Only visited $visited", visited.size >= 7)
+                assertEquals("Cached seek must not refetch images", 0, unexpected.get())
+                assertTrue("Missing or incorrect first frame on ${misses.size}/${jumps.size} jumps: $misses", misses.isEmpty())
+            }
+        } finally {
+            server.stop()
+            AppConfig.mangaPreDownloadNum = preload
+            context.putPrefBoolean(PreferKey.cronet, cronet)
+        }
+    }
+
+    private fun RecyclerView.pageView(page: Int): View? {
+        val row = (adapter as MangaAdapter).getItems().indexOfFirst {
+            it is MangaPage && it.chapterIndex == 0 && it.index == page
+        }
+        return layoutManager?.findViewByPosition(row)
     }
 
     @Test fun truncatedImageWithDecodeRuleRetriesInPlace() = withRemotePage(Reply.TRUNCATED) { requests ->

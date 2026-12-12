@@ -1,6 +1,7 @@
 package io.wanjuan.app.ui.book.manga
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
@@ -18,6 +19,7 @@ import io.wanjuan.app.model.BookCover
 import io.wanjuan.app.R
 import io.wanjuan.app.ui.book.ProgressMinimapStyle
 import io.wanjuan.app.ui.book.ProgressMinimapDragCalculator
+import io.wanjuan.app.ui.book.manga.entities.MangaPage
 import io.wanjuan.app.utils.dpToPx
 import kotlin.math.roundToInt
 
@@ -44,6 +46,7 @@ class MangaProgressMinimapView @JvmOverloads constructor(
     private var chapterIndex: Int? = null
     private var imageUrls: List<String> = emptyList()
     private var sourceOrigin: String? = null
+    private var bookUrl: String? = null
     private val thumbnailRecoveryState = MangaThumbnailRecoveryState()
     private val thumbnailDrawables = mutableMapOf<Int, Drawable>()
     private val thumbnailTargets = mutableMapOf<Int, CustomTarget<Drawable>>()
@@ -128,16 +131,18 @@ class MangaProgressMinimapView @JvmOverloads constructor(
         sourceOrigin: String?,
         progress: Int,
         progressRatio: Float?,
+        bookUrl: String?,
     ) {
         if (isDragging) {
             return
         }
         val safeImageUrls = imageUrls.filter { it.isNotBlank() }
-        val pagesChanged = this.chapterIndex != chapterIndex ||
+        val pagesChanged = this.bookUrl != bookUrl || this.chapterIndex != chapterIndex ||
             this.imageUrls != safeImageUrls || this.sourceOrigin != sourceOrigin
         if (pagesChanged) {
             clearThumbnailTargets()
             this.chapterIndex = chapterIndex
+            this.bookUrl = bookUrl
             this.imageUrls = safeImageUrls
             this.sourceOrigin = sourceOrigin
             pinnedProgressRatio = null
@@ -146,6 +151,43 @@ class MangaProgressMinimapView @JvmOverloads constructor(
         updateProgress(safeImageUrls.size, progress, progressRatio)
         // A previously hidden panel may have pending body images or cancelled thumbnail requests.
         maybeLoadThumbnails()
+    }
+
+    private fun matchingThumbnail(page: MangaPage, bookUrl: String?, sourceOrigin: String?): Drawable? {
+        if (this.bookUrl != bookUrl || this.sourceOrigin != sourceOrigin ||
+            chapterIndex != page.chapterIndex || imageUrls.getOrNull(page.index) != page.mImageUrl
+        ) return null
+        return thumbnailDrawables[page.index]?.takeIf { it.intrinsicWidth > 0 && it.intrinsicHeight > 0 }
+    }
+
+    internal fun estimatedPageHeight(
+        page: MangaPage, bookUrl: String?, sourceOrigin: String?, width: Int
+    ): Int? {
+        if (width <= 0) return null
+        val drawable = matchingThumbnail(page, bookUrl, sourceOrigin) ?: return null
+        return (width.toFloat() * drawable.intrinsicHeight / drawable.intrinsicWidth).roundToInt().coerceAtLeast(1)
+    }
+
+    internal fun previewFor(page: MangaPage, bookUrl: String?, sourceOrigin: String?): Bitmap? {
+        val drawable = matchingThumbnail(page, bookUrl, sourceOrigin) ?: return null
+        val w = drawable.intrinsicWidth
+        val h = drawable.intrinsicHeight
+        // Glide owns the thumbnail, and the strip changes its bounds on every draw. A holder
+        // may outlive both the strip's target and the current chapter, so copy only a small frame.
+        val scale = minOf(1f, MAX_PREVIEW_EDGE_PX / maxOf(w, h))
+        val bitmap = Bitmap.createBitmap(
+            (w * scale).roundToInt().coerceAtLeast(1),
+            (h * scale).roundToInt().coerceAtLeast(1),
+            Bitmap.Config.ARGB_8888
+        )
+        val bounds = drawable.copyBounds()
+        try {
+            drawable.setBounds(0, 0, bitmap.width, bitmap.height)
+            drawable.draw(Canvas(bitmap))
+        } finally {
+            drawable.bounds = bounds
+        }
+        return bitmap
     }
 
     internal fun markBodyImageReady(key: MangaThumbnailPageKey) {
@@ -727,6 +769,7 @@ class MangaProgressMinimapView @JvmOverloads constructor(
     }
 
     private companion object {
+        const val MAX_PREVIEW_EDGE_PX = 512f
         const val MINIMAP_MIN_HEIGHT_DP = 360f
         const val MINIMAP_MAX_HEIGHT_DP = 620f
         const val MINIMAP_BASE_HEIGHT_DP = 180f

@@ -277,6 +277,10 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
             adapter.enableMangaEInk(AppConfig.enableMangaEInk, AppConfig.mangaEInkThreshold)
             adapter.enableGray(AppConfig.enableMangaGray)
             adapter.onPageImageReady = ::onMangaPageImageReady
+            adapter.pagePreview = { page ->
+                val book = ReadManga.book
+                binding.mangaProgressMinimap.previewFor(page, book?.bookUrl, book?.origin)
+            }
         }
         setHorizontalScroll(mangaHorizontalScroll)
         binding.recyclerView.run {
@@ -880,6 +884,7 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
             ReadManga.book?.origin,
             ReadManga.durChapterPos,
             currentMangaScrollProgressRatio(),
+            ReadManga.book?.bookUrl,
         )
         if (!mangaProgressMinimapMenuChromeReady()) {
             binding.mangaProgressMinimapPanel.gone()
@@ -1124,13 +1129,14 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
 
     private fun reloadMangaProgressPage(pageIndex: Int) {
         val itemPos = adapterPositionForMangaPage(pageIndex)
-        val adapter = activeMangaAdapter()
-        if (itemPos > -1 && adapter.getItem(itemPos) is MangaPage) {
-            val holder = binding.recyclerView.findViewHolderForAdapterPosition(itemPos) as? MangaAdapter.PageViewHolder
-            if (holder?.binding?.flProgress?.isVisible == false) {
-                return
-            }
-            adapter.notifyItemChanged(itemPos)
+        val page = currentMangaPageAt(pageIndex) ?: return
+        if (itemPos < 0 || activeMangaAdapter().getItem(itemPos) != page) return
+        // Rebinding would clear the in-flight full-size decode on every slider release.
+        val holder = binding.recyclerView.findViewHolderForAdapterPosition(itemPos) as? MangaAdapter.PageViewHolder
+        holder?.recoverFromCache(page)
+        if (doubleColumnEnabled) {
+            val right = binding.recyclerViewDoubleRight.findViewHolderForAdapterPosition(itemPos)
+            (right as? MangaAdapter.PageViewHolder)?.recoverFromCache(page)
         }
     }
 
@@ -1388,6 +1394,14 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
         if (adapterPosition > -1) {
             mLayoutManager.findViewByPosition(adapterPosition)
                 ?.let { return mangaPageScrollSize(it) }
+            // For distant jumps, the previous page's height can scroll past a shorter target.
+            val page = activeMangaAdapter().getItem(adapterPosition) as? MangaPage
+            if (page != null && !mangaHorizontalScroll) {
+                val book = ReadManga.book
+                val width = binding.recyclerView.run { width - paddingLeft - paddingRight }
+                binding.mangaProgressMinimap.estimatedPageHeight(page, book?.bookUrl, book?.origin, width)
+                    ?.let { return it }
+            }
         }
         firstVisibleCurrentMangaPage()
             ?.let { return mangaPageScrollSize(it.view) }
