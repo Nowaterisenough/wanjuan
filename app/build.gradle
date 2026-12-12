@@ -198,6 +198,14 @@ tasks.matching { it.name == 'preBuild' }.configureEach {
     dependsOn(tasks.named('downloadJar'))
 }
 
+// The test APK is loaded first. Its separately shrunk j$.time classes must also retain
+// the APIs used by the app (including the script engine used for manga image rules).
+if (project.hasProperty("releaseInstrumentation")) {
+    tasks.matching { it.name == 'l8DexDesugarLibAppReleaseAndroidTest' }.configureEach {
+        dexFiles.from(tasks.named('l8DexDesugarLibAppRelease').map { it.dexFiles })
+    }
+}
+
 dependencies {
     //compileOnly "com.android.tools.build:gradle:$agp_version"
     //noinspection GradleDependency,GradlePackageUpdate

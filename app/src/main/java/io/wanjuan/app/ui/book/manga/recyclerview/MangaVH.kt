@@ -17,21 +17,23 @@ import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.recyclerview.widget.RecyclerView
 import androidx.viewbinding.ViewBinding
+import com.bumptech.glide.Glide
 import com.bumptech.glide.Priority
 import com.bumptech.glide.load.DataSource
 import com.bumptech.glide.load.Transformation
+import com.bumptech.glide.load.engine.DiskCacheStrategy
 import com.bumptech.glide.load.engine.GlideException
 import com.bumptech.glide.request.RequestListener
 import com.bumptech.glide.request.target.Target
-import io.wanjuan.app.help.glide.progress.ProgressManager
 import io.wanjuan.app.R
 import io.wanjuan.app.exception.SourceAccessException
 import io.wanjuan.app.model.BookCover
 import io.wanjuan.app.model.ReadManga
-import io.wanjuan.app.utils.printOnDebug
 import io.wanjuan.app.utils.dpToPx
+import io.wanjuan.app.utils.isAbsUrl
+import io.wanjuan.app.utils.printOnDebug
 
-open class MangaVH<VB : ViewBinding>(val binding: VB, private val context: Context) :
+abstract class MangaVH<VB : ViewBinding>(val binding: VB, private val context: Context) :
     RecyclerView.ViewHolder(binding.root) {
 
     protected lateinit var mLoading: ProgressBar
@@ -41,6 +43,16 @@ open class MangaVH<VB : ViewBinding>(val binding: VB, private val context: Conte
     protected var mRetry: Button? = null
 
     private val minHeight = context.resources.displayMetrics.heightPixels * 2 / 3
+    private val recovery = MangaImageRecovery(itemView, ::retryImage)
+    private var requestId = 0L
+
+    protected abstract fun retryImage(attempt: Int)
+
+    fun clearImage() {
+        requestId++
+        recovery.clear()
+        Glide.with(context).clear(mImage)
+    }
 
     fun initComponent(
         loading: ProgressBar,
@@ -63,6 +75,7 @@ open class MangaVH<VB : ViewBinding>(val binding: VB, private val context: Conte
         isDoubleColumn: Boolean,
         isLastImage: Boolean,
         transformation: Transformation<Bitmap>?,
+        retryAttempt: Int?,
         onImageReady: (() -> Unit)? = null,
     ) {
         fun applyDoubleColumnItemLayout(loading: Boolean) {
@@ -77,58 +90,79 @@ open class MangaVH<VB : ViewBinding>(val binding: VB, private val context: Conte
             mImage.scaleType = ImageView.ScaleType.FIT_CENTER
         }
 
-        mFlProgress.isVisible = true
-        mLoading.isVisible = true
-        mRetry?.isGone = true
-        mProgress.isVisible = true
-        mProgress.translationY = 0f
-        mProgress.setText(R.string.manga_image_connecting)
-        if (isDoubleColumn) {
-            applyDoubleColumnItemLayout(loading = true)
-        }
-        ProgressManager.removeListener(imageUrl)
-        ProgressManager.addListener(imageUrl) { _, percentage, bytesRead, totalBytes ->
-            when {
-                bytesRead == 0L && totalBytes == 0L ->
-                    mProgress.setText(R.string.manga_image_connecting)
-                totalBytes <= 0L ->
-                    mProgress.setText(R.string.is_loading)
-                else -> {
-                    @SuppressLint("SetTextI18n")
-                    mProgress.text = "$percentage%"
+        var retries = retryAttempt ?: 0
+        fun showLoading() {
+            mFlProgress.isVisible = true
+            mLoading.isVisible = true
+            mRetry?.isGone = true
+            mProgress.isVisible = true
+            mProgress.translationY = 0f
+            mProgress.setText(R.string.manga_image_connecting)
+            if (isDoubleColumn) {
+                applyDoubleColumnItemLayout(loading = true)
+            }
+            recovery.loading(imageUrl, retries, { mRetry?.isVisible = true }) { _, percentage, bytesRead, totalBytes ->
+                when {
+                    bytesRead == 0L && totalBytes == 0L ->
+                        mProgress.setText(R.string.manga_image_connecting)
+                    totalBytes <= 0L ->
+                        mProgress.setText(R.string.is_loading)
+                    else -> {
+                        @SuppressLint("SetTextI18n")
+                        mProgress.text = "$percentage%"
+                    }
                 }
             }
         }
+
+        fun showFailure(causes: List<Throwable>, target: Target<Drawable>? = null) {
+            // Glide can restart the same request on resume or reconnect. Count its failures
+            // against the same retry budget and leave an active transfer alone.
+            recovery.failed(imageUrl, retries++, causes) {
+                if (target?.request?.isRunning == true) showLoading() else retryImage(retries)
+            }
+            mFlProgress.isVisible = true
+            mLoading.isGone = true
+            mRetry?.isVisible = true
+            val accessError = causes.filterIsInstance<SourceAccessException>().firstOrNull()
+            mProgress.isVisible = accessError != null
+            mProgress.text = accessError?.message
+            mProgress.gravity = Gravity.CENTER
+            mProgress.translationY = if (accessError != null) 56 * context.resources.displayMetrics.density else 0f
+            if (isDoubleColumn) {
+                applyDoubleColumnItemLayout(loading = true)
+            } else {
+                itemView.updateLayoutParams<ViewGroup.LayoutParams> {
+                    height = ViewGroup.LayoutParams.MATCH_PARENT
+                }
+            }
+        }
+
+        // Glide otherwise reuses an equivalent running request, including its old listener.
+        clearImage()
+        val currentRequest = requestId
+        showLoading()
         try {
-            mImage.tag = imageUrl
-            BookCover.loadManga(
+            val request = BookCover.loadManga(
                 context,
                 imageUrl,
                 sourceOrigin = ReadManga.book?.origin,
                 transformation = transformation
-            ).priority(Priority.IMMEDIATE).addListener(object : RequestListener<Drawable> {
+            )
+            if (retryAttempt != null && imageUrl.isAbsUrl()) {
+                // A successful HTTP response can contain corrupt bytes. Skip the raw cache
+                // on retry and cache only the successfully decoded page.
+                request.diskCacheStrategy(DiskCacheStrategy.RESOURCE)
+            }
+            request.priority(Priority.IMMEDIATE).addListener(object : RequestListener<Drawable> {
                 override fun onLoadFailed(
                     e: GlideException?,
                     model: Any?,
                     target: Target<Drawable>,
                     isFirstResource: Boolean,
                 ): Boolean {
-                    ProgressManager.removeListener(imageUrl)
-                    mFlProgress.isVisible = true
-                    mLoading.isGone = true
-                    mRetry?.isVisible = true
-                    val accessError = e?.rootCauses?.filterIsInstance<SourceAccessException>()?.firstOrNull()
-                    mProgress.isVisible = accessError != null
-                    mProgress.text = accessError?.message
-                    mProgress.gravity = Gravity.CENTER
-                    mProgress.translationY = if (accessError != null) 56 * context.resources.displayMetrics.density else 0f
-                    if (isDoubleColumn) {
-                        applyDoubleColumnItemLayout(loading = true)
-                    } else {
-                        itemView.updateLayoutParams<ViewGroup.LayoutParams> {
-                            height = ViewGroup.LayoutParams.MATCH_PARENT
-                        }
-                    }
+                    if (currentRequest != requestId) return true
+                    showFailure(e?.rootCauses.orEmpty(), target)
                     return false
                 }
 
@@ -139,7 +173,8 @@ open class MangaVH<VB : ViewBinding>(val binding: VB, private val context: Conte
                     dataSource: DataSource,
                     isFirstResource: Boolean,
                 ): Boolean {
-                    ProgressManager.removeListener(imageUrl)
+                    if (currentRequest != requestId) return true
+                    recovery.clear()
                     mFlProgress.isGone = true
                     if (isDoubleColumn) {
                         applyDoubleColumnItemLayout(loading = false)
@@ -173,14 +208,13 @@ open class MangaVH<VB : ViewBinding>(val binding: VB, private val context: Conte
                         }
                         mImage.scaleType = ImageView.ScaleType.FIT_CENTER
                     }
-                    if (mImage.tag == imageUrl) {
-                        onImageReady?.invoke()
-                    }
+                    onImageReady?.invoke()
                     return false
                 }
             }).into(mImage)
         } catch (e: Exception) {
             e.printOnDebug()
+            if (currentRequest == requestId) showFailure(listOf(e))
         }
 
     }

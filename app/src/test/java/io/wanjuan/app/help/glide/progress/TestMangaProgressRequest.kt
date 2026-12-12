@@ -10,6 +10,29 @@ import java.util.ArrayDeque
 class TestMangaProgressRequest {
 
     @Test
+    fun recyclingOneColumnKeepsTheOtherColumnsProgressAndDropsStaleConnecting() {
+        val posted = ArrayDeque<() -> Unit>()
+        val registry = ProgressListenerRegistry { posted.addLast(it) }
+        val url = "https://reader.example/page.png"
+        val left = mutableListOf<Int>()
+        val right = mutableListOf<Int>()
+        val removeLeft = registry.addListener(url) { _, percent, _, _ -> left += percent }
+        val removeRight = registry.addListener(url) { _, percent, _, _ -> right += percent }
+        posted.removeFirst().invoke()
+        posted.removeFirst().invoke()
+        registry.onProgress(url, 1, 4)
+        registry.notifyConnecting(url)
+        removeLeft()
+        posted.removeFirst().invoke()
+        registry.onProgress(url, 3, 4)
+        removeRight()
+
+        assertEquals(listOf(0, 25), left)
+        assertEquals(listOf(0, 25, 0, 75), right)
+        assertNull(registry.getProgressListener(url))
+    }
+
+    @Test
     fun queuedConnectingOnlyDeliversToItsOriginalRegistration() {
         val postedToMain = ArrayDeque<() -> Unit>()
         val registry = ProgressListenerRegistry { action -> postedToMain.addLast(action) }

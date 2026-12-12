@@ -14,7 +14,6 @@ import androidx.recyclerview.widget.AsyncListDiffer
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import androidx.viewbinding.ViewBinding
-import com.bumptech.glide.Glide
 import com.bumptech.glide.ListPreloader.PreloadModelProvider
 import com.bumptech.glide.Priority
 import com.bumptech.glide.RequestBuilder
@@ -23,7 +22,6 @@ import io.wanjuan.app.base.adapter.ItemViewHolder
 import io.wanjuan.app.base.adapter.RecyclerAdapter.Companion.TYPE_FOOTER_VIEW
 import io.wanjuan.app.databinding.ItemBookMangaEdgeBinding
 import io.wanjuan.app.databinding.ItemBookMangaPageBinding
-import io.wanjuan.app.help.glide.progress.ProgressManager
 import io.wanjuan.app.model.BookCover
 import io.wanjuan.app.model.ReadManga
 import io.wanjuan.app.ui.book.manga.config.MangaColorFilterConfig
@@ -64,7 +62,9 @@ class MangaAdapter(private val context: Context) :
             return if (oldItem is ReaderLoading && newItem is ReaderLoading) {
                 oldItem == newItem
             } else if (oldItem is MangaPage && newItem is MangaPage) {
-                oldItem == newItem
+                // Neighbour updates reuse page objects. A refreshed chapter creates new ones,
+                // even when the server returns the same URLs for previously failed images.
+                oldItem === newItem
             } else false
         }
     }
@@ -95,12 +95,12 @@ class MangaAdapter(private val context: Context) :
                 binding.retry,
                 binding.flProgress
             )
-            binding.retry.setOnClickListener {
-                val item = mDiffer.currentList.getOrNull(bindingAdapterPosition)
-                if (item is MangaPage) {
-                    loadPage(item)
-                }
-            }
+            binding.retry.setOnClickListener { retryImage(0) }
+        }
+
+        override fun retryImage(attempt: Int) {
+            val item = getItem(bindingAdapterPosition) as? MangaPage ?: return
+            loadPage(item, attempt)
         }
 
         fun onBind(item: MangaPage) {
@@ -108,7 +108,7 @@ class MangaAdapter(private val context: Context) :
             loadPage(item)
         }
 
-        private fun loadPage(item: MangaPage) {
+        private fun loadPage(item: MangaPage, retryAttempt: Int? = null) {
             val isLastImage = item.imageCount > 0 && item.index == item.imageCount - 1
             loadImageWithRetry(
                 item.mImageUrl,
@@ -116,6 +116,7 @@ class MangaAdapter(private val context: Context) :
                 isDoubleColumn,
                 isLastImage,
                 mTransformation,
+                retryAttempt,
             ) {
                 onPageImageReady?.invoke(item)
             }
@@ -196,10 +197,7 @@ class MangaAdapter(private val context: Context) :
                 vh.itemView.updateLayoutParams<ViewGroup.LayoutParams> {
                     height = MATCH_PARENT
                 }
-                Glide.with(context).clear(vh.binding.image)
-                if (vh.binding.image.tag is String) {
-                    ProgressManager.removeListener(vh.binding.image.tag as String)
-                }
+                vh.clearImage()
             }
         }
     }

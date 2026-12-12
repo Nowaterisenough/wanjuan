@@ -5,6 +5,8 @@ import android.graphics.Bitmap
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
+import android.widget.ImageView
+import androidx.lifecycle.Lifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
@@ -15,6 +17,7 @@ import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import fi.iki.elonen.NanoHTTPD
 import io.wanjuan.app.R
 import io.wanjuan.app.constant.BookType
 import io.wanjuan.app.constant.PreferKey
@@ -36,6 +39,9 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 @RunWith(AndroidJUnit4::class)
 class TestMangaChapterNavigation {
@@ -161,6 +167,105 @@ class TestMangaChapterNavigation {
         onView(withId(R.id.menu_refresh)).perform(click())
     }
 
+    private enum class Reply { TRUNCATED, CORRUPT, ERROR, FORBIDDEN, STALLED }
+
+    /** Serve one page locally. Once the scripted failures are exhausted, return a real PNG. */
+    private fun withRemotePage(
+        vararg replies: Reply,
+        check: ActivityScenario<ReadMangaActivity>.(AtomicInteger) -> Unit,
+    ) {
+        val image = File(directory, "0.png").readBytes()
+        val requests = AtomicInteger()
+        val release = CountDownLatch(1)
+        val server = object : NanoHTTPD("127.0.0.1", 0) {
+            override fun serve(session: IHTTPSession): Response {
+                when (replies.getOrNull(requests.getAndIncrement())) {
+                    Reply.TRUNCATED -> return newFixedLengthResponse(
+                        Response.Status.OK, "image/png", image.inputStream(), image.size + 50L
+                    ).apply { closeConnection(true) }
+                    Reply.CORRUPT -> return newFixedLengthResponse(Response.Status.OK, "image/png", "invalid image")
+                    Reply.ERROR -> return newFixedLengthResponse(Response.Status.INTERNAL_ERROR, MIME_PLAINTEXT, "error")
+                    Reply.FORBIDDEN -> return newFixedLengthResponse(Response.Status.FORBIDDEN, MIME_PLAINTEXT, "denied")
+                    Reply.STALLED -> release.await(50, TimeUnit.SECONDS)
+                    null -> Unit
+                }
+                return newFixedLengthResponse(Response.Status.OK, "image/png", image.inputStream(), image.size.toLong())
+            }
+        }
+        val cronet = AppConfig.isCronet
+        server.start()
+        try {
+            context.putPrefBoolean(PreferKey.cronet, false)
+            val rule = ContentRule(content = "body@html", imageDecode = if (Reply.TRUNCATED in replies) "result" else null)
+            appDb.bookSourceDao.insert(BookSource(bookSourceUrl = id, ruleContent = rule))
+            chapters[0].apply {
+                isVolume = true
+                url = title
+                tag = "<img src=\"http://127.0.0.1:${server.listeningPort}/$id.png\">"
+            }
+            appDb.bookChapterDao.delByBook(id)
+            appDb.bookChapterDao.insert(*chapters.toTypedArray())
+            BookHelp.saveText(book, chapters[0], chapters[0].tag!!)
+            cache(1)
+            ActivityScenario.launch<ReadMangaActivity>(intent()).use { it.check(requests) }
+        } finally {
+            release.countDown()
+            server.stop()
+            context.putPrefBoolean(PreferKey.cronet, cronet)
+            appDb.bookSourceDao.delete(id)
+        }
+    }
+
+    private fun ReadMangaActivity.pageReady(): Boolean {
+        if (!at(0, 0)) return false
+        val manager = reader.layoutManager as LinearLayoutManager
+        val page = manager.findViewByPosition(manager.findFirstVisibleItemPosition()) ?: return false
+        return page.findViewById<View>(R.id.fl_progress)?.visibility == View.GONE &&
+            page.findViewById<ImageView>(R.id.image)?.drawable != null
+    }
+
+    @Test fun truncatedImageWithDecodeRuleRetriesInPlace() = withRemotePage(Reply.TRUNCATED) { requests ->
+        await { pageReady() }
+        assertEquals(2, requests.get())
+    }
+
+    @Test fun retryRecoversWhenTheFirstResponseCachedInvalidBytes() = withRemotePage(Reply.CORRUPT) { requests ->
+        await { pageReady() }
+        assertEquals(2, requests.get())
+    }
+
+    @Test fun retriesPauseInBackgroundAndStopUntilManualRetry() =
+        withRemotePage(Reply.ERROR, Reply.ERROR, Reply.ERROR) { requests ->
+            await { at(0, 0) && reader.findViewById<View>(R.id.retry)?.isShown == true }
+            moveToState(Lifecycle.State.CREATED)
+            SystemClock.sleep(1_300)
+            assertEquals(1, requests.get())
+            moveToState(Lifecycle.State.RESUMED)
+            await { requests.get() == 3 && reader.findViewById<View>(R.id.retry)?.isShown == true }
+            SystemClock.sleep(3_300)
+            assertEquals(3, requests.get())
+            onActivity { it.reader.findViewById<View>(R.id.retry).performClick() }
+            await { pageReady() }
+            assertEquals(4, requests.get())
+        }
+
+    @Test fun refreshingAnUnchangedImageUrlRestartsAnAccessFailure() = withRemotePage(Reply.FORBIDDEN) { requests ->
+        await { at(0, 0) && reader.findViewById<View>(R.id.retry)?.isShown == true }
+        SystemClock.sleep(1_300)
+        assertEquals(1, requests.get())
+        tapRefresh()
+        await { pageReady() }
+        assertEquals(2, requests.get())
+    }
+
+    @Test fun stalledImageOffersRetryAndThenRecoversWithoutLeavingThePage() =
+        withRemotePage(Reply.STALLED) { requests ->
+            await { at(0, 0) && reader.findViewById<View>(R.id.retry)?.isShown == true }
+            assertEquals(1, requests.get())
+            await(timeoutMillis = 35_000) { pageReady() }
+            assertEquals(2, requests.get())
+        }
+
     @Test fun refreshFailureStillLetsTheReaderOpenTheCatalogueAndChangeChapter() {
         cache(0, missingImages = true)
         cache(1)
@@ -238,8 +343,11 @@ class TestMangaChapterNavigation {
         }
     }
 
-    private fun ActivityScenario<ReadMangaActivity>.await(check: ReadMangaActivity.() -> Boolean) {
-        val deadline = SystemClock.uptimeMillis() + 15000
+    private fun ActivityScenario<ReadMangaActivity>.await(
+        timeoutMillis: Long = 15_000,
+        check: ReadMangaActivity.() -> Boolean,
+    ) {
+        val deadline = SystemClock.uptimeMillis() + timeoutMillis
         while (SystemClock.uptimeMillis() < deadline) {
             var ready = false
             onActivity { ready = check(it) }

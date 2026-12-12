@@ -10,37 +10,45 @@ private class Registration(val listener: OnProgressListener)
 internal class ProgressListenerRegistry(
     private val postConnecting: (() -> Unit) -> Unit,
 ) : ProgressResponseBody.InternalProgressListener {
-    private val listenersMap = ConcurrentHashMap<String, Registration>()
+    private val listenersMap = ConcurrentHashMap<String, List<Registration>>()
 
     override fun onProgress(url: String, bytesRead: Long, totalBytes: Long) {
-        getRegistration(url)?.let { registration ->
-            if (totalBytes <= 0L) {
-                registration.listener.invoke(false, 0, bytesRead, totalBytes)
-                return@let
-            }
-            val percentage = (bytesRead * 1f / totalBytes * 100f).toInt()
-            val isComplete = percentage >= 100
+        if (listenersMap.isEmpty()) return
+        val key = normalize(url)
+        val registrations = listenersMap[key] ?: return
+        val percentage = if (totalBytes > 0L) (bytesRead * 100.0 / totalBytes).toInt() else 0
+        val isComplete = totalBytes > 0L && bytesRead >= totalBytes
+        if (isComplete) listenersMap.remove(key, registrations)
+        registrations.forEach { registration ->
             registration.listener.invoke(isComplete, percentage, bytesRead, totalBytes)
-            if (isComplete) {
-                removeListener(url)
-            }
         }
     }
 
-    fun addListener(url: String, listener: OnProgressListener) {
-        if (url.isNotEmpty()) {
-            listenersMap[normalize(url)] = Registration(listener)
-            notifyConnecting(url)
+    // The same page can be attached in both columns. Each holder owns only its registration.
+    fun addListener(url: String, listener: OnProgressListener): () -> Unit {
+        if (url.isEmpty()) return {}
+        val key = normalize(url)
+        val registration = Registration(listener)
+        listenersMap.compute(key) { _, current -> current.orEmpty() + registration }
+        postConnecting {
+            if (registration in listenersMap[key].orEmpty()) listener(false, 0, 0, 0)
+        }
+        return {
+            listenersMap.computeIfPresent(key) { _, current ->
+                (current - registration).ifEmpty { null }
+            }
         }
     }
 
     fun notifyConnecting(url: String) {
         if (url.isEmpty()) return
         val key = normalize(url)
-        val registration = listenersMap[key]
+        val registrations = listenersMap[key].orEmpty()
         postConnecting {
-            if (listenersMap[key] === registration) {
-                registration?.listener?.invoke(false, 0, 0, 0)
+            registrations.forEach { registration ->
+                if (registration in listenersMap[key].orEmpty()) {
+                    registration.listener(false, 0, 0, 0)
+                }
             }
         }
     }
@@ -52,11 +60,7 @@ internal class ProgressListenerRegistry(
     }
 
     fun getProgressListener(url: String): OnProgressListener? {
-        return getRegistration(url)?.listener
-    }
-
-    private fun getRegistration(url: String): Registration? {
-        return if (url.isEmpty() || listenersMap.isEmpty()) null else listenersMap[normalize(url)]
+        return listenersMap[normalize(url)]?.lastOrNull()?.listener
     }
 
     private fun normalize(url: String): String {
@@ -81,9 +85,8 @@ object ProgressManager {
 
     val LISTENER: ProgressResponseBody.InternalProgressListener = registry
 
-    fun addListener(url: String, listener: OnProgressListener) {
+    fun addListener(url: String, listener: OnProgressListener): () -> Unit =
         registry.addListener(url, listener)
-    }
 
     fun notifyConnecting(url: String) {
         registry.notifyConnecting(url)

@@ -10,7 +10,7 @@ import com.script.rhino.runScriptWithContext
 import io.wanjuan.app.constant.AppLog
 import io.wanjuan.app.data.entities.BaseSource
 import io.wanjuan.app.exception.NoStackTraceException
-import io.wanjuan.app.help.coroutine.Coroutine
+import io.wanjuan.app.help.glide.progress.MangaProgressKey
 import io.wanjuan.app.help.glide.progress.ProgressManager
 import io.wanjuan.app.help.http.addHeaders
 import io.wanjuan.app.help.http.okHttpClient
@@ -23,6 +23,7 @@ import io.wanjuan.app.utils.isWifiConnect
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import okhttp3.Call
 import okhttp3.Request
@@ -33,6 +34,7 @@ import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.util.concurrent.ConcurrentHashMap
 
 
 class OkHttpStreamFetcher(
@@ -52,7 +54,14 @@ class OkHttpStreamFetcher(
     private val fallbackLifecycle = MangaImageFallbackLifecycle(
         onConnecting = { ProgressManager.notifyConnecting(url.toStringUrl()) },
         onDataReady = { downloaded ->
-            onStreamReady(downloaded.file.inputStream(), downloaded.file.length())
+            // The download can disappear from the cache before Glide opens it.
+            val input = try {
+                downloaded.file.inputStream()
+            } catch (e: IOException) {
+                callback?.onLoadFailed(e)
+                null
+            }
+            input?.let { onStreamReady(it, downloaded.file.length()) }
         },
         onLoadFailed = { error ->
             callback?.onLoadFailed(error as? Exception ?: IOException(error))
@@ -63,11 +72,11 @@ class OkHttpStreamFetcher(
     private var call: Call? = null
 
     companion object {
-        private val failUrl = hashSetOf<String>()
+        private val failUrl = ConcurrentHashMap.newKeySet<String>()
     }
 
     override fun loadData(priority: Priority, callback: DataFetcher.DataCallback<in InputStream>) {
-        if (failUrl.contains(url.toStringUrl())) {
+        if (!manga && failUrl.contains(url.toStringUrl())) {
             callback.onLoadFailed(NoStackTraceException("跳过加载失败的图片"))
             return
         }
@@ -77,10 +86,16 @@ class OkHttpStreamFetcher(
             return
         }
 
-        options.get(OkHttpModelLoader.sourceOriginOption)?.let { sourceUrl ->
-            source = SourceHelp.getSource(sourceUrl)
+        this.callback = callback
+        try {
+            startRequest()
+        } catch (e: Exception) {
+            if (coroutineContext.isActive) callback.onLoadFailed(e)
         }
+    }
 
+    private fun startRequest() {
+        source = SourceHelp.getSource(options.get(OkHttpModelLoader.sourceOriginOption))
         val analyzeUrl = AnalyzeUrl(
             url.toString(),
             source = source,
@@ -88,7 +103,6 @@ class OkHttpStreamFetcher(
         )
         analyzedUrl = analyzeUrl.getGlideUrl()
         val fallbackUrls = analyzeUrl.getFallbackUrls()
-        this.callback = callback
         if (manga && fallbackUrls.isNotEmpty()) {
             loadMangaWithFallback(fallbackUrls, analyzeUrl.getFallbackTimeout())
             return
@@ -96,6 +110,9 @@ class OkHttpStreamFetcher(
 
         val requestBuilder = Request.Builder().url(analyzedUrl.toStringUrl())
         requestBuilder.addHeaders(analyzedUrl.headers)
+        if (manga) {
+            requestBuilder.tag(MangaProgressKey::class.java, MangaProgressKey(url.toStringUrl()))
+        }
         val request: Request = requestBuilder.build()
         call = if (manga) {
             okHttpClientManga.newCall(request)
@@ -151,24 +168,26 @@ class OkHttpStreamFetcher(
             onStreamReady(responseBody!!.byteStream())
             return
         }
-        Coroutine.async(coroutineScope, executeContext = IO) {
-            val decodeResult = runScriptWithContext(coroutineContext) {
-                if (manga) {
-                    ImageUtils.decode(
-                        url.toString(),
-                        responseBody!!.bytes(),
-                        isCover = false,
-                        source,
-                        ReadManga.book
-                    )?.inputStream()
-                } else {
-                    ImageUtils.decode(
-                        analyzedUrl.toStringUrl(), responseBody!!.byteStream(),
-                        isCover = true, source
-                    )
+        coroutineScope.launch(IO) {
+            // A truncated response can throw while reading bytes, before the image rule runs.
+            // Glide needs a terminal callback even when the decode coroutine fails immediately.
+            val decodeResult = try {
+                runScriptWithContext(coroutineContext) {
+                    if (manga) {
+                        ImageUtils.decode(
+                            url.toString(), response.body.bytes(), isCover = false, source, ReadManga.book
+                        )?.inputStream()
+                    } else {
+                        ImageUtils.decode(
+                            analyzedUrl.toStringUrl(), response.body.byteStream(), isCover = true, source
+                        )
+                    }
                 }
+            } catch (e: Exception) {
+                if (isActive) callback?.onLoadFailed(e)
+                return@launch
             }
-            onStreamReady(decodeResult)
+            if (isActive) onStreamReady(decodeResult) else decodeResult?.close()
         }
     }
 
@@ -234,7 +253,7 @@ class OkHttpStreamFetcher(
             if (!manga) {
                 failUrl.add(url.toStringUrl())
             }
-            callback?.onLoadFailed(NoStackTraceException("封面二次解密失败"))
+            callback?.onLoadFailed(NoStackTraceException(if (manga) "漫画图片解密失败" else "封面二次解密失败"))
         } else {
             val resolvedContentLength: Long = contentLength ?:
                 if (inputStream is ByteArrayInputStream) inputStream.available().toLong()
