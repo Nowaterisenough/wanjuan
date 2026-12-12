@@ -53,7 +53,7 @@ class BooksAdapterGrid(context: Context, callBack: CallBack) :
     ) {
         val item = getItem(position)
         if (item is BookSeries) {
-            (holder.itemView as SeriesShelfView).bind(item, { callBack.onItemClick(item) }, { callBack.onItemLongClick(item) })
+            bindSeries(holder, item)
             return
         }
         when (holder) {

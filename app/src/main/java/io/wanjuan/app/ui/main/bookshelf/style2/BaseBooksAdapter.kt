@@ -1,6 +1,8 @@
 package io.wanjuan.app.ui.main.bookshelf.style2
 
 import io.wanjuan.app.ui.main.bookshelf.BookSeries
+import io.wanjuan.app.ui.main.bookshelf.SeriesShelfView
+import io.wanjuan.app.ui.main.bookshelf.ShelfSeries
 import android.content.Context
 import android.os.Parcelable
 import android.view.LayoutInflater
@@ -18,6 +20,7 @@ abstract class BaseBooksAdapter<VH : RecyclerView.ViewHolder>(
 ) : RecyclerView.Adapter<VH>() {
     private val layoutStates = mutableMapOf<Long, Parcelable?>()
     private var currentGroupId: Long? = null
+    private var bookPositions: Map<String, Int>? = null
     private var layoutManager: RecyclerView.LayoutManager? = null
     protected val inflater: LayoutInflater = LayoutInflater.from(context)
 
@@ -46,6 +49,7 @@ abstract class BaseBooksAdapter<VH : RecyclerView.ViewHolder>(
 
         override fun areContentsTheSame(oldItem: Any, newItem: Any): Boolean {
             return when {
+                oldItem is BookSeries && newItem is BookSeries -> oldItem.sameCardAs(newItem)
                 oldItem is Book && newItem is Book -> {
                     oldItem.durChapterTime == newItem.durChapterTime &&
                             oldItem.name == newItem.name &&
@@ -117,6 +121,7 @@ abstract class BaseBooksAdapter<VH : RecyclerView.ViewHolder>(
     private val asyncListDiffer by lazy {
         AsyncListDiffer(this, diffItemCallback).apply {
             addListListener { _, _ ->
+                bookPositions = null
                 currentGroupId?.let {
                     layoutManager?.onRestoreInstanceState(layoutStates[it])
                     layoutStates[it] = null
@@ -134,19 +139,22 @@ abstract class BaseBooksAdapter<VH : RecyclerView.ViewHolder>(
     }
 
     fun notification(bookUrl: String) {
-        for (i in 0 until itemCount) {
-            getItem(i).let {
-                if (it is Book && it.bookUrl == bookUrl) {
-                    notifyItemChanged(i, bundleOf(Pair("refresh", null)))
-                    return
-                }
-            }
-        }
+        val positions = bookPositions ?: ShelfSeries.bookPositions(getItems()).also { bookPositions = it }
+        val position = positions[bookUrl] ?: return
+        notifyItemChanged(position, bundleOf(Pair("refresh", null)))
     }
 
     fun getItems() = asyncListDiffer.currentList
 
     fun getItem(position: Int) = getItems().getOrNull(position)
+
+    protected fun bindSeries(holder: VH, series: BookSeries) {
+        (holder.itemView as SeriesShelfView).bind(series, {
+            (getItem(holder.bindingAdapterPosition) as? BookSeries)?.let(callBack::onItemClick)
+        }, {
+            (getItem(holder.bindingAdapterPosition) as? BookSeries)?.let(callBack::onItemLongClick)
+        })
+    }
 
     override fun getItemCount(): Int {
         return getItems().size

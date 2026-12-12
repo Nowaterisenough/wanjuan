@@ -101,7 +101,7 @@ internal class SeriesShelfView(context: Context, grid: Boolean, compact: Boolean
 private class SeriesCoverStack(context: Context, private val gutter: Int, private val grid: Boolean,
                                private val titleSpace: Int) : ViewGroup(context) {
     var sideSpace = if (grid) 0 else 3.dpToPx()
-    private val covers = List(3) { CoverImageView(context) }
+    private val covers = List(BookSeries.COVER_COUNT) { CoverImageView(context) }
     private val lift = floatArrayOf(0f, 0.13f, 0.05f)
     private val centers = FloatArray(covers.size)
     private var stackTop = 0f

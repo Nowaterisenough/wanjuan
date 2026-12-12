@@ -2,11 +2,46 @@ package io.wanjuan.app.ui.main.bookshelf
 
 import io.wanjuan.app.data.entities.Book
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TestShelfSeries {
     private fun book(title: String, author: String = "甲", series: String? = null) =
         Book(bookUrl = "$title/$author", name = title, author = author, seriesName = series)
+
+    @Test fun seriesCardOnlyRebindsWhenItsTitleCountOrDisplayedCoversChange() {
+        val books = (1..4).map { book("长夜 第${it}卷") }
+        val series = BookSeries(SeriesKey("长夜"), books)
+        fun changed(index: Int, replacement: Book) =
+            series.copy(books = books.toMutableList().apply { set(index, replacement) })
+        assertTrue(series.sameCardAs(changed(0, books[0].copy(durChapterPos = 5))))
+        assertTrue(series.sameCardAs(changed(3, books[3].copy(coverUrl = "new"))))
+        assertFalse(series.sameCardAs(changed(2, books[2].copy(customCoverUrl = "new"))))
+        assertFalse(series.sameCardAs(changed(0, books[0].copy(origin = "changed"))))
+        assertFalse(series.sameCardAs(series.copy(books = books.reversed())))
+        assertFalse(series.sameCardAs(series.copy(books = books.take(3))))
+        assertFalse(series.sameCardAs(series.copy(key = SeriesKey("新标题"))))
+    }
+
+    @Test fun cachedTitlesDoNotPinGroupOverridesAuthorsOrRenamedBooks() {
+        val a = book("春风")
+        val b = book("春风 第二卷")
+        assertTrue(ShelfSeries.fold(listOf(a, b)).single() is BookSeries)
+        assertEquals(2, ShelfSeries.fold(listOf(a, b.copy(seriesName = ""))).size)
+        assertEquals(2, ShelfSeries.fold(listOf(a, b.copy(author = "乙"))).size)
+        assertEquals(2, ShelfSeries.fold(listOf(a, b.copy(name = "夏雨"))).size)
+        assertTrue(ShelfSeries.fold(listOf(a, b)).single() is BookSeries)
+    }
+
+    @Test fun positionsUseDisplayedRowsAndSkipStacksAndHeaders() {
+        val a = book("甲")
+        val b = book("乙")
+        val stack = BookSeries(SeriesKey("春风"), listOf(book("一"), book("二")))
+        assertEquals(mapOf(a.bookUrl to 1, b.bookUrl to 3),
+            ShelfSeries.bookPositions(listOf("header", a, stack, b)))
+        assertEquals(mapOf(b.bookUrl to 0), ShelfSeries.bookPositions(listOf(b)))
+    }
 
     @Test fun crossAuthorExtraFollowsVolumesInReadingOrder() {
         val extra = book("《海岸线》番外：远航", "乙")

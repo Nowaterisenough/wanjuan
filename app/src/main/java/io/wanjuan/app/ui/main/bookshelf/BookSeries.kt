@@ -5,7 +5,24 @@ import io.wanjuan.app.utils.StringUtils
 import java.text.Normalizer
 
 data class SeriesKey(val title: String, val author: String? = null)
-data class BookSeries(val key: SeriesKey, val books: List<Book>)
+data class BookSeries(val key: SeriesKey, val books: List<Book>) {
+    // Book.equals only compares bookUrl. A cover can change without a new URL for the book.
+    fun sameCardAs(other: BookSeries): Boolean {
+        if (key != other.key || books.size != other.books.size) return false
+        for (i in 0 until minOf(COVER_COUNT, books.size)) {
+            val a = books[i]
+            val b = other.books[i]
+            if (a.bookUrl != b.bookUrl || a.name != b.name || a.author != b.author ||
+                a.origin != b.origin || a.getDisplayCover() != b.getDisplayCover()
+            ) return false
+        }
+        return true
+    }
+
+    companion object {
+        const val COVER_COUNT = 3
+    }
+}
 
 internal object ShelfSeries {
     private const val number = "[0-9零〇一二两三四五六七八九十百千]+"
@@ -14,10 +31,20 @@ internal object ShelfSeries {
     private val numbered = Regex("""^(.+?)[\s_-]+([0-9]{1,3})$""")
     private val extraNumber = Regex(number)
     private data class Part(val title: String, val kind: Int = 0, val order: Int = 0)
+    private val parsedTitles = object : LinkedHashMap<String, Part>(256, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Part>) = size > 2048
+    }
 
     private fun clean(title: String) = title.trim().trim('《', '》', '【', '】', '[', ']').trim()
 
     private fun parse(title: String): Part {
+        synchronized(parsedTitles) { parsedTitles[title] }?.let { return it }
+        val part = parseTitle(title)
+        synchronized(parsedTitles) { parsedTitles[title] = part }
+        return part
+    }
+
+    private fun parseTitle(title: String): Part {
         val name = Normalizer.normalize(title, Normalizer.Form.NFKC).trim()
         extra.matchEntire(name)?.let {
             val order = extraNumber.find(it.groupValues[2])?.value?.let(StringUtils::stringToInt) ?: 0
@@ -35,6 +62,11 @@ internal object ShelfSeries {
             is Book -> add(row)
             is BookSeries -> addAll(row.books)
         }
+    }
+
+    // Group headers and series stacks have no per-book refresh badge.
+    fun bookPositions(rows: List<Any>): Map<String, Int> = buildMap {
+        rows.forEachIndexed { index, row -> if (row is Book) put(row.bookUrl, index) }
     }
 
     fun suggestedTitle(books: List<Book>): String? = books.map { it.seriesName?.takeIf(String::isNotBlank) ?: parse(it.name).title }

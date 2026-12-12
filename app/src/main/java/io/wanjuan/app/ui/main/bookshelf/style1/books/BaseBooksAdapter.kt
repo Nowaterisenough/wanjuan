@@ -2,6 +2,7 @@ package io.wanjuan.app.ui.main.bookshelf.style1.books
 
 import io.wanjuan.app.ui.main.bookshelf.BookSeries
 import io.wanjuan.app.ui.main.bookshelf.SeriesShelfView
+import io.wanjuan.app.ui.main.bookshelf.ShelfSeries
 import android.view.ViewGroup
 import android.content.Context
 import androidx.core.os.bundleOf
@@ -28,6 +29,7 @@ abstract class BaseBooksAdapter<VB : ViewBinding>(context: Context, private val 
             }
 
             override fun areContentsTheSame(oldItem: Any, newItem: Any): Boolean {
+                if (oldItem is BookSeries && newItem is BookSeries) return oldItem.sameCardAs(newItem)
                 if (oldItem !is Book || newItem !is Book) return false
                 return when {
                     oldItem.durChapterTime != newItem.durChapterTime -> false
@@ -95,9 +97,17 @@ abstract class BaseBooksAdapter<VB : ViewBinding>(context: Context, private val 
 
     override fun onBindViewHolder(holder: ItemViewHolder, position: Int, payloads: MutableList<Any>) {
         val series = getItem(position) as? BookSeries
-        if (series == null) super.onBindViewHolder(holder, position, payloads)
-        else (holder.itemView as SeriesShelfView).bind(series,
-            { seriesCallback.openSeries(series, false) }, { seriesCallback.openSeries(series, true) })
+        if (series == null) {
+            super.onBindViewHolder(holder, position, payloads)
+            return
+        }
+        // The periodic last-update label belongs to individual books only.
+        if (payloads.isNotEmpty()) return
+        fun open(details: Boolean) {
+            val current = getItem(holder.bindingAdapterPosition) as? BookSeries ?: return
+            seriesCallback.openSeries(current, details)
+        }
+        (holder.itemView as SeriesShelfView).bind(series, { open(false) }, { open(true) })
     }
 
     final override fun convert(holder: ItemViewHolder, binding: VB, item: Any, payloads: MutableList<Any>) {
@@ -112,13 +122,16 @@ abstract class BaseBooksAdapter<VB : ViewBinding>(context: Context, private val 
         holder.itemView.setOnLongClickListener(null)
     }
 
+    private var bookPositions: Map<String, Int>? = null
+
+    override fun onCurrentListChanged() {
+        bookPositions = null
+    }
+
     fun notification(bookUrl: String) {
-        getItems().forEachIndexed { i, it ->
-            if (it is Book && it.bookUrl == bookUrl) {
-                notifyItemChanged(i, bundleOf(Pair("refresh", null), Pair("lastUpdateTime", null)))
-                return
-            }
-        }
+        val positions = bookPositions ?: ShelfSeries.bookPositions(getItems()).also { bookPositions = it }
+        val position = positions[bookUrl] ?: return
+        notifyItemChanged(position, bundleOf(Pair("refresh", null), Pair("lastUpdateTime", null)))
     }
 
     fun upLastUpdateTime() {
