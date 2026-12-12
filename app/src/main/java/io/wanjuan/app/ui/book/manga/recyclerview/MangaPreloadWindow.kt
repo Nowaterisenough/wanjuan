@@ -1,11 +1,12 @@
 package io.wanjuan.app.ui.book.manga.recyclerview
 
-/** Only enqueue pages entering the preload window, instead of re-enqueuing on every scroll pixel. */
-internal class MangaPreloadWindow {
+/** Keep slow downloads from earlier scroll positions out of the current page's request queue. */
+internal class MangaPreloadWindow(private val onExit: (Any) -> Unit = {}) {
     private var items: List<Any>? = null
     private var positions = emptySet<Int>()
 
     fun clear() {
+        items?.let { previous -> positions.forEach { onExit(previous[it]) } }
         items = null
         positions = emptySet()
     }
@@ -16,7 +17,7 @@ internal class MangaPreloadWindow {
             this.items = items
         }
         if (count <= 0 || first < 0 || last < first || items.isEmpty()) {
-            positions = emptySet()
+            clear()
             return emptyList()
         }
         val next = if (forward) {
@@ -24,6 +25,7 @@ internal class MangaPreloadWindow {
         } else {
             (maxOf(0L, first.toLong() - count).toInt() until first).reversed()
         }.filter { it in items.indices }.toSet()
+        positions.forEach { if (it !in next) onExit(items[it]) }
         val entering = next.filter { it !in positions }.map(items::get)
         positions = next
         return entering

@@ -30,6 +30,7 @@ import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.StaggeredGridLayoutManager
 import androidx.viewbinding.ViewBinding
 import com.bumptech.glide.Glide
+import com.bumptech.glide.request.target.Target
 import io.wanjuan.app.BuildConfig
 import io.wanjuan.app.R
 import io.wanjuan.app.base.VMBaseActivity
@@ -140,7 +141,10 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
     private var doubleColumnPairAllowPositionJump = false
     private var doubleColumnPairSource: RecyclerView? = null
     private var mangaPreloadListener: RecyclerView.OnScrollListener? = null
-    private val mangaPreloadWindow = MangaPreloadWindow()
+    private val mangaPreloads = mutableMapOf<Any, Target<*>>()
+    private val mangaPreloadWindow = MangaPreloadWindow { item ->
+        mangaPreloads.remove(item)?.let { Glide.with(this).clear(it) }
+    }
     private var syncDialog: AlertDialog? = null
     private val mScrollTimer by lazy {
         ScrollTimer(this, binding.recyclerView, lifecycleScope).apply {
@@ -1446,7 +1450,6 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
 
     override fun onResume() {
         super.onResume()
-        mangaPreloadWindow.clear()
         binding.mangaProgressMinimap.resumeThumbnailLoading()
         if (enableAutoScrollPage) {
             mScrollTimer.isEnabledPage = true
@@ -1457,6 +1460,7 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
     }
 
     override fun onPause() {
+        mangaPreloadWindow.clear()
         binding.mangaProgressMinimap.pauseThumbnailLoading()
         if (ReadManga.inBookshelf) {
             io.wanjuan.app.sync.SyncManager.finishReading(ReadManga.saveRead())
@@ -1834,6 +1838,8 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
             return
         }
         mangaPreloadListener = object : RecyclerView.OnScrollListener() {
+            private var forward = true
+
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
                 val layoutManager = recyclerView.layoutManager ?: return
                 val (first, last) = when (layoutManager) {
@@ -1857,10 +1863,14 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
                 if (first == RecyclerView.NO_POSITION || last == RecyclerView.NO_POSITION) {
                     return
                 }
-                val forward = if (layoutManager.canScrollVertically()) dy >= 0 else dx >= 0
+                val distance = if (layoutManager.canScrollVertically()) dy else dx
+                if (distance != 0) forward = distance > 0
                 val adapter = activeMangaAdapter()
                 mangaPreloadWindow.entering(adapter.getItems(), first, last, maxPreload, forward)
-                    .forEach { item -> adapter.getPreloadRequestBuilder(item)?.preload() }
+                    .forEach { item ->
+                        val target = adapter.getPreloadRequestBuilder(item)?.preload() ?: return@forEach
+                        mangaPreloads[item] = target
+                    }
             }
         }.also(binding.recyclerView::addOnScrollListener)
     }

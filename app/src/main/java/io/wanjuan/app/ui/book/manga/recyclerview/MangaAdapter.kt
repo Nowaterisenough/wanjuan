@@ -33,6 +33,7 @@ import io.wanjuan.app.ui.book.manga.entities.MangaPage
 import io.wanjuan.app.ui.book.manga.entities.BaseMangaPage
 import io.wanjuan.app.ui.book.manga.entities.ReaderLoading
 import io.wanjuan.app.utils.dpToPx
+import io.wanjuan.app.utils.isAbsUrl
 
 
 class MangaAdapter(private val context: Context) :
@@ -246,7 +247,7 @@ class MangaAdapter(private val context: Context) :
     }
 
     override fun getPreloadRequestBuilder(item: Any): RequestBuilder<*>? {
-        if (item is MangaPage) {
+        if (item is MangaPage && item.mImageUrl.isAbsUrl()) {
             return BookCover.preloadManga(
                 context,
                 item.mImageUrl,

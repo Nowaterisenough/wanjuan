@@ -6,6 +6,21 @@ import org.junit.Test
 
 class TestMangaPreloadWindow {
     @Test
+    fun fastScrollingCancelsOnlyDownloadsThatLeaveTheWindow() {
+        val cancelled = mutableListOf<Any>()
+        val window = MangaPreloadWindow { cancelled += it }
+        val pages: List<Any> = (0..100).toList()
+        window.entering(pages, 3, 5, 3, true)
+        window.entering(pages, 4, 6, 3, true)
+        assertEquals(listOf(6), cancelled)
+        window.entering(pages, 60, 63, 3, false)
+        assertEquals(listOf(6, 7, 8, 9), cancelled)
+        window.clear()
+        window.clear()
+        assertEquals(listOf(6, 7, 8, 9, 59, 58, 57), cancelled)
+    }
+
+    @Test
     fun scrollingWithinOnePageDoesNotEnqueueTheSameTenDownloadsEveryFrame() {
         val window = MangaPreloadWindow()
         val pages: List<Any> = (0..100).toList()
