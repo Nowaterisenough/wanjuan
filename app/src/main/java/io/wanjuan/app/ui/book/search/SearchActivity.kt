@@ -478,18 +478,30 @@ class SearchActivity : VMBaseActivity<ActivityBookSearchBinding, SearchViewModel
     }
 
     private fun renderSearchSourceStatuses(statuses: List<SearchSourceStatus>) {
-        if (lastSearchSourceStatuses.map { it.sourceUrl } != statuses.map { it.sourceUrl }) {
+        if (lastSearchSourceStatuses.size != statuses.size ||
+            statuses.indices.any { lastSearchSourceStatuses[it].sourceUrl != statuses[it].sourceUrl }
+        ) {
             searchSourceStatusExpanded = false
         }
         lastSearchSourceStatuses = statuses
         if (statuses.isEmpty() || binding.llInputHelp.isVisible) {
             binding.llSourceStatusPanel.gone()
+            if (statuses.isEmpty()) binding.flSearchSourceStatuses.removeAllViews()
             return
         }
-        val completedCount = statuses.count { it.state != SearchSourceState.PENDING }
-        val foundResultCount = statuses.sumOf { if (it.state == SearchSourceState.FOUND) it.resultCount else 0 }
-        val emptyCount = statuses.count { it.state == SearchSourceState.EMPTY }
-        val failedCount = statuses.count { it.state == SearchSourceState.FAILED }
+        var pendingCount = 0
+        var foundResultCount = 0
+        var emptyCount = 0
+        var failedCount = 0
+        for (status in statuses) {
+            when (status.state) {
+                SearchSourceState.PENDING -> pendingCount++
+                SearchSourceState.FOUND -> foundResultCount += status.resultCount
+                SearchSourceState.EMPTY -> emptyCount++
+                SearchSourceState.FAILED -> failedCount++
+            }
+        }
+        val completedCount = statuses.size - pendingCount
         val isSearching = viewModel.isSearchLiveData.value == true
         binding.tvSearchSourceStatusTitle.text = if (isSearching) {
             "正在检索书源..."
@@ -500,21 +512,18 @@ class SearchActivity : VMBaseActivity<ActivityBookSearchBinding, SearchViewModel
         binding.tvSearchSourceStatusProgress.text = "$completedCount/${statuses.size}"
         binding.tvSearchSourceStatusExpand.text = if (searchSourceStatusExpanded) "收起" else "展开"
         binding.tvSearchSourceStatusExpand.isVisible = statuses.size > COLLAPSED_SOURCE_STATUS_CHIP_COUNT
-        binding.flSearchSourceStatuses.removeAllViews()
-
-        val visibleStatuses = if (searchSourceStatusExpanded) {
-            statuses
-        } else {
-            statuses.take(COLLAPSED_SOURCE_STATUS_CHIP_COUNT)
-        }
-        visibleStatuses.forEach { status ->
-            binding.flSearchSourceStatuses.addView(createSearchSourceStatusChip(status))
-        }
-        if (!searchSourceStatusExpanded && statuses.size > COLLAPSED_SOURCE_STATUS_CHIP_COUNT) {
-            val overflowCount = statuses.size - COLLAPSED_SOURCE_STATUS_CHIP_COUNT
-            binding.flSearchSourceStatuses.addView(
-                createSearchSourceStatusChip(statuses.last(), overflowCount)
-            )
+        val visibleCount = if (searchSourceStatusExpanded) statuses.size
+            else minOf(statuses.size, COLLAPSED_SOURCE_STATUS_CHIP_COUNT)
+        val childCount = visibleCount + if (statuses.size > visibleCount) 1 else 0
+        val chips = binding.flSearchSourceStatuses
+        if (chips.childCount > childCount) chips.removeViews(childCount, chips.childCount - childCount)
+        for (index in 0 until childCount) {
+            val overflow = if (index == visibleCount) statuses.size - visibleCount else null
+            val status = statuses[index]
+            val child = chips.getChildAt(index)
+            if (child?.tag == (overflow ?: status)) continue
+            if (child != null) chips.removeViewAt(index)
+            chips.addView(createSearchSourceStatusChip(status, overflow), index)
         }
         binding.llSourceStatusPanel.visible()
     }
@@ -528,6 +537,7 @@ class SearchActivity : VMBaseActivity<ActivityBookSearchBinding, SearchViewModel
         val defaultAlpha = if (status.state == SearchSourceState.PENDING && overflowCount == null) 0.07f else 0.16f
         val pressedAlpha = if (status.state == SearchSourceState.PENDING && overflowCount == null) 0.11f else 0.24f
         return TextView(this).apply {
+            tag = overflowCount ?: status
             text = if (overflowCount != null) "+$overflowCount" else status.sourceName
             contentDescription = if (overflowCount != null) {
                 "展开更多书源状态"
@@ -586,9 +596,7 @@ class SearchActivity : VMBaseActivity<ActivityBookSearchBinding, SearchViewModel
 
     private fun scrollToSearchSourceResult(sourceUrl: String) {
         lastSearchSourceStatuses.firstOrNull { it.sourceUrl == sourceUrl } ?: return
-        val index = adapter.getItems().indexOfFirst { book ->
-            book.origin == sourceUrl || book.origins.any { it.substringBefore('\t') == sourceUrl }
-        }
+        val index = adapter.getItems().indexOfFirst { it.hasOrigin(sourceUrl) }
         if (index < 0) {
             pendingSourceResultJump = sourceUrl
             return
@@ -725,13 +733,11 @@ class SearchActivity : VMBaseActivity<ActivityBookSearchBinding, SearchViewModel
         lifecycleScope.launch {
             val sourceBooks = withContext(IO) {
                 val cachedBooks = appDb.searchBookDao.getByBookUrls(originBookUrls)
+                val positions = HashMap<String, Int>()
+                originBookUrls.forEachIndexed { i, url -> positions.putIfAbsent(url, i) }
                 (cachedBooks + book)
                     .distinctBy { it.originBookUrl() }
-                    .sortedBy {
-                        originBookUrls.indexOf(it.bookUrl).let { index ->
-                            if (index >= 0) index else Int.MAX_VALUE
-                        }
-                    }
+                    .sortedBy { positions[it.bookUrl] ?: Int.MAX_VALUE }
             }
             if (sourceBooks.size <= 1) {
                 showBookInfo(sourceBooks.firstOrNull() ?: book)

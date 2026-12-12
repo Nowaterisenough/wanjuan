@@ -38,7 +38,8 @@ class SearchModel(private val scope: CoroutineScope, private val callBack: CallB
     private var searchPage = 1
     private var searchKey: String = ""
     private var bookSourceParts = emptyList<BookSourcePart>()
-    private var searchBooks = arrayListOf<SearchBook>()
+    private var searchBooks: List<SearchBook> = emptyList()
+    @Volatile private var resultIndex = SearchResultIndex()
     private var searchJob: Job? = null
     private var workingState = MutableStateFlow(true)
 
@@ -58,7 +59,8 @@ class SearchModel(private val scope: CoroutineScope, private val callBack: CallB
             if (mSearchId != 0L) {
                 close()
             }
-            searchBooks.clear()
+            searchBooks = emptyList()
+            resultIndex = SearchResultIndex()
             bookSourceParts = callBack.getSearchScope().getBookSourceParts()
             if (bookSourceParts.isEmpty()) {
                 callBack.onSearchSourcesReset(emptyList())
@@ -99,10 +101,15 @@ class SearchModel(private val scope: CoroutineScope, private val callBack: CallB
             }.mapParallelSafe(threadCount) { sourcePart ->
                 searchSource(sourcePart, precision, matchKey)
             }.onEach { items ->
+                if (items.isEmpty()) {
+                    // The WebSocket client also observes empty source responses.
+                    callBack.onSearchSuccess(searchBooks)
+                    return@onEach
+                }
                 for (book in items) {
                     book.releaseHtmlData()
                 }
-                hasMore = hasMore || items.isNotEmpty()
+                hasMore = true
                 appDb.searchBookDao.insert(*items.toTypedArray())
                 mergeItems(items, precision, matchKey)
                 currentCoroutineContext().ensureActive()
@@ -137,6 +144,7 @@ class SearchModel(private val scope: CoroutineScope, private val callBack: CallB
                     })
             }
         }.onSuccess { items ->
+            currentCoroutineContext().ensureActive()
             if (items.isEmpty()) {
                 callBack.onSearchSourceEmpty(sourcePart)
             } else {
@@ -150,87 +158,11 @@ class SearchModel(private val scope: CoroutineScope, private val callBack: CallB
         }
     }
 
-    private suspend fun mergeItems(newDataS: List<SearchBook>, precision: Boolean, matchKey: String) {
-        if (newDataS.isNotEmpty()) {
-            val copyData = ArrayList(searchBooks)
-            val equalData = arrayListOf<SearchBook>()
-            val containsData = arrayListOf<SearchBook>()
-            val tagsData = arrayListOf<SearchBook>()
-            val otherData = arrayListOf<SearchBook>()
-            copyData.forEach {
-                currentCoroutineContext().ensureActive()
-                if (it.name == matchKey || it.author == matchKey) {
-                    equalData.add(it)
-                } else if (it.kind?.contains(matchKey) == true) {
-                    tagsData.add(it)
-                } else if (it.name.contains(matchKey) || it.author.contains(matchKey)) {
-                    containsData.add(it)
-                } else {
-                    otherData.add(it)
-                }
-            }
-            newDataS.forEach { nBook ->
-                currentCoroutineContext().ensureActive()
-                if (nBook.name == matchKey || nBook.author == matchKey) {
-                    var hasSame = false
-                    equalData.forEach { pBook ->
-                        currentCoroutineContext().ensureActive()
-                        if (pBook.name == nBook.name && pBook.author == nBook.author) {
-                            pBook.addOrigin(nBook.origin, nBook.bookUrl)
-                            hasSame = true
-                        }
-                    }
-                    if (!hasSame) {
-                        equalData.add(nBook)
-                    }
-                } else if (nBook.kind?.contains(matchKey) == true) {
-                    var hasSame = false
-                    tagsData.forEach { pBook ->
-                        currentCoroutineContext().ensureActive()
-                        if (pBook.name == nBook.name && pBook.author == nBook.author) {
-                            pBook.addOrigin(nBook.origin, nBook.bookUrl)
-                            hasSame = true
-                        }
-                    }
-                    if (!hasSame) {
-                        tagsData.add(nBook)
-                    }
-                } else if (nBook.name.contains(matchKey) || nBook.author.contains(matchKey)) {
-                    var hasSame = false
-                    containsData.forEach { pBook ->
-                        currentCoroutineContext().ensureActive()
-                        if (pBook.name == nBook.name && pBook.author == nBook.author) {
-                            pBook.addOrigin(nBook.origin, nBook.bookUrl)
-                            hasSame = true
-                        }
-                    }
-                    if (!hasSame) {
-                        containsData.add(nBook)
-                    }
-                } else if (!precision) {
-                    var hasSame = false
-                    otherData.forEach { pBook ->
-                        currentCoroutineContext().ensureActive()
-                        if (pBook.name == nBook.name && pBook.author == nBook.author) {
-                            pBook.addOrigin(nBook.origin, nBook.bookUrl)
-                            hasSame = true
-                        }
-                    }
-                    if (!hasSame) {
-                        otherData.add(nBook)
-                    }
-                }
-            }
-            currentCoroutineContext().ensureActive()
-            equalData.sortByDescending { it.origins.size }
-            equalData.addAll(tagsData.sortedByDescending { it.origins.size })
-            equalData.addAll(containsData.sortedByDescending { it.origins.size })
-            if (!precision) {
-                equalData.addAll(otherData)
-            }
-            currentCoroutineContext().ensureActive()
-            searchBooks = equalData
-        }
+    private suspend fun mergeItems(items: List<SearchBook>, precision: Boolean, matchKey: String) {
+        val index = resultIndex
+        val merged = index.merge(items, precision, matchKey)
+        currentCoroutineContext().ensureActive()
+        if (index === resultIndex) searchBooks = merged
     }
 
     fun pause() {
@@ -265,4 +197,59 @@ class SearchModel(private val scope: CoroutineScope, private val callBack: CallB
         fun onSearchCancel(exception: Throwable? = null)
     }
 
+}
+
+/** Each search owns its index across result pages. Match priority is part of the identity. */
+internal class SearchResultIndex {
+    private class Group {
+        val books = ArrayList<SearchBook>()
+        private val byTitle = HashMap<Pair<String, String>, SearchBook>()
+        private var reorder = false
+
+        fun add(nBook: SearchBook) {
+            val key = nBook.name to nBook.author
+            val existing = byTitle[key]
+            if (existing == null) {
+                byTitle[key] = nBook
+                books.add(nBook)
+            } else {
+                val count = existing.origins.size
+                existing.addOrigin(nBook.origin, nBook.bookUrl)
+                if (existing.origins.size != count) reorder = true
+            }
+        }
+
+        fun appendTo(out: ArrayList<SearchBook>) {
+            // Stable sorting preserves the previous order when two titles reach the same count.
+            if (reorder) {
+                books.sortByDescending { it.origins.size }
+                reorder = false
+            }
+            out.addAll(books)
+        }
+    }
+
+    private val exact = Group()
+    private val tags = Group()
+    private val partial = Group()
+    private val other = Group()
+
+    suspend fun merge(batch: List<SearchBook>, precision: Boolean, matchKey: String): List<SearchBook> {
+        val context = currentCoroutineContext()
+        for (book in batch) {
+            context.ensureActive()
+            when {
+                book.name == matchKey || book.author == matchKey -> exact.add(book)
+                book.kind?.contains(matchKey) == true -> tags.add(book)
+                book.name.contains(matchKey) || book.author.contains(matchKey) -> partial.add(book)
+                !precision -> other.add(book)
+            }
+        }
+        val result = ArrayList<SearchBook>(exact.books.size + tags.books.size + partial.books.size + other.books.size)
+        exact.appendTo(result)
+        tags.appendTo(result)
+        partial.appendTo(result)
+        if (!precision) result.addAll(other.books)
+        return result
+    }
 }

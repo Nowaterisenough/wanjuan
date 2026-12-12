@@ -86,6 +86,8 @@ data class SearchBook(
         addOrigin(origin, "")
     }
 
+    // Search merges new sources on a worker while the selector may read the same item.
+    @Synchronized
     fun addOrigin(origin: String, bookUrl: String) {
         origins.add(originBookUrl(origin, bookUrl))
     }
@@ -94,6 +96,11 @@ data class SearchBook(
         return originBookUrl(origin, bookUrl)
     }
 
+    @Synchronized
+    fun hasOrigin(sourceUrl: String): Boolean =
+        origin == sourceUrl || origins.any { it.substringBefore(ORIGIN_BOOK_URL_SEPARATOR) == sourceUrl }
+
+    @Synchronized
     fun originBookUrls(): List<String> {
         return origins.map { it.substringAfter(ORIGIN_BOOK_URL_SEPARATOR, it) }
     }

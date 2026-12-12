@@ -47,43 +47,39 @@ class SearchViewModel(application: Application) : BaseViewModel(application) {
         }
 
         override fun onSearchSourcesReset(sources: List<BookSourcePart>) {
-            val snapshot = synchronized(sourceStatusLock) {
+            synchronized(sourceStatusLock) {
                 sourceStatuses.clear()
                 sources.forEach { source ->
                     sourceStatuses[source.bookSourceUrl] =
                         source.toSearchSourceStatus(SearchSourceState.PENDING)
                 }
-                sourceStatuses.values.toList()
             }
-            searchSourceStatusLiveData.postValue(snapshot)
+            publishSourceStatuses()
         }
 
         override fun onSearchSourceFound(source: BookSourcePart, resultCount: Int) {
-            val snapshot = synchronized(sourceStatusLock) {
+            synchronized(sourceStatusLock) {
                 sourceStatuses[source.bookSourceUrl] = source.toSearchSourceStatus(SearchSourceState.FOUND, resultCount)
-                sourceStatuses.values.toList()
             }
-            searchSourceStatusLiveData.postValue(snapshot)
+            publishSourceStatuses()
         }
 
         override fun onSearchSourceEmpty(source: BookSourcePart) {
-            val snapshot = synchronized(sourceStatusLock) {
+            synchronized(sourceStatusLock) {
                 sourceStatuses[source.bookSourceUrl] =
                     source.toSearchSourceStatus(SearchSourceState.EMPTY)
-                sourceStatuses.values.toList()
             }
-            searchSourceStatusLiveData.postValue(snapshot)
+            publishSourceStatuses()
         }
 
         override fun onSearchSourceFailed(source: BookSourcePart, error: Throwable) {
-            val snapshot = synchronized(sourceStatusLock) {
+            synchronized(sourceStatusLock) {
                 sourceStatuses[source.bookSourceUrl] = source.toSearchSourceStatus(
                     SearchSourceState.FAILED,
                     errorMessage = error.localizedMessage
                 )
-                sourceStatuses.values.toList()
             }
-            searchSourceStatusLiveData.postValue(snapshot)
+            publishSourceStatuses()
         }
 
         override fun onSearchSuccess(searchBooks: List<SearchBook>) {
@@ -162,6 +158,12 @@ class SearchViewModel(application: Application) : BaseViewModel(application) {
         searchModel.cancelSearch()
     }
 
+    private fun publishSourceStatuses() {
+        searchSourceStatusLiveData.postLatest {
+            synchronized(sourceStatusLock) { sourceStatuses.values.toList() }
+        }
+    }
+
     fun clearSearchSourceStatuses() {
         synchronized(sourceStatusLock) {
             sourceStatuses.clear()
@@ -208,6 +210,8 @@ class SearchViewModel(application: Application) : BaseViewModel(application) {
     override fun onCleared() {
         super.onCleared()
         searchModel.close()
+        searchBookLiveData.cancelPending()
+        searchSourceStatusLiveData.cancelPending()
     }
 
 }
