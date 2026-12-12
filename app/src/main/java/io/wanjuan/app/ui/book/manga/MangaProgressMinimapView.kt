@@ -141,12 +141,11 @@ class MangaProgressMinimapView @JvmOverloads constructor(
             this.imageUrls = safeImageUrls
             this.sourceOrigin = sourceOrigin
             pinnedProgressRatio = null
+            thumbnailRecoveryState.updatePages(chapterIndex, safeImageUrls)
         }
-        thumbnailRecoveryState.updatePages(chapterIndex, safeImageUrls)
         updateProgress(safeImageUrls.size, progress, progressRatio)
-        if (pagesChanged) {
-            maybeLoadThumbnails()
-        }
+        // A previously hidden panel may have pending body images or cancelled thumbnail requests.
+        maybeLoadThumbnails()
     }
 
     internal fun markBodyImageReady(key: MangaThumbnailPageKey) {

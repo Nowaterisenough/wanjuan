@@ -2,12 +2,62 @@ package io.wanjuan.app.help.glide.progress
 
 import okhttp3.Request
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.ArrayDeque
 
 class TestMangaProgressRequest {
+
+    @Test
+    fun fastReadsOnlyPostFirstAndLastAndUnknownLengthFlushesAtEof() {
+        for (length in listOf(256L, -1L)) {
+            val throttle = ProgressThrottle()
+            val delivered = (1L..256L).filter { throttle.shouldPost(100, it, length, false) }.toMutableList()
+            if (throttle.shouldPost(101, 256, length, true)) delivered.add(256)
+            assertEquals(listOf(1L, 256L), delivered)
+            assertFalse(throttle.shouldPost(500, 256, length, true))
+        }
+    }
+
+    @Test
+    fun suppressedReadsKeepTheStallTimerAliveAndCompletionIsImmediate() {
+        val registry = ProgressListenerRegistry { it() }
+        val url = "https://reader.example/a"
+        val transfer = registry.Transfer(url)
+        val throttle = ProgressThrottle()
+        assertFalse(transfer.recordRead(9))
+        val remove = registry.addListener(url) { _, _, _, _ -> }
+        assertTrue(transfer.recordRead(10))
+        assertTrue(throttle.shouldPost(10, 1, 4, false))
+        assertTrue(transfer.recordRead(134))
+        assertFalse(throttle.shouldPost(134, 2, 4, false))
+        assertEquals(134L, registry.lastReadAt(url))
+        assertTrue(throttle.shouldPost(135, 3, 4, false))
+        assertTrue(throttle.shouldPost(136, 4, 4, false))
+        remove()
+        assertFalse(transfer.recordRead(137))
+    }
+
+    @Test
+    fun queuedCompletionDoesNotRemoveANewListenerForTheSameUrl() {
+        val posted = ArrayDeque<() -> Unit>()
+        val registry = ProgressListenerRegistry { posted.addLast(it) }
+        val url = "https://reader.example/a"
+        val transfer = registry.Transfer(url)
+        transfer.postProgress(1, 2)
+        assertTrue(posted.isEmpty())
+        val remove = registry.addListener(url) { _, _, _, _ -> }
+        transfer.postProgress(2, 2)
+        remove()
+        val received = mutableListOf<Int>()
+        registry.addListener(url) { _, p, _, _ -> received += p }
+        while (posted.isNotEmpty()) posted.removeFirst().invoke()
+        registry.onProgress(url, 1, 2)
+        assertEquals(listOf(0, 50), received)
+    }
 
     @Test
     fun recyclingOneColumnKeepsTheOtherColumnsProgressAndDropsStaleConnecting() {

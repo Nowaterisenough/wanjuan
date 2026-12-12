@@ -383,13 +383,17 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
             item is MangaPage && ReadManga.durChapterPos != item.index -> {
                 ReadManga.durChapterPos = item.index
                 ReadManga.curPageChanged()
+                upInfoBar(item)
             }
         }
-        if (item is MangaPage) {
+        if (offset != 0) {
+            // Crossing an edge row can move to page zero before the image enters the viewport.
+            upInfoBar(currentMangaPageAt(ReadManga.durChapterPos))
             binding.mangaProgressMinimap.clearPinnedProgressRatio()
             updateMangaProgressMinimap()
-            binding.mangaMenu.upBookView()
-            upInfoBar(item)
+        } else if (item is MangaPage && binding.mangaProgressMinimapPanel.isVisible) {
+            binding.mangaProgressMinimap.clearPinnedProgressRatio()
+            updateVisibleMangaProgress()
         }
     }
 
@@ -704,9 +708,9 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
 
     override fun upContent() {
         lifecycleScope.launch {
-            binding.mangaMenu.upBookView()
             val data = ReadManga.mangaContents
             if (!data.curFinish || !ReadManga.isCurrentContent(data)) return@launch
+            if (binding.mangaMenu.isVisible) binding.mangaMenu.upBookView()
             val submission = ++contentSubmission
             val pos = data.pos
             val list = data.items
@@ -727,7 +731,6 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
                         }
                         loadMoreView.visible()
                         updateMangaProgressMinimap()
-                        binding.mangaMenu.upBookView()
                     }
 
                     if (!ReadManga.hasNextChapter) {
@@ -858,27 +861,26 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
         updateMangaProgressMinimap()
     }
 
+    private fun updateVisibleMangaProgress() {
+        binding.mangaProgressMinimap.updateProgress(
+            currentMangaPageCount(), ReadManga.durChapterPos, currentMangaScrollProgressRatio()
+        )
+    }
+
     private fun updateMangaProgressMinimap(show: Boolean = binding.mangaMenu.isVisible) {
-        val imageUrls = currentMangaImageUrls()
-        val pageCount = imageUrls.size
-        val progressRatio = currentMangaScrollProgressRatio()
-        val shouldShow = show && !binding.mangaMenu.isExpandedPanelVisible
         updateMangaMinimapCurrentChapterButton()
-        if (show) {
-            binding.mangaProgressMinimap.updatePages(
-                ReadManga.durChapterIndex,
-                imageUrls,
-                ReadManga.book?.origin,
-                ReadManga.durChapterPos,
-                progressRatio,
-            )
-        } else {
-            binding.mangaProgressMinimap.updateProgress(pageCount, ReadManga.durChapterPos, progressRatio)
-        }
-        binding.mangaProgressMinimapPanel.gone(!shouldShow || pageCount <= 1)
-        if (!shouldShow || pageCount <= 1) {
+        val shouldShow = show && !binding.mangaMenu.isExpandedPanelVisible && currentMangaPageCount() > 1
+        binding.mangaProgressMinimapPanel.gone(!shouldShow)
+        if (!shouldShow) {
             return
         }
+        binding.mangaProgressMinimap.updatePages(
+            ReadManga.durChapterIndex,
+            currentMangaImageUrls(),
+            ReadManga.book?.origin,
+            ReadManga.durChapterPos,
+            currentMangaScrollProgressRatio(),
+        )
         if (!mangaProgressMinimapMenuChromeReady()) {
             binding.mangaProgressMinimapPanel.gone()
             binding.mangaProgressMinimapPanel.post {
@@ -1328,9 +1330,11 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
         val currentPage = targetPage?.let(::currentMangaPageAt)
             ?: currentVisibleMangaPage()
             ?: return
-        upInfoBar(currentPage)
-        ReadManga.durChapterPos = currentPage.index
-        updateMangaProgressMinimap()
+        if (ReadManga.durChapterPos != currentPage.index) {
+            upInfoBar(currentPage)
+            ReadManga.durChapterPos = currentPage.index
+        }
+        if (binding.mangaProgressMinimapPanel.isVisible) updateVisibleMangaProgress()
         if (commit) {
             ReadManga.curPageChanged()
             ReadManga.saveRead(true)
@@ -1434,14 +1438,11 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
     }
 
     private fun currentMangaImageUrls(): List<String> {
-        return ReadManga.curMangaChapter?.pages?.filterIsInstance<MangaPage>()
-            ?.map { it.mImageUrl }
-            .orEmpty()
+        return ReadManga.curMangaChapter?.imageUrls.orEmpty()
     }
 
     private fun currentMangaPageAt(pageIndex: Int): MangaPage? {
-        return ReadManga.curMangaChapter?.pages?.filterIsInstance<MangaPage>()
-            ?.getOrNull(pageIndex)
+        return ReadManga.curMangaChapter?.imagePages?.getOrNull(pageIndex)
     }
 
     private fun currentMangaImageUrlAt(pageIndex: Int): String? {
@@ -1753,7 +1754,7 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
     private fun openReadingAi(question: String, webSearch: Boolean, wholeChapter: Boolean) {
         val book = ReadManga.book ?: return
         val chapter = ReadManga.curMangaChapter?.chapter ?: return
-        val pages = ReadManga.curMangaChapter?.pages?.filterIsInstance<MangaPage>().orEmpty()
+        val pages = ReadManga.curMangaChapter?.imagePages.orEmpty()
         val selected = if (wholeChapter) pages.take(AiReadingImages.MAX_PAGES)
             else listOfNotNull(currentVisibleMangaPage())
         if (selected.isEmpty() || selected.any { it.mImageUrl.isBlank() }) {

@@ -98,8 +98,7 @@ class MangaMenu @JvmOverloads constructor(
                 ReadManga.bookSource?.bookSourceName ?: context.getString(R.string.book_source)
             callBack.upSystemUiVisibility(true)
             binding.tvSourceAction.isGone = false
-            updateTopBarLoginAction()
-            syncToolbarActionIconSize()
+            upBookView()
             configureTopBarFrostedGlass()
         }
 
@@ -504,7 +503,6 @@ class MangaMenu @JvmOverloads constructor(
     }
 
     fun upBookView() = binding.run {
-        syncToolbarActionIconSize()
         updateTopBarLoginAction()
         titleBar.title = null
         tvChapterName.text = ReadManga.book?.name.orEmpty()

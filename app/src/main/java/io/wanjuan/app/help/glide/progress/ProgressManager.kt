@@ -5,17 +5,45 @@ import android.os.Looper
 import io.wanjuan.app.model.analyzeRule.AnalyzeUrl
 import java.util.concurrent.ConcurrentHashMap
 
-private class Registration(val listener: OnProgressListener)
+private class Registration(val listener: OnProgressListener) {
+    @Volatile var lastReadAt = 0L
+}
 
 internal class ProgressListenerRegistry(
-    private val postConnecting: (() -> Unit) -> Unit,
+    private val postToMain: (() -> Unit) -> Unit,
 ) : ProgressResponseBody.InternalProgressListener {
     private val listenersMap = ConcurrentHashMap<String, List<Registration>>()
+
+    // Resolve the model key once per response. Attach/detach can happen during a download.
+    inner class Transfer(url: String) {
+        private val key = normalize(url)
+
+        fun recordRead(now: Long): Boolean {
+            val active = listenersMap[key] ?: return false
+            for (registration in active) registration.lastReadAt = now
+            return true
+        }
+
+        fun postProgress(read: Long, total: Long) {
+            val original = listenersMap[key] ?: return
+            postToMain {
+                val current = listenersMap[key] ?: return@postToMain
+                val active = if (current === original) original else original.filter { it in current }
+                deliver(key, active, read, total)
+            }
+        }
+    }
+
+    fun lastReadAt(url: String): Long = listenersMap[normalize(url)]?.firstOrNull()?.lastReadAt ?: 0L
 
     override fun onProgress(url: String, bytesRead: Long, totalBytes: Long) {
         if (listenersMap.isEmpty()) return
         val key = normalize(url)
         val registrations = listenersMap[key] ?: return
+        deliver(key, registrations, bytesRead, totalBytes)
+    }
+
+    private fun deliver(key: String, registrations: List<Registration>, bytesRead: Long, totalBytes: Long) {
         val percentage = if (totalBytes > 0L) (bytesRead * 100.0 / totalBytes).toInt() else 0
         val isComplete = totalBytes > 0L && bytesRead >= totalBytes
         if (isComplete) listenersMap.remove(key, registrations)
@@ -30,7 +58,7 @@ internal class ProgressListenerRegistry(
         val key = normalize(url)
         val registration = Registration(listener)
         listenersMap.compute(key) { _, current -> current.orEmpty() + registration }
-        postConnecting {
+        postToMain {
             if (registration in listenersMap[key].orEmpty()) listener(false, 0, 0, 0)
         }
         return {
@@ -44,7 +72,7 @@ internal class ProgressListenerRegistry(
         if (url.isEmpty()) return
         val key = normalize(url)
         val registrations = listenersMap[key].orEmpty()
-        postConnecting {
+        postToMain {
             registrations.forEach { registration ->
                 if (registration in listenersMap[key].orEmpty()) {
                     registration.listener(false, 0, 0, 0)
@@ -91,6 +119,8 @@ object ProgressManager {
     fun notifyConnecting(url: String) {
         registry.notifyConnecting(url)
     }
+
+    fun lastReadAt(url: String): Long = registry.lastReadAt(url)
 
     fun removeListener(url: String) {
         registry.removeListener(url)

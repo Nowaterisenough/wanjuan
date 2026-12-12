@@ -41,7 +41,8 @@ internal class MangaImageRecovery(
                 // Measure inactivity, not total download time. Slow transfers may still be healthy.
                 suspend fun awaitIdle(timeout: Long) {
                     while (true) {
-                        val remaining = lastProgress + timeout - SystemClock.uptimeMillis()
+                        val lastActivity = maxOf(lastProgress, ProgressManager.lastReadAt(url))
+                        val remaining = lastActivity + timeout - SystemClock.uptimeMillis()
                         if (remaining <= 0L) return
                         delay(remaining)
                     }
@@ -86,7 +87,8 @@ internal class MangaImageRecovery(
         val action = pending ?: return
         val owner = v.findViewTreeLifecycleOwner() ?: return
         job = owner.lifecycleScope.launch {
-            owner.repeatOnLifecycle(Lifecycle.State.STARTED) { action() }
+            // A paused reader can remain STARTED for the whole transition to another screen.
+            owner.repeatOnLifecycle(Lifecycle.State.RESUMED) { action() }
         }
     }
 

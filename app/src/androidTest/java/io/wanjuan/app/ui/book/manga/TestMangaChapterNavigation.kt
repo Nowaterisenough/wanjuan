@@ -6,6 +6,8 @@ import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
 import android.widget.ImageView
+import android.widget.TextView
+import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.Lifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -31,6 +33,7 @@ import io.wanjuan.app.help.config.AppConfig
 import io.wanjuan.app.model.ReadManga
 import io.wanjuan.app.ui.book.manga.entities.MangaPage
 import io.wanjuan.app.ui.book.manga.recyclerview.MangaAdapter
+import io.wanjuan.app.ui.book.read.MangaMenu
 import io.wanjuan.app.utils.putPrefBoolean
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -224,6 +227,34 @@ class TestMangaChapterNavigation {
             page.findViewById<ImageView>(R.id.image)?.drawable != null
     }
 
+    @Test fun scrollingWithinAPageDoesNotRewriteHiddenMenuLabels() {
+        cache(0)
+        cache(1)
+        ActivityScenario.launch<ReadMangaActivity>(intent()).use { scenario ->
+            scenario.await { pageReady() && ReadManga.nextMangaChapter != null }
+            scenario.onActivity { activity ->
+                val menu = activity.findViewById<MangaMenu>(R.id.manga_menu)
+                val title = menu.findViewById<TextView>(R.id.tv_chapter_url)
+                val button = activity.findViewById<TextView>(R.id.tv_manga_minimap_current)
+                var writes = 0
+                title.doAfterTextChanged { writes++ }
+                button.doAfterTextChanged { writes++ }
+                val first = activity.reader.getChildAt(0)
+                val top = first.top
+                repeat(40) { activity.reader.scrollBy(0, 2) }
+                assertEquals(80, top - first.top)
+                assertEquals(0, ReadManga.durChapterPos)
+                assertEquals(0, writes)
+                menu.runMenuIn(anim = false)
+                assertEquals(chapters.first().title, title.text.toString())
+                activity.findViewById<View>(R.id.btn_manga_minimap_next).performClick()
+            }
+            scenario.await {
+                at(1, 0) && findViewById<TextView>(R.id.tv_chapter_url).text.toString() == chapters[1].title
+            }
+        }
+    }
+
     @Test fun truncatedImageWithDecodeRuleRetriesInPlace() = withRemotePage(Reply.TRUNCATED) { requests ->
         await { pageReady() }
         assertEquals(2, requests.get())
@@ -247,6 +278,17 @@ class TestMangaChapterNavigation {
             onActivity { it.reader.findViewById<View>(R.id.retry).performClick() }
             await { pageReady() }
             assertEquals(4, requests.get())
+        }
+
+    @Test fun retryWaitsWhileTheReaderIsPausedButStillVisible() =
+        withRemotePage(Reply.ERROR) { requests ->
+            await { at(0, 0) && reader.findViewById<View>(R.id.retry)?.isShown == true }
+            moveToState(Lifecycle.State.STARTED)
+            SystemClock.sleep(1_300)
+            assertEquals(1, requests.get())
+            moveToState(Lifecycle.State.RESUMED)
+            await { pageReady() }
+            assertEquals(2, requests.get())
         }
 
     @Test fun refreshingAnUnchangedImageUrlRestartsAnAccessFailure() = withRemotePage(Reply.FORBIDDEN) { requests ->
