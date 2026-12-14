@@ -396,7 +396,6 @@ class ReadView(context: Context, attrs: AttributeSet) :
             if (handled && curPage.hasNativeSelection()) {
                 isTextSelected = true
                 pressOnTextSelected = true
-                post { callBack.showTextActionMenu() }
             }
         }
     }

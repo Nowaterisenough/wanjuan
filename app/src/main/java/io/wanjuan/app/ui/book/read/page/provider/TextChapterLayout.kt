@@ -75,6 +75,8 @@ import io.wanjuan.app.model.localBook.EpubFile
 import io.wanjuan.app.model.localBook.EpubImageBox
 import io.wanjuan.app.model.localBook.EpubLayoutDocument
 import io.wanjuan.app.model.localBook.EpubPageColor
+import io.wanjuan.app.model.localBook.extractCssColor
+import io.wanjuan.app.model.localBook.toEpubCssColor
 import io.wanjuan.app.ui.book.read.page.entities.column.BaseColumn
 import io.wanjuan.app.ui.book.read.page.entities.column.TextBaseColumn
 import io.wanjuan.app.ui.book.read.page.provider.ChapterProvider.reviewChar
@@ -983,36 +985,6 @@ class TextChapterLayout(
         }
     }
 
-    private fun addEpubBlockDecorations(
-        startPageIndex: Int,
-        startLineIndex: Int,
-        style: EpubBlockDecorationStyle
-    ) {
-        val lastPageIndex = textPages.size
-        for (pageIndex in startPageIndex..lastPageIndex) {
-            val page = if (pageIndex < textPages.size) textPages[pageIndex] else pendingTextPage
-            val fromLine = if (pageIndex == startPageIndex) startLineIndex else 0
-            val targetLines = page.lines.drop(fromLine)
-            if (targetLines.isEmpty()) continue
-            val top = (targetLines.first().lineTop - style.paddingTop).coerceAtLeast(0f)
-            val bottom = (targetLines.last().lineBottom + style.paddingBottom).coerceAtMost(viewHeight.toFloat())
-            if (bottom <= top) continue
-            page.epubDecorations.add(
-                TextPage.EpubDecoration(
-                    left = (paddingLeft + style.marginLeft).coerceAtLeast(0f),
-                    top = top,
-                    right = (paddingLeft + visibleWidth - style.marginRight).coerceAtMost(viewWidth.toFloat()),
-                    bottom = bottom,
-                    backgroundColor = style.backgroundColor,
-                    borderColor = style.borderColor,
-                    borderWidth = style.borderWidth,
-                    radius = style.radius
-                )
-            )
-            page.invalidate()
-        }
-    }
-
     private fun upsertActiveEpubBlockDecoration(page: TextPage, pageIndex: Int) {
         val active = activeEpubBlockDecoration ?: return
         upsertEpubBlockDecoration(
@@ -1282,17 +1254,6 @@ class TextChapterLayout(
         }
     }
 
-    private fun String.extractCssColor(): String? {
-        val clean = trim()
-        if (clean.startsWith("#") || clean.startsWith("rgb", true)) return clean
-        val parts = clean.split(' ', ',', '/')
-            .map { it.trim() }
-            .filter { it.isNotBlank() }
-        return parts.firstOrNull { part ->
-            part.startsWith("#") || part.startsWith("rgb", true) || part.toNamedCssColor() != null
-        }
-    }
-
     private fun String.extractCssLength(): String? {
         return trim().split(' ', '\t', '\n')
             .map { it.trim() }
@@ -1302,87 +1263,9 @@ class TextChapterLayout(
             }
     }
 
-    private fun String.toEpubCssColor(): Int? {
-        val clean = trim().trimMatchingQuote()
-        return when {
-            clean.startsWith("rgba", true) || clean.startsWith("rgb", true) -> clean.parseRgbCssColor()
-            clean.startsWith("#") -> runCatching { Color.parseColor(clean.normalizeHexColor()) }.getOrNull()
-            else -> clean.toNamedCssColor()?.let { runCatching { Color.parseColor(it) }.getOrNull() }
-        }
-    }
-
     private fun String.toEpubTagColor(): Int? {
         val clean = trim().takeIf { it.length == 6 || it.length == 8 } ?: return null
         return runCatching { Color.parseColor("#$clean") }.getOrNull()
-    }
-
-    private fun String.trimMatchingQuote(): String {
-        val clean = trim()
-        if (clean.length >= 2) {
-            val first = clean.first()
-            val last = clean.last()
-            if ((first == '\'' && last == '\'') || (first == '"' && last == '"')) {
-                return clean.substring(1, clean.lastIndex)
-            }
-        }
-        return clean
-    }
-
-    private fun String.normalizeHexColor(): String {
-        val hex = trim().removePrefix("#")
-        return when (hex.length) {
-            3 -> "#" + hex.map { "$it$it" }.joinToString("")
-            4 -> "#" + hex.map { "$it$it" }.joinToString("")
-            else -> "#$hex"
-        }
-    }
-
-    private fun String.parseRgbCssColor(): Int? {
-        val start = indexOf('(')
-        val end = lastIndexOf(')')
-        if (start < 0 || end <= start) return null
-        val parts = substring(start + 1, end)
-            .split(',', ' ', '/')
-            .map { it.trim() }
-            .filter { it.isNotBlank() }
-        if (parts.size < 3) return null
-        fun component(value: String): Int {
-            return if (value.endsWith("%")) {
-                ((value.dropLast(1).toFloatOrNull() ?: 0f) * 2.55f).toInt()
-            } else {
-                value.toFloatOrNull()?.toInt() ?: 0
-            }.coerceIn(0, 255)
-        }
-        val alpha = parts.getOrNull(3)?.let { value ->
-            if (value.endsWith("%")) {
-                ((value.dropLast(1).toFloatOrNull() ?: 100f) * 2.55f).toInt()
-            } else {
-                ((value.toFloatOrNull() ?: 1f) * 255f).toInt()
-            }
-        } ?: 255
-        return Color.argb(alpha.coerceIn(0, 255), component(parts[0]), component(parts[1]), component(parts[2]))
-    }
-
-    private fun String.toNamedCssColor(): String? {
-        return when (lowercase()) {
-            "black" -> "#000000"
-            "white" -> "#FFFFFF"
-            "red" -> "#FF0000"
-            "green" -> "#008000"
-            "blue" -> "#0000FF"
-            "cyan", "aqua" -> "#00FFFF"
-            "magenta", "fuchsia" -> "#FF00FF"
-            "yellow" -> "#FFFF00"
-            "gray", "grey" -> "#808080"
-            "silver" -> "#C0C0C0"
-            "maroon" -> "#800000"
-            "purple" -> "#800080"
-            "teal" -> "#008080"
-            "navy" -> "#000080"
-            "orange" -> "#FFA500"
-            "transparent" -> "#00000000"
-            else -> null
-        }
     }
 
     private data class EpubBlockDecorationStyle(

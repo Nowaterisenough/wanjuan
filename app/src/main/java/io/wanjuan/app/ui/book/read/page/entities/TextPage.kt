@@ -65,8 +65,7 @@ data class TextPage(
 
     data class NativeTextSelection(
         val text: String,
-        val rect: RectF,
-        val expandedText: String? = null
+        val rect: RectF
     )
 
     companion object {
@@ -309,6 +308,8 @@ data class TextPage(
      * @return 字符在本页位置
      */
     fun getPosByLineColumn(lineIndex: Int, columnIndex: Int): Int {
+        // Native EPUB pages have a page anchor but no TextLine columns.
+        if (lineSize == 0 || lineIndex < 0) return 0
         var length = 0
         val maxIndex = min(lineIndex, lineSize - 1)
         for (index in 0 until maxIndex) {
@@ -475,15 +476,26 @@ data class TextPage(
     }
 
     fun findNativeTextSelectionAt(x: Float, y: Float): NativeTextSelection? {
-        val runs = epubNativeCommands.filterIsInstance<EpubTextRun>()
-            .filter { it.text.isNotBlank() }
-        if (runs.isEmpty()) return null
         val localX = x - epubDrawOffsetX
         val localY = y - epubDrawOffsetY
-        val targetRun = runs.firstOrNull { run ->
-            RectF(run.x, run.y, run.x + run.width, run.y + run.height).contains(localX, localY)
-        } ?: return null
-        return resolveCharSelection(targetRun, localX)
+        // A native run is the selectable unit. Keep the highlight and the copied text in sync.
+        for (command in epubNativeCommands) {
+            if (command !is EpubTextRun || command.text.isBlank()) continue
+            if (localX < command.x || localX >= command.x + command.width ||
+                localY < command.y || localY >= command.y + command.height
+            ) continue
+            val rect = RectF(
+                command.x - command.backgroundPaddingLeft,
+                command.y - command.backgroundPaddingTop,
+                command.x + command.width + command.backgroundPaddingRight,
+                command.y + command.height + command.backgroundPaddingBottom
+            )
+            if (!rect.left.isFinite() || !rect.top.isFinite() ||
+                !rect.right.isFinite() || !rect.bottom.isFinite()
+            ) return null
+            return NativeTextSelection(command.text.trim(), rect)
+        }
+        return null
     }
 
     private fun shouldInsertSpace(previous: EpubTextRun, current: EpubTextRun): Boolean {
@@ -493,36 +505,6 @@ data class TextPage(
         if (!prevLast.isLetterOrDigit() || !currFirst.isLetterOrDigit()) return false
         val gap = current.x - (previous.x + previous.width)
         return gap > max(previous.size, current.size) * 0.18f
-    }
-
-    private fun resolveCharSelection(targetRun: EpubTextRun, localX: Float): NativeTextSelection? {
-        val rawText = targetRun.text
-        if (rawText.isBlank()) return null
-        val startOffset = rawText.indexOfFirst { !it.isWhitespace() }.takeIf { it >= 0 } ?: return null
-        val endOffset = rawText.indexOfLast { !it.isWhitespace() }.takeIf { it >= startOffset } ?: return null
-        val cleanText = rawText.substring(startOffset, endOffset + 1)
-        if (cleanText.isEmpty()) return null
-        val targetX = (localX - targetRun.x).coerceIn(0f, targetRun.width)
-        val charWidth = targetRun.width / cleanText.length.coerceAtLeast(1)
-        val relativeIndex = if (charWidth > 0f) {
-            (targetX / charWidth).toInt().coerceIn(0, cleanText.lastIndex)
-        } else {
-            0
-        }
-        val tappedChar = cleanText.getOrNull(relativeIndex)?.toString()?.takeIf { it.isNotBlank() }
-            ?: cleanText
-        val left = targetRun.x + relativeIndex * charWidth - targetRun.backgroundPaddingLeft
-        val right = targetRun.x + (relativeIndex + 1) * charWidth + targetRun.backgroundPaddingRight
-        val top = targetRun.y - targetRun.backgroundPaddingTop
-        val bottom = targetRun.y + targetRun.height + targetRun.backgroundPaddingBottom
-        if (!left.isFinite() || !top.isFinite() || !right.isFinite() || !bottom.isFinite()) {
-            return null
-        }
-        return NativeTextSelection(
-            text = tappedChar,
-            rect = RectF(left, top, right, bottom),
-            expandedText = cleanText
-        )
     }
 
     fun draw(view: ContentTextView, canvas: Canvas, relativeOffset: Float) {

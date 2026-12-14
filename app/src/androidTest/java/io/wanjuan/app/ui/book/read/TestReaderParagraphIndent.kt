@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.Rect
 import android.net.Uri
 import android.os.SystemClock
+import android.text.TextPaint
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -32,9 +33,17 @@ import io.wanjuan.app.help.config.LocalConfig
 import io.wanjuan.app.help.config.ReadBookConfig
 import io.wanjuan.app.help.config.ReadTipConfig
 import io.wanjuan.app.model.ReadBook
+import io.wanjuan.app.model.localBook.EpubDomBuilder
+import io.wanjuan.app.model.localBook.EpubLayoutEngine
+import io.wanjuan.app.model.localBook.EpubTextRun
 import io.wanjuan.app.model.localBook.LocalBook
+import io.wanjuan.app.model.localBook.extractCssColor
+import io.wanjuan.app.model.localBook.toEpubCssColor
 import io.wanjuan.app.ui.book.read.config.AdvancedTitleConfigDialog
+import io.wanjuan.app.ui.book.read.page.ContentTextView
+import io.wanjuan.app.ui.book.read.page.entities.TextPage
 import java.io.File
+import org.jsoup.Jsoup
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -155,6 +164,56 @@ class TestReaderParagraphIndent {
     }
 
     @Test
+    fun nativeEpubSelectionHonorsLinksOffsetsAndTheSelectionSetting() = withOpenBook { scenario ->
+        val html = Jsoup.parse("<p>Reading</p><p><a href='#note'>Footnote</a></p>")
+        val dom = EpubDomBuilder({ _, _ -> "" }, { _, url -> url }).build(html, html.body(), "test.xhtml")
+        val layout = EpubLayoutEngine(viewportWidth = 360, viewportHeight = 720, basePaint = TextPaint().apply { textSize = 24f }).layout(dom)
+        val commands = layout.pages.first().commands
+        val runs = commands.filterIsInstance<EpubTextRun>()
+        val plain = runs.first { it.linkHref == null && it.text.isNotBlank() }
+        val link = runs.first { it.linkHref != null }
+        scenario.onActivity { activity ->
+            val view = ContentTextView(activity, null)
+            val page = TextPage(height = 720f).apply {
+                epubDrawOffsetX = 29f
+                epubDrawOffsetY = 35f
+                epubNativeCommands.addAll(commands)
+            }
+            view.setContent(page)
+            fun press(run: EpubTextRun): Boolean = view.longPress(
+                page.epubDrawOffsetX + run.x + run.width / 2,
+                page.epubDrawOffsetY + run.y + run.height / 2
+            ) { fail("Native text should not go through TextLine selection") }
+            view.selectAble = false
+            assertFalse(press(plain))
+            view.selectAble = true
+            assertFalse(press(link))
+            assertFalse(view.hasSelection())
+            assertTrue(press(plain))
+            assertTrue(view.hasNativeSelection())
+            assertEquals(plain.text.trim(), view.getSelectedText())
+            assertEquals(plain.text.trim(), view.createBookmark()?.bookText)
+            view.cancelSelect()
+            assertFalse(view.hasSelection())
+            assertTrue(press(plain))
+            view.setContent(TextPage())
+            assertFalse(view.hasNativeSelection())
+        }
+    }
+
+    @Test
+    fun epubCssColorsKeepTheSameAlphaAndFallbacks() {
+        assertEquals(0xffaabbcc.toInt(), " '#abc' ".toEpubCssColor())
+        assertEquals(0x88aabbcc.toInt(), "#8abc".toEpubCssColor())
+        assertEquals(0xff00ffff.toInt(), "1px solid Aqua".extractCssColor()?.toEpubCssColor())
+        assertEquals(0x7fff0080, "rgba(255, 0, 128, 0.5)".toEpubCssColor())
+        assertEquals(0xff007f00.toInt(), "rgb(0% 50% 0%)".toEpubCssColor())
+        assertEquals(0, "transparent".toEpubCssColor())
+        assertNull("#xyz".toEpubCssColor())
+        assertNull("rgba(1,2)".toEpubCssColor())
+    }
+
+    @Test
     fun minimapMovesVisibleTextBeforeFingerUpAndCommitsOnlyOnRelease() = withOpenBook(80) { scenario ->
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val sample = Rect()
@@ -221,10 +280,14 @@ class TestReaderParagraphIndent {
         appDb.bookChapterDao.insert(*chapters.toTypedArray())
         appDb.bookDao.update(book)
         var snapshot: ReadBookConfig.AppearanceSnapshot? = null
-        val helpVersion = LocalConfig.all["readMenuHelpVersion"] as? Int
+        val guides = listOf("readHelpVersion", "readMenuHelpVersion").associateWith {
+            LocalConfig.all[it] as? Int
+        }
         try {
-            // Do not let the first-run guide intercept clicks on a fresh emulator.
-            LocalConfig.edit().putInt("readMenuHelpVersion", 1).apply()
+            // Both the tap regions dialog and the menu guide can consume the first click.
+            LocalConfig.edit().apply {
+                guides.keys.forEach { putInt(it, 1) }
+            }.apply()
             val intent = Intent(context, ReadBookActivity::class.java).putExtra("bookUrl", book.bookUrl)
             ActivityScenario.launch<ReadBookActivity>(intent).use { scenario ->
                 awaitContent { ReadBook.book?.bookUrl == book.bookUrl }
@@ -241,7 +304,9 @@ class TestReaderParagraphIndent {
             }
         } finally {
             LocalConfig.edit().apply {
-                if (helpVersion == null) remove("readMenuHelpVersion") else putInt("readMenuHelpVersion", helpVersion)
+                guides.forEach { (key, version) ->
+                    if (version == null) remove(key) else putInt(key, version)
+                }
             }.apply()
             ReadBook.executor.submit {}.get()
             appDb.bookDao.delete(book)

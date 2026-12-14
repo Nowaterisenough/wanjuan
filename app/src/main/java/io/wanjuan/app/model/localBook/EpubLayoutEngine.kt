@@ -1190,15 +1190,15 @@ internal class EpubLayoutEngine(
     }
 
     private fun EpubComputedStyle.backgroundColor(): Int? {
-        return this["background"]?.extractCssColor()?.toCssColor()?.withOpacity(opacity())
+        return this["background"]?.extractLayoutColor()?.toCssColor()?.withOpacity(opacity())
     }
 
     private fun EpubComputedStyle.borderColor(): Int? {
-        return (this["border"]?.extractCssColor()?.toCssColor()
-            ?: this["border-top"]?.extractCssColor()?.toCssColor()
-            ?: this["border-right"]?.extractCssColor()?.toCssColor()
-            ?: this["border-bottom"]?.extractCssColor()?.toCssColor()
-            ?: this["border-left"]?.extractCssColor()?.toCssColor()
+        return (this["border"]?.extractLayoutColor()?.toCssColor()
+            ?: this["border-top"]?.extractLayoutColor()?.toCssColor()
+            ?: this["border-right"]?.extractLayoutColor()?.toCssColor()
+            ?: this["border-bottom"]?.extractLayoutColor()?.toCssColor()
+            ?: this["border-left"]?.extractLayoutColor()?.toCssColor()
             ?: this["border-top-color"]?.toCssColor()
             ?: this["border-right-color"]?.toCssColor()
             ?: this["border-bottom-color"]?.toCssColor()
@@ -1208,9 +1208,9 @@ internal class EpubLayoutEngine(
 
     private fun EpubComputedStyle.sideBorderColor(side: String): Int? {
         return (this["border-$side-color"]?.toCssColor()
-            ?: this["border-$side"]?.extractCssColor()?.toCssColor()
+            ?: this["border-$side"]?.extractLayoutColor()?.toCssColor()
             ?: this["border-color"]?.toCssColor()
-            ?: this["border"]?.extractCssColor()?.toCssColor())
+            ?: this["border"]?.extractLayoutColor()?.toCssColor())
             ?.withOpacity(opacity())
     }
 
@@ -1752,14 +1752,10 @@ internal class EpubLayoutEngine(
             .firstOrNull { token -> token.lowercase(Locale.ROOT) in borderStyleTokens }
     }
 
-    private fun String.extractCssColor(): String? {
+    private fun String.extractLayoutColor(): String? {
         val clean = trim()
         if (clean.startsWith("#") || clean.startsWith("rgb", true)) return clean
-        clean.extractGradientColor()?.let { return it }
-        val parts = clean.split(' ', ',', '/')
-            .map { it.trim() }
-            .filter { it.isNotBlank() }
-        return parts.firstOrNull { it.startsWith("#") || it.startsWith("rgb", true) || it.toNamedCssColor() != null }
+        return clean.extractGradientColor() ?: clean.extractCssColor()
     }
 
     private fun String.extractGradientColor(): String? {
@@ -1837,12 +1833,7 @@ internal class EpubLayoutEngine(
 
     private fun String.toCssColor(): Int? {
         val clean = trim()
-        return when {
-            clean.startsWith("rgba", true) || clean.startsWith("rgb", true) -> clean.parseRgbCssColor()
-            clean.startsWith("hsla", true) || clean.startsWith("hsl", true) -> clean.parseHslCssColor()
-            clean.startsWith("#") -> runCatching { Color.parseColor(clean.normalizeHexColor()) }.getOrNull()
-            else -> clean.toNamedCssColor()?.let { runCatching { Color.parseColor(it) }.getOrNull() }
-        }
+        return if (clean.startsWith("hsl", true)) clean.parseHslCssColor() else clean.parseEpubColor()
     }
 
     private fun String.toEpubPageColor(): Int? {
@@ -1853,41 +1844,6 @@ internal class EpubLayoutEngine(
             else -> return toCssColor()
         }
         return hex.toLongOrNull(16)?.toInt()
-    }
-
-    private fun String.normalizeHexColor(): String {
-        val hex = trim().removePrefix("#")
-        return when (hex.length) {
-            3 -> "#" + hex.map { "$it$it" }.joinToString("")
-            4 -> "#" + hex.map { "$it$it" }.joinToString("")
-            else -> "#$hex"
-        }
-    }
-
-    private fun String.parseRgbCssColor(): Int? {
-        val start = indexOf('(')
-        val end = lastIndexOf(')')
-        if (start < 0 || end <= start) return null
-        val parts = substring(start + 1, end)
-            .split(',', ' ', '/')
-            .map { it.trim() }
-            .filter { it.isNotBlank() }
-        if (parts.size < 3) return null
-        fun component(value: String): Int {
-            return if (value.endsWith("%")) {
-                ((value.dropLast(1).toFloatOrNull() ?: 0f) * 2.55f).toInt()
-            } else {
-                value.toFloatOrNull()?.toInt() ?: 0
-            }.coerceIn(0, 255)
-        }
-        val alpha = parts.getOrNull(3)?.let { value ->
-            if (value.endsWith("%")) {
-                ((value.dropLast(1).toFloatOrNull() ?: 100f) * 2.55f).toInt()
-            } else {
-                ((value.toFloatOrNull() ?: 1f) * 255f).toInt()
-            }
-        } ?: 255
-        return Color.argb(alpha.coerceIn(0, 255), component(parts[0]), component(parts[1]), component(parts[2]))
     }
 
     private fun String.parseHslCssColor(): Int? {
@@ -1923,28 +1879,6 @@ internal class EpubLayoutEngine(
         }
         fun channel(value: Float): Int = ((value + m) * 255f).toInt().coerceIn(0, 255)
         return Color.argb(alpha.coerceIn(0, 255), channel(r1), channel(g1), channel(b1))
-    }
-
-    private fun String.toNamedCssColor(): String? {
-        return when (lowercase(Locale.ROOT)) {
-            "black" -> "#000000"
-            "white" -> "#FFFFFF"
-            "red" -> "#FF0000"
-            "green" -> "#008000"
-            "blue" -> "#0000FF"
-            "cyan", "aqua" -> "#00FFFF"
-            "magenta", "fuchsia" -> "#FF00FF"
-            "yellow" -> "#FFFF00"
-            "gray", "grey" -> "#808080"
-            "silver" -> "#C0C0C0"
-            "maroon" -> "#800000"
-            "purple" -> "#800080"
-            "teal" -> "#008080"
-            "navy" -> "#000080"
-            "orange" -> "#FFA500"
-            "transparent" -> "#00000000"
-            else -> null
-        }
     }
 
     private fun EpubComputedStyle.backgroundSizeValue(): String? {

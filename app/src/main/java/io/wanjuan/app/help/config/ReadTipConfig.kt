@@ -1,6 +1,5 @@
 package io.wanjuan.app.help.config
 
-import android.content.Context
 import io.wanjuan.app.R
 import splitties.init.appCtx
 
@@ -89,20 +88,4 @@ object ReadTipConfig {
         set(value) {
             ReadBookConfig.config.tipDividerColor = value
         }
-
-    fun getHeaderModes(context: Context): LinkedHashMap<Int, String> {
-        return linkedMapOf(
-            Pair(0, context.getString(R.string.hide_when_status_bar_show)),
-            Pair(1, context.getString(R.string.show)),
-            Pair(2, context.getString(R.string.hide))
-        )
-    }
-
-    fun getFooterModes(context: Context): LinkedHashMap<Int, String> {
-        return linkedMapOf(
-            Pair(2, context.getString(R.string.read_menu_display_auto)),
-            Pair(0, context.getString(R.string.show)),
-            Pair(1, context.getString(R.string.hide))
-        )
-    }
 }

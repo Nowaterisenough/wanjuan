@@ -4,7 +4,6 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.RectF
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
@@ -80,8 +79,7 @@ class ContentTextView(context: Context, attrs: AttributeSet?) : View(context, at
     private val renderRunnable by lazy { Runnable { preRenderPage() } }
     private var lastClickTime = 0L
     private var doubleClick = false
-    private var nativeSelectedText: String? = null
-    private var nativeSelectionRect: RectF? = null
+    private var nativeSelection: TextPage.NativeTextSelection? = null
     private val paperPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     //绘制图片的paint
@@ -101,8 +99,7 @@ class ContentTextView(context: Context, attrs: AttributeSet?) : View(context, at
     fun setContent(textPage: TextPage, resetBackgroundOffset: Boolean = true) {
         chapterProgressPreview = false
         if (this.textPage !== textPage) {
-            nativeSelectedText = null
-            nativeSelectionRect = null
+            nativeSelection = null
         }
         this.textPage = textPage
         if (resetBackgroundOffset) {
@@ -119,8 +116,7 @@ class ContentTextView(context: Context, attrs: AttributeSet?) : View(context, at
     fun previewChapterProgress(textPage: TextPage, offset: Int) {
         chapterProgressPreview = true
         if (this.textPage !== textPage) {
-            nativeSelectedText = null
-            nativeSelectionRect = null
+            nativeSelection = null
         }
         this.textPage = textPage
         setPageOffset(offset)
@@ -159,7 +155,7 @@ class ContentTextView(context: Context, attrs: AttributeSet?) : View(context, at
         val drawContinuousPages = callBack.isScroll || chapterProgressPreview
         if (drawContinuousPages) {
             if (!hasRelativePage(1)) {
-                nativeSelectionRect?.let { rect ->
+                nativeSelection?.rect?.let { rect ->
                     canvas.drawRect(rect, selectedPaint)
                 }
                 return
@@ -175,7 +171,7 @@ class ContentTextView(context: Context, attrs: AttributeSet?) : View(context, at
                 }
             }
         }
-        nativeSelectionRect?.let { rect ->
+        nativeSelection?.rect?.let { rect ->
             canvas.drawRect(rect, selectedPaint)
         }
     }
@@ -350,7 +346,7 @@ class ContentTextView(context: Context, attrs: AttributeSet?) : View(context, at
         y: Float,
         select: (textPos: TextPos) -> Unit,
     ): Boolean {
-        if (isNativeEpubHit(x, y)) {
+        if (selectAble && selectNativeText(x, y)) {
             return true
         }
         var handled = false
@@ -519,6 +515,7 @@ class ContentTextView(context: Context, attrs: AttributeSet?) : View(context, at
         y: Float,
         select: (textPos: TextPos) -> Unit,
     ) {
+        if (hasNativeSelection()) return
         touchRough(x, y) { _, textPos, _, _, column ->
             if (column is TextBaseColumn) {
                 column.selected = true
@@ -531,6 +528,7 @@ class ContentTextView(context: Context, attrs: AttributeSet?) : View(context, at
      * 开始选择符移动
      */
     fun selectStartMove(x: Float, y: Float) {
+        if (hasNativeSelection()) return
         touchRough(x, y) { _, textPos, _, _, _ ->
             if (selectStart.compare(textPos) == 0) {
                 return@touchRough
@@ -555,6 +553,7 @@ class ContentTextView(context: Context, attrs: AttributeSet?) : View(context, at
      * 结束选择符移动
      */
     fun selectEndMove(x: Float, y: Float) {
+        if (hasNativeSelection()) return
         touchRough(x, y) { _, textPos, _, _, _ ->
             if (textPos.compare(selectEnd) == 0) {
                 return@touchRough
@@ -828,8 +827,7 @@ class ContentTextView(context: Context, attrs: AttributeSet?) : View(context, at
     }
 
     fun cancelSelect(clearSearchResult: Boolean = false) {
-        nativeSelectedText = null
-        nativeSelectionRect = null
+        nativeSelection = null
         val last = if (callBack.isScroll) 2 else 0
         for (relativePos in 0..last) {
             val textPage = relativePage(relativePos)
@@ -852,7 +850,7 @@ class ContentTextView(context: Context, attrs: AttributeSet?) : View(context, at
     }
 
     fun getSelectedText(): String {
-        nativeSelectedText?.takeIf { it.isNotBlank() }?.let { return it }
+        nativeSelection?.text?.let { return it }
         val textPos = TextPos(0, 0, 0)
         val builder = StringBuilder()
         for (relativePos in selectStart.relativePagePos..selectEnd.relativePagePos) {
@@ -896,54 +894,32 @@ class ContentTextView(context: Context, attrs: AttributeSet?) : View(context, at
     }
 
     fun hasSelection(): Boolean {
-        return !nativeSelectedText.isNullOrBlank() || (selectStart.isSelected() && selectEnd.isSelected())
+        return hasNativeSelection() || (selectStart.isSelected() && selectEnd.isSelected())
     }
 
-    fun hasNativeSelection(): Boolean = !nativeSelectedText.isNullOrBlank()
+    fun hasNativeSelection(): Boolean = nativeSelection != null
 
-    private fun isNativeEpubHit(x: Float, y: Float): Boolean {
+    private fun selectNativeText(x: Float, y: Float): Boolean {
         val last = if (callBack.isScroll) 2 else 0
         for (relativePos in 0..last) {
+            if (relativePos > 0 && !hasRelativePage(relativePos)) break
             val page = relativePage(relativePos)
             if (!page.isNativeEpubPage()) continue
             val offset = relativeOffset(relativePos)
             val localY = y - offset
-            val href = page.findEpubLinkAt(x, localY)
-            if (href != null) {
-                return false
-            }
-            if (page.findNativeTextSelectionAt(x, localY) != null) {
-                nativeSelectedText = null
-                nativeSelectionRect = null
-                postInvalidate()
-                return true
-            }
+            if (page.findEpubLinkAt(x, localY) != null) return false
+            val selection = page.findNativeTextSelectionAt(x, localY) ?: continue
+            val rect = selection.rect
+            rect.offset(page.epubDrawOffsetX, page.epubDrawOffsetY + offset)
+            nativeSelection = selection
+            selectStart.upData(relativePos, -1, -1)
+            selectEnd.reset()
+            upSelectedStart(rect.left, rect.bottom, rect.top)
+            upSelectedEnd(rect.right, rect.bottom)
+            postInvalidate()
+            return true
         }
         return false
-    }
-
-    private fun selectNativeText(x: Float, y: Float): String? {
-        val last = if (callBack.isScroll) 2 else 0
-        for (relativePos in 0..last) {
-            val page = relativePage(relativePos)
-            if (!page.isNativeEpubPage()) continue
-            val offset = relativeOffset(relativePos)
-            val localY = y - offset
-            val selection = page.findNativeTextSelectionAt(x, localY) ?: continue
-            val hitRect = RectF(
-                selection.rect.left + page.epubDrawOffsetX,
-                selection.rect.top + page.epubDrawOffsetY + offset,
-                selection.rect.right + page.epubDrawOffsetX,
-                selection.rect.bottom + page.epubDrawOffsetY + offset
-            )
-            nativeSelectedText = selection.expandedText ?: selection.text
-            nativeSelectionRect = hitRect
-            postInvalidate()
-            upSelectedStart(hitRect.left, hitRect.bottom, hitRect.top)
-            upSelectedEnd(hitRect.right, hitRect.bottom)
-            return selection.text
-        }
-        return null
     }
 
     fun createBookmark(): Bookmark? {
