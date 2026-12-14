@@ -40,16 +40,6 @@ object ThemePackageManager {
         }
     }
 
-    suspend fun addFromCurrent(context: Context, name: String, isNightTheme: Boolean): Entry =
-        withContext(IO) {
-            val normalizedName = name.trim().ifBlank { if (isNightTheme) "夜间主题" else "日间主题" }
-            val config = ThemeConfig.getDurConfig(context).copy(
-                themeName = normalizedName,
-                isNightTheme = isNightTheme
-            )
-            saveConfig(config)
-        }
-
     suspend fun addFromConfig(config: ThemeConfig.Config): Entry = withContext(IO) {
         saveConfig(config)
     }

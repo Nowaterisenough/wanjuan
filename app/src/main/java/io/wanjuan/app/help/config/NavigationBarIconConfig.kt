@@ -305,11 +305,6 @@ object NavigationBarIconConfig {
         return resolveSidebarBackgroundPath(currentEntry(isNight))
     }
 
-    fun getIconFileName(entry: Entry, itemKey: String, selected: Boolean): String? {
-        val state = if (selected) STATE_SELECTED else STATE_NORMAL
-        return entry.config.icons[iconKey(itemKey, state)]?.let { File(it).name }
-    }
-
     private fun defaultEntry(isNight: Boolean): Entry {
         return Entry(
             Config(
