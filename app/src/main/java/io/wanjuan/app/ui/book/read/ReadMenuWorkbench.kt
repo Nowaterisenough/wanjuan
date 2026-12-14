@@ -161,9 +161,6 @@ class ReadMenuWorkbench(
     private val sheet = column()
     private val navigation = row()
     private val navigationItems = ArrayList<LinearLayout>()
-    private val updatePanelVisibility = Runnable {
-        callbacks.onReadMenuExpandedPanelVisibilityChanged(expanded)
-    }
 
     init {
         orientation = VERTICAL
@@ -186,7 +183,6 @@ class ReadMenuWorkbench(
     }
 
     override fun onDetachedFromWindow() {
-        removeCallbacks(updatePanelVisibility)
         sheet.animate().cancel()
         scope.cancel()
         super.onDetachedFromWindow()
@@ -233,9 +229,6 @@ class ReadMenuWorkbench(
             sheet.animate().translationY(0f).alpha(1f).setDuration(170).start()
         }
         callbacks.onReadMenuExpandedPanelVisibilityChanged(expanded)
-        // Restore the minimap only after the collapsed dock has its final bounds.
-        removeCallbacks(updatePanelVisibility)
-        if (!expanded) postDelayed(updatePanelVisibility, if (animate && !AppConfig.isEInkMode) 240L else 32L)
         if (next == Page.TOC) loadChapters()
     }
 

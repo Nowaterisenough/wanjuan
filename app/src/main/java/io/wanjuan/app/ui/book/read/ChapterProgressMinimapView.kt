@@ -4,16 +4,12 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.RectF
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.util.AttributeSet
-import android.view.MotionEvent
-import android.view.View
-import android.view.ViewConfiguration
 import androidx.core.graphics.ColorUtils
-import io.wanjuan.app.ui.book.ProgressMinimapStyle
+import io.wanjuan.app.ui.book.ProgressMinimapView
 import io.wanjuan.app.ui.book.ProgressMinimapDragCalculator
 import io.wanjuan.app.utils.dpToPx
 import kotlin.math.roundToInt
@@ -22,14 +18,8 @@ class ChapterProgressMinimapView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
     defStyleAttr: Int = 0
-) : View(context, attrs, defStyleAttr) {
+) : ProgressMinimapView(context, attrs, defStyleAttr, textReader = true) {
 
-    var onProgressChanging: ((progressRatio: Float) -> Unit)? = null
-    var onProgressChanged: ((progressRatio: Float) -> Unit)? = null
-
-    private val trackRect = RectF()
-    private val thumbRect = RectF()
-    private val minimapStyle = ProgressMinimapStyle(context, textReader = true)
     private val contentPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         textSize = 3.2f.dpToPx()
         color = ColorUtils.setAlphaComponent(Color.WHITE, 88)
@@ -39,19 +29,8 @@ class ChapterProgressMinimapView @JvmOverloads constructor(
     private var chapterText: String = ""
     private var contentLayout: StaticLayout? = null
     private var contentLayoutWidth = -1
-    private var pageCount: Int = 0
-    private var progress: Int = 0
-    private var dragRatio: Float? = null
-    private var pinnedProgressRatio: Float? = null
-    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
-    private var dragThumbTouchOffset = 0f
-    private var dragStartY = 0f
-    private var hasDragged = false
-    private var isDragging = false
 
     init {
-        isClickable = true
-        isFocusable = true
         refreshPalette()
     }
 
@@ -71,31 +50,9 @@ class ChapterProgressMinimapView @JvmOverloads constructor(
         updateProgress(pageCount, progress)
     }
 
-    fun clearPinnedProgressRatio() {
-        if (pinnedProgressRatio == null) {
-            return
-        }
-        pinnedProgressRatio = null
-        invalidate()
-    }
-
-    fun pinProgressRatio(progressRatio: Float) {
-        pinnedProgressRatio = progressRatio.coerceIn(0f, 1f)
-        invalidate()
-    }
-
-    fun shouldPreservePanelPosition(): Boolean {
-        return isDragging || pinnedProgressRatio != null
-    }
-
     fun updateProgress(pageCount: Int, progress: Int) {
         val safePageCount = pageCount.coerceAtLeast(0)
         val safeProgress = progress.coerceIn(0, (safePageCount - 1).coerceAtLeast(0))
-        if (!isDragging && pinnedProgressRatio == null &&
-            (this.pageCount != safePageCount || this.progress != safeProgress)
-        ) {
-            pinnedProgressRatio = null
-        }
         if (this.pageCount == safePageCount && this.progress == safeProgress && !isDragging) {
             return
         }
@@ -111,121 +68,7 @@ class ChapterProgressMinimapView @JvmOverloads constructor(
         }
     }
 
-    override fun onDraw(canvas: Canvas) {
-        super.onDraw(canvas)
-        if (pageCount <= 1) {
-            return
-        }
-        updateTrackRect()
-        drawTrack(canvas)
-        drawContent(canvas)
-        drawThumb(canvas)
-    }
-
-    override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (!isEnabled || pageCount <= 1) {
-            return false
-        }
-        when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                if (!beginDrag(event.y)) {
-                    return false
-                }
-                parent.requestDisallowInterceptTouchEvent(true)
-                isPressed = true
-                isDragging = true
-                return true
-            }
-
-            MotionEvent.ACTION_MOVE -> {
-                updateDragFromY(event.y)
-                return true
-            }
-
-            MotionEvent.ACTION_UP -> {
-                if (!hasDragged) {
-                    finishDrag()
-                    return true
-                }
-                commitDrag(event.y)
-                performClick()
-                return true
-            }
-
-            MotionEvent.ACTION_CANCEL -> {
-                finishDrag()
-                return true
-            }
-        }
-        return super.onTouchEvent(event)
-    }
-
-    override fun performClick(): Boolean {
-        super.performClick()
-        return true
-    }
-
-    private fun finishDrag() {
-        parent.requestDisallowInterceptTouchEvent(false)
-        isPressed = false
-        isDragging = false
-        dragRatio = null
-        dragThumbTouchOffset = 0f
-        dragStartY = 0f
-        hasDragged = false
-        invalidate()
-    }
-
-    private fun beginDrag(y: Float): Boolean {
-        updateTrackRect()
-        val thumbHeight = thumbHeight(trackRect.height())
-        val travel = (trackRect.height() - thumbHeight).coerceAtLeast(0f)
-        val initialRatio = dragRatio ?: pinnedProgressRatio ?: progressRatio()
-        val thumbTop = trackRect.top + travel * initialRatio.coerceIn(0f, 1f)
-        val touchInsideThumb = isTouchInsideThumb(y, thumbTop, thumbHeight)
-        dragThumbTouchOffset = ProgressMinimapDragCalculator.dragTouchOffset(
-            touchInsideThumb,
-            y,
-            thumbTop,
-            thumbHeight
-        )
-        dragStartY = y
-        hasDragged = !touchInsideThumb
-        pinnedProgressRatio = null
-        dragRatio = if (touchInsideThumb) initialRatio else ratioForY(y)
-        invalidate()
-        if (!touchInsideThumb) {
-            onProgressChanging?.invoke(dragRatio ?: progressRatio())
-        }
-        return true
-    }
-
-    private fun isTouchInsideThumb(y: Float, thumbTop: Float, thumbHeight: Float): Boolean {
-        return y >= thumbTop && y <= thumbTop + thumbHeight
-    }
-
-    private fun updateDragFromY(y: Float) {
-        if (!hasDragged && kotlin.math.abs(y - dragStartY) < touchSlop) {
-            return
-        }
-        hasDragged = true
-        updateTrackRect()
-        val ratio = ratioForY(y)
-        dragRatio = ratio
-        invalidate()
-        onProgressChanging?.invoke(ratio)
-    }
-
-    private fun commitDrag(y: Float) {
-        updateDragFromY(y)
-        val ratio = dragRatio ?: progressRatio()
-        progress = pageForRatio(ratio)
-        pinnedProgressRatio = ratio
-        finishDrag()
-        onProgressChanged?.invoke(ratio)
-    }
-
-    private fun ratioForY(y: Float): Float {
+    override fun ratioForY(y: Float): Float {
         val maxPage = (pageCount - 1).coerceAtLeast(0)
         if (maxPage == 0 || trackRect.height() <= 0f) {
             return 0f
@@ -240,30 +83,16 @@ class ChapterProgressMinimapView @JvmOverloads constructor(
         )
     }
 
-    private fun pageForRatio(ratio: Float): Int {
+    override fun pageForRatio(ratio: Float): Int {
         val maxPage = (pageCount - 1).coerceAtLeast(0)
         return (ratio * maxPage).toInt().coerceIn(0, maxPage)
     }
 
-    private fun progressRatio(): Float {
+    override fun progressRatio(): Float {
         return if (pageCount <= 1) 0f else progress / (pageCount - 1).toFloat()
     }
 
-    private fun updateTrackRect() {
-        val horizontalInset = minimapStyle.horizontalInset
-        trackRect.set(
-            paddingLeft + horizontalInset,
-            paddingTop.toFloat(),
-            width - paddingRight - horizontalInset,
-            height - paddingBottom.toFloat()
-        )
-    }
-
-    private fun drawTrack(canvas: Canvas) {
-        minimapStyle.drawTrack(canvas, trackRect)
-    }
-
-    private fun drawContent(canvas: Canvas) {
+    override fun drawContent(canvas: Canvas) {
         val contentInsetX = 3f.dpToPx()
         val contentInsetY = 7f.dpToPx()
         val textWidth = (trackRect.width() - contentInsetX * 2).roundToInt().coerceAtLeast(1)
@@ -294,20 +123,4 @@ class ChapterProgressMinimapView @JvmOverloads constructor(
                 contentLayoutWidth = textWidth
             }
     }
-
-    private fun drawThumb(canvas: Canvas) {
-        val thumbHeight = thumbHeight(trackRect.height())
-        val travel = (trackRect.height() - thumbHeight).coerceAtLeast(0f)
-        val ratio = dragRatio ?: pinnedProgressRatio ?: progressRatio()
-        val top = trackRect.top + travel * ratio.coerceIn(0f, 1f)
-        thumbRect.set(
-            trackRect.left + 2f.dpToPx(),
-            top,
-            trackRect.right - 2f.dpToPx(),
-            top + thumbHeight
-        )
-        minimapStyle.drawThumb(canvas, thumbRect, isPressed)
-    }
-
-    private fun thumbHeight(trackHeight: Float) = minimapStyle.thumbHeight(trackHeight, pageCount)
 }

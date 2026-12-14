@@ -863,7 +863,7 @@ class TestReadMenuLayout {
     @Test
     fun mangaProgressMinimapPreviewScrollsWithinCurrentChapterPixelsWhileCommitSavesProgress() {
         val mangaActivity = repoFile("app/src/main/java/io/wanjuan/app/ui/book/manga/ReadMangaActivity.kt").readText()
-        val minimapView = repoFile("app/src/main/java/io/wanjuan/app/ui/book/manga/MangaProgressMinimapView.kt").readText()
+        val minimapView = repoFile("app/src/main/java/io/wanjuan/app/ui/book/ProgressMinimapView.kt").readText()
         val progressScrollBody = mangaActivity.substringAfter("private fun scrollToMangaProgress(ratio: Float, commit: Boolean)")
             .substringBefore("private data class MangaChapterScrollTarget")
         val continuousScrollBody = mangaActivity.substringAfter("private fun scrollMangaBodyToProgressRatio(")
@@ -916,28 +916,23 @@ class TestReadMenuLayout {
     @Test
     fun mangaProgressMinimapDragUsesThumbCenterAsProgressBaseline() {
         val minimapView = repoFile("app/src/main/java/io/wanjuan/app/ui/book/manga/MangaProgressMinimapView.kt").readText()
-        val ratioBody = minimapView.substringAfter("private fun ratioForY(y: Float): Float")
+        val track = repoFile("app/src/main/java/io/wanjuan/app/ui/book/ProgressMinimapView.kt").readText()
+        val ratioBody = minimapView.substringAfter("override fun ratioForY(y: Float): Float")
             .substringBefore("private fun ratioForThumbCenterY")
-        val beginDragBody = minimapView.substringAfter("private fun beginDrag(y: Float): Boolean")
-            .substringBefore("private fun isTouchInsideThumb")
-        val drawThumbBody = minimapView.substringAfter("private fun drawThumb(canvas: Canvas)")
-            .substringBefore("private fun thumbHeight")
 
-        assertTrue(minimapView.contains("private var dragThumbTouchOffset = 0f"))
-        assertTrue(beginDragBody.contains("dragThumbTouchOffset = ProgressMinimapDragCalculator.dragTouchOffset("))
+        assertTrue(minimapView.contains(": ProgressMinimapView("))
+        assertTrue(track.contains("dragThumbTouchOffset = ProgressMinimapDragCalculator.dragTouchOffset("))
+        assertTrue(track.contains("inside, y, thumbRect.top, thumbRect.height()"))
+        assertTrue(track.contains("minimapStyle.drawThumb(canvas, thumbRect, isPressed)"))
         assertTrue(ratioBody.contains("val thumbHeight = thumbHeight(trackRect.height())"))
         assertTrue(ratioBody.contains("val centerY = y - dragThumbTouchOffset + thumbHeight / 2f"))
         assertTrue(ratioBody.contains("return ratioForThumbCenterY(centerY)"))
-        assertTrue(minimapView.contains("private fun ratioForThumbCenterY(centerY: Float): Float"))
         assertTrue(minimapView.contains("ProgressMinimapDragCalculator.ratioForTrackY("))
-        assertTrue(ratioBody.contains("dragThumbTouchOffset"))
-        assertTrue(drawThumbBody.contains("val centerY = thumbCenterYForRatio(ratio)"))
-        assertTrue(drawThumbBody.contains("top = centerY - thumbHeight / 2f"))
     }
 
     @Test
     fun mangaProgressMinimapStartsDraggingBeforeTrackPreviewScroll() {
-        val minimapView = repoFile("app/src/main/java/io/wanjuan/app/ui/book/manga/MangaProgressMinimapView.kt").readText()
+        val minimapView = repoFile("app/src/main/java/io/wanjuan/app/ui/book/ProgressMinimapView.kt").readText()
         val actionDownBody = minimapView.substringAfter("MotionEvent.ACTION_DOWN -> {")
             .substringBefore("MotionEvent.ACTION_MOVE -> {")
 

@@ -41,7 +41,6 @@ class MangaAdapter(private val context: Context) :
     private val inflater: LayoutInflater = LayoutInflater.from(context)
     private lateinit var mConfig: MangaColorFilterConfig
     private var mTransformation: BitmapTransformation? = null
-    private var currentMangaEInkThreshold = 0
 
     companion object {
         private const val LOADING_VIEW = 0
@@ -277,20 +276,11 @@ class MangaAdapter(private val context: Context) :
 
     fun enableMangaEInk(enable: Boolean, value: Int) {
         if (enable) {
-            currentMangaEInkThreshold = value
-            mTransformation = EpaperTransformation(currentMangaEInkThreshold)
+            mTransformation = EpaperTransformation(value)
         } else {
             mTransformation = null
         }
         notifyItemRangeChanged(0, itemCount)
-    }
-
-    fun updateThreshold(mangaEInkThreshold: Int) {
-        if (currentMangaEInkThreshold != mangaEInkThreshold) {
-            currentMangaEInkThreshold = mangaEInkThreshold
-            mTransformation = EpaperTransformation(currentMangaEInkThreshold)
-            notifyItemRangeChanged(0, itemCount)
-        }
     }
 
     //开启灰色图片

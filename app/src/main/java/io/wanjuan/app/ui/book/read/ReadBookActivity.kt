@@ -19,6 +19,7 @@ import androidx.activity.addCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.core.view.ViewCompat
+import androidx.core.view.doOnPreDraw
 import androidx.core.view.get
 import androidx.core.view.isVisible
 import androidx.core.view.size
@@ -1249,11 +1250,7 @@ class ReadBookActivity : BaseReadBookActivity(),
         }
         if (!chapterProgressMinimapMenuChromeReady()) {
             binding.chapterProgressMinimapPanel.gone()
-            binding.chapterProgressMinimapPanel.post {
-                if (binding.readMenu.isVisible) {
-                    updateChapterProgressMinimap(show = true)
-                }
-            }
+            scheduleChapterProgressMinimapStableSync()
             return
         }
         val preservePanelPosition = binding.chapterProgressMinimap.shouldPreservePanelPosition()
@@ -1268,15 +1265,14 @@ class ReadBookActivity : BaseReadBookActivity(),
             return
         }
         pendingChapterProgressMinimapLayoutSync = true
-        binding.chapterProgressMinimapPanel.post {
-            binding.chapterProgressMinimapPanel.post {
-                pendingChapterProgressMinimapLayoutSync = false
-                if (binding.readMenu.isVisible &&
-                    binding.chapterProgressMinimapPanel.isVisible &&
-                    !binding.chapterProgressMinimap.shouldPreservePanelPosition()
-                ) {
-                    constrainChapterProgressMinimapPanel()
-                }
+        // A collapsing panel can leave no room for the strip until the next layout.
+        binding.root.doOnPreDraw {
+            pendingChapterProgressMinimapLayoutSync = false
+            if (binding.readMenu.isVisible && !binding.readMenu.isExpandedPanelVisible &&
+                chapterProgressMinimapMenuChromeReady() &&
+                !binding.chapterProgressMinimap.shouldPreservePanelPosition()
+            ) {
+                updateChapterProgressMinimap(show = true)
             }
         }
     }
@@ -1315,7 +1311,7 @@ class ReadBookActivity : BaseReadBookActivity(),
         val controlsTopMargin = (binding.chapterProgressMinimapControls.layoutParams as? ViewGroup.MarginLayoutParams)
             ?.topMargin ?: 0
         binding.chapterProgressMinimapControls.measure(
-            View.MeasureSpec.makeMeasureSpec(binding.chapterProgressMinimapPanel.width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(resources.getDimensionPixelSize(R.dimen.reader_minimap_width), View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
         )
         val controlsHeight = binding.chapterProgressMinimapControls.measuredHeight
@@ -2084,7 +2080,11 @@ class ReadBookActivity : BaseReadBookActivity(),
     override fun onReadMenuExpandedPanelVisibilityChanged(isVisible: Boolean) {
         syncReaderStatusIcons()
         binding.chapterProgressMinimap.clearPinnedProgressRatio()
-        updateChapterProgressMinimap(show = binding.readMenu.isVisible)
+        if (isVisible || !binding.readMenu.isVisible) {
+            updateChapterProgressMinimap(show = false)
+        } else {
+            scheduleChapterProgressMinimapStableSync()
+        }
     }
 
     override fun onLayoutPageCompleted(index: Int, page: TextPage) {

@@ -7,9 +7,6 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
 import android.util.AttributeSet
-import android.view.MotionEvent
-import android.view.View
-import android.view.ViewConfiguration
 import androidx.core.graphics.ColorUtils
 import com.bumptech.glide.Glide
 import com.bumptech.glide.Priority
@@ -17,7 +14,7 @@ import com.bumptech.glide.request.target.CustomTarget
 import com.bumptech.glide.request.transition.Transition
 import io.wanjuan.app.model.BookCover
 import io.wanjuan.app.R
-import io.wanjuan.app.ui.book.ProgressMinimapStyle
+import io.wanjuan.app.ui.book.ProgressMinimapView
 import io.wanjuan.app.ui.book.ProgressMinimapDragCalculator
 import io.wanjuan.app.ui.book.manga.entities.MangaPage
 import io.wanjuan.app.utils.dpToPx
@@ -27,21 +24,14 @@ class MangaProgressMinimapView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
     defStyleAttr: Int = 0
-) : View(context, attrs, defStyleAttr) {
+) : ProgressMinimapView(context, attrs, defStyleAttr, textReader = false) {
 
-    var onProgressChanging: ((progressRatio: Float) -> Unit)? = null
-    var onProgressChanged: ((progressRatio: Float) -> Unit)? = null
     var onProgressDragFinished: (() -> Unit)? = null
     var onThumbnailReady: ((pageIndex: Int, imageUrl: String) -> Unit)? = null
 
-    private val trackRect = RectF()
-    private val thumbRect = RectF()
     private val pageRect = RectF()
-    private val minimapStyle = ProgressMinimapStyle(context)
     private val pagePaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
-    private var pageCount: Int = 0
-    private var progress: Int = 0
     private var scrollProgressRatio: Float? = null
     private var chapterIndex: Int? = null
     private var imageUrls: List<String> = emptyList()
@@ -54,19 +44,7 @@ class MangaProgressMinimapView @JvmOverloads constructor(
     private val thumbnailCacheRecoveryKeys = mutableMapOf<Int, MangaThumbnailPageKey>()
     private var clearingThumbnailTargets = false
     private var thumbnailLoadingEnabled = true
-    private var dragRatio: Float? = null
-    private var pinnedProgressRatio: Float? = null
-    private var dragThumbTouchOffset = 0f
-    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
-    private var dragStartY = 0f
-    private var hasDragged = false
-    private var isDragging = false
     private var maxAvailableHeightPx = Int.MAX_VALUE
-
-    init {
-        isClickable = true
-        isFocusable = true
-    }
 
     fun refreshPalette() {
         minimapStyle.refreshPalette()
@@ -86,25 +64,10 @@ class MangaProgressMinimapView @JvmOverloads constructor(
         return desiredHeightForPageCount().coerceAtMost(maxHeightPx.coerceAtLeast(0))
     }
 
-    fun pinProgressRatio(progressRatio: Float) {
-        pinnedProgressRatio = progressRatio.coerceIn(0f, 1f)
-        invalidate()
-    }
+    fun isDraggingProgress() = isDragging
 
-    fun clearPinnedProgressRatio() {
-        if (pinnedProgressRatio == null) {
-            return
-        }
-        pinnedProgressRatio = null
-        invalidate()
-    }
-
-    fun isDraggingProgress(): Boolean {
-        return isDragging
-    }
-
-    fun shouldPreservePanelPosition(): Boolean {
-        return isDragging || pinnedProgressRatio != null
+    override fun onDragWithoutCommit() {
+        onProgressDragFinished?.invoke()
     }
 
     fun resumeThumbnailLoading() {
@@ -206,18 +169,7 @@ class MangaProgressMinimapView @JvmOverloads constructor(
         val pageCountChanged = this.pageCount != safePageCount
         val progressChanged = this.progress != safeProgress
         val progressRatioChanged = this.scrollProgressRatio != safeProgressRatio
-        if (!isDragging && pinnedProgressRatio == null &&
-            (pageCountChanged || progressChanged || progressRatioChanged)
-        ) {
-            pinnedProgressRatio = null
-        }
-        if (this.pageCount == safePageCount &&
-            this.progress == safeProgress &&
-            this.scrollProgressRatio == safeProgressRatio &&
-            !isDragging
-        ) {
-            return
-        }
+        if (!pageCountChanged && !progressChanged && !progressRatioChanged) return
         this.pageCount = safePageCount
         this.progress = safeProgress
         this.scrollProgressRatio = safeProgressRatio
@@ -257,126 +209,7 @@ class MangaProgressMinimapView @JvmOverloads constructor(
         )
     }
 
-    override fun onDraw(canvas: Canvas) {
-        super.onDraw(canvas)
-        if (pageCount <= 1) {
-            return
-        }
-        updateTrackRect()
-        drawTrack(canvas)
-        drawPageStrip(canvas)
-        drawThumb(canvas)
-    }
-
-    override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (!isEnabled || pageCount <= 1) {
-            return false
-        }
-        when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                isPressed = true
-                isDragging = true
-                if (!beginDrag(event.y)) {
-                    isPressed = false
-                    isDragging = false
-                    return false
-                }
-                parent.requestDisallowInterceptTouchEvent(true)
-                return true
-            }
-
-            MotionEvent.ACTION_MOVE -> {
-                updateDragFromY(event.y)
-                return true
-            }
-
-            MotionEvent.ACTION_UP -> {
-                if (!hasDragged) {
-                    finishDrag()
-                    return true
-                }
-                commitDrag(event.y)
-                performClick()
-                return true
-            }
-
-            MotionEvent.ACTION_CANCEL -> {
-                finishDrag()
-                return true
-            }
-        }
-        return super.onTouchEvent(event)
-    }
-
-    override fun performClick(): Boolean {
-        super.performClick()
-        return true
-    }
-
-    private fun finishDrag(notifyFinished: Boolean = true) {
-        parent.requestDisallowInterceptTouchEvent(false)
-        isPressed = false
-        isDragging = false
-        dragRatio = null
-        dragThumbTouchOffset = 0f
-        dragStartY = 0f
-        hasDragged = false
-        invalidate()
-        if (notifyFinished) {
-            onProgressDragFinished?.invoke()
-        }
-    }
-
-    private fun beginDrag(y: Float): Boolean {
-        updateTrackRect()
-        val thumbHeight = thumbHeight(trackRect.height())
-        val travel = (trackRect.height() - thumbHeight).coerceAtLeast(0f)
-        val initialRatio = dragRatio ?: pinnedProgressRatio ?: progressRatio()
-        val thumbTop = trackRect.top + travel * initialRatio.coerceIn(0f, 1f)
-        val touchInsideThumb = isTouchInsideThumb(y, thumbTop, thumbHeight)
-        dragThumbTouchOffset = ProgressMinimapDragCalculator.dragTouchOffset(
-            touchInsideThumb,
-            y,
-            thumbTop,
-            thumbHeight
-        )
-        dragStartY = y
-        hasDragged = !touchInsideThumb
-        pinnedProgressRatio = null
-        dragRatio = if (touchInsideThumb) initialRatio else ratioForY(y)
-        invalidate()
-        if (!touchInsideThumb) {
-            onProgressChanging?.invoke(dragRatio ?: progressRatio())
-        }
-        return true
-    }
-
-    private fun isTouchInsideThumb(y: Float, thumbTop: Float, thumbHeight: Float): Boolean {
-        return y >= thumbTop && y <= thumbTop + thumbHeight
-    }
-
-    private fun updateDragFromY(y: Float) {
-        if (!hasDragged && kotlin.math.abs(y - dragStartY) < touchSlop) {
-            return
-        }
-        hasDragged = true
-        updateTrackRect()
-        val ratio = ratioForY(y)
-        dragRatio = ratio
-        invalidate()
-        onProgressChanging?.invoke(ratio)
-    }
-
-    private fun commitDrag(y: Float) {
-        updateDragFromY(y)
-        val ratio = dragRatio ?: progressRatio()
-        progress = pageForRatio(ratio)
-        pinnedProgressRatio = ratio
-        finishDrag(notifyFinished = false)
-        onProgressChanged?.invoke(ratio)
-    }
-
-    private fun ratioForY(y: Float): Float {
+    override fun ratioForY(y: Float): Float {
         val maxPage = (pageCount - 1).coerceAtLeast(0)
         if (maxPage == 0 || trackRect.height() <= 0f) {
             return 0f
@@ -395,14 +228,7 @@ class MangaProgressMinimapView @JvmOverloads constructor(
         )
     }
 
-    private fun thumbCenterYForRatio(ratio: Float): Float {
-        val thumbHeight = thumbHeight(trackRect.height())
-        val travelTop = trackRect.top + thumbHeight / 2f
-        val travelBottom = trackRect.bottom - thumbHeight / 2f
-        return travelTop + (travelBottom - travelTop).coerceAtLeast(0f) * ratio.coerceIn(0f, 1f)
-    }
-
-    private fun pageForRatio(ratio: Float): Int {
+    override fun pageForRatio(ratio: Float): Int {
         if (pageCount <= 0) {
             return 0
         }
@@ -414,7 +240,7 @@ class MangaProgressMinimapView @JvmOverloads constructor(
         }
     }
 
-    private fun progressRatio(): Float {
+    override fun progressRatio(): Float {
         return scrollProgressRatio ?: pageProgressRatio(pageCount, progress)
     }
 
@@ -426,21 +252,7 @@ class MangaProgressMinimapView @JvmOverloads constructor(
         }
     }
 
-    private fun updateTrackRect() {
-        val horizontalInset = minimapStyle.horizontalInset
-        trackRect.set(
-            paddingLeft + horizontalInset,
-            paddingTop.toFloat(),
-            width - paddingRight - horizontalInset,
-            height - paddingBottom.toFloat()
-        )
-    }
-
-    private fun drawTrack(canvas: Canvas) {
-        minimapStyle.drawTrack(canvas, trackRect)
-    }
-
-    private fun drawPageStrip(canvas: Canvas) {
+    override fun drawContent(canvas: Canvas) {
         val contentInsetX = 3f.dpToPx()
         val contentInsetY = 7f.dpToPx()
         val left = trackRect.left + contentInsetX
@@ -489,22 +301,6 @@ class MangaProgressMinimapView @JvmOverloads constructor(
         pagePaint.color = ColorUtils.setAlphaComponent(minimapStyle.palette.textColor, alpha)
         canvas.drawRect(pageRect, pagePaint)
     }
-
-    private fun drawThumb(canvas: Canvas) {
-        val thumbHeight = thumbHeight(trackRect.height())
-        val ratio = dragRatio ?: pinnedProgressRatio ?: progressRatio()
-        val centerY = thumbCenterYForRatio(ratio)
-        val top = centerY - thumbHeight / 2f
-        thumbRect.set(
-            trackRect.left + 2f.dpToPx(),
-            top,
-            trackRect.right - 2f.dpToPx(),
-            top + thumbHeight
-        )
-        minimapStyle.drawThumb(canvas, thumbRect, isPressed)
-    }
-
-    private fun thumbHeight(trackHeight: Float) = minimapStyle.thumbHeight(trackHeight, pageCount)
 
     private fun maybeLoadThumbnails() {
         if (!thumbnailLoadingEnabled ||

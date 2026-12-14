@@ -292,16 +292,6 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
             setDisableClickScroll(mangaDisableClickScroll)
             setDisableMangaScale(mangaDisableScale)
             setRecyclerViewPreloader(AppConfig.mangaPreDownloadNum)
-            setOnTouchListener { _, event ->
-                if (event.actionMasked == MotionEvent.ACTION_DOWN &&
-                    !binding.mangaProgressMinimap.isDraggingProgress()
-                ) {
-                    clearCommittedMangaProgressMinimapRatio()
-                    triedPreviousAtEdge = false
-                    beginDoubleColumnScroll(this)
-                }
-                false
-            }
             setPreScrollListener { _, dx, dy, position ->
                 val distance = if (mangaHorizontalScroll) dx else dy
                 // RecyclerView also calls onScrolled(0, 0) after layout and list diffs.
@@ -325,20 +315,30 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
             setHasFixedSize(false)
             setDisableClickScroll(mangaDisableClickScroll)
             disableMangaScale = mangaDisableScale
-            setOnTouchListener { _, event ->
+            setNestedPreScrollListener { _, _, dy, _ -> handlePreviousEdge(dy) }
+        }
+        for (column in listOf(binding.recyclerView, binding.recyclerViewDoubleRight)) {
+            column.setOnTouchListener { _, event ->
                 if (event.actionMasked == MotionEvent.ACTION_DOWN &&
                     !binding.mangaProgressMinimap.isDraggingProgress()
                 ) {
                     clearCommittedMangaProgressMinimapRatio()
                     triedPreviousAtEdge = false
-                    beginDoubleColumnScroll(this)
+                    beginDoubleColumnScroll(column)
                 }
                 false
             }
-            setNestedPreScrollListener { _, _, dy, _ -> handlePreviousEdge(dy) }
+            column.addOnScrollListener(doubleColumnScrollListener)
+            column.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                // A follower can re-layout within the same image without an onScrolled callback.
+                val driver = doubleColumnPairSource
+                if (doubleColumnEnabled && driver !== column &&
+                    driver?.scrollState == RecyclerView.SCROLL_STATE_DRAGGING
+                ) {
+                    scheduleDoubleColumnPairSync(driver, allowPositionJump = true)
+                }
+            }
         }
-        binding.recyclerView.addOnScrollListener(doubleColumnLeftScrollListener)
-        binding.recyclerViewDoubleRight.addOnScrollListener(doubleColumnRightScrollListener)
         fun setupWebtoonFrame(frame: io.wanjuan.app.ui.book.manga.recyclerview.WebtoonFrame) {
             frame.onTouchMiddle {
                 if (!binding.mangaMenu.isVisible && !loadingViewVisible) {
@@ -422,26 +422,9 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
         mDoubleRightAdapter.submitList(items, columnCommitted)
     }
 
-    private val doubleColumnLeftScrollListener = object : RecyclerView.OnScrollListener() {
+    private val doubleColumnScrollListener = object : RecyclerView.OnScrollListener() {
         override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
-            syncDoubleColumnScroll(recyclerView, binding.recyclerViewDoubleRight, dy)
-            syncDoubleColumnPair(recyclerView)
-        }
-
-        override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
-            if (newState == RecyclerView.SCROLL_STATE_DRAGGING) {
-                beginDoubleColumnScroll(recyclerView)
-            } else if (newState == RecyclerView.SCROLL_STATE_IDLE &&
-                doubleColumnPairSource === recyclerView
-            ) {
-                scheduleDoubleColumnPairSync(recyclerView, allowPositionJump = true)
-            }
-        }
-    }
-
-    private val doubleColumnRightScrollListener = object : RecyclerView.OnScrollListener() {
-        override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
-            syncDoubleColumnScroll(recyclerView, binding.recyclerView, dy)
+            syncDoubleColumnScroll(recyclerView, otherColumn(recyclerView), dy)
             syncDoubleColumnPair(recyclerView)
         }
 
@@ -460,22 +443,19 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
         private const val DOUBLE_COLUMN_ALIGNMENT_TOLERANCE_PX = 2
     }
 
+    private fun otherColumn(source: RecyclerView): RecyclerView =
+        if (source === binding.recyclerView) binding.recyclerViewDoubleRight else binding.recyclerView
+
     private fun beginDoubleColumnScroll(source: RecyclerView) {
         if (!doubleColumnEnabled) return
         doubleColumnProgressSeeking = false
         doubleColumnSeekRatio = null
         doubleColumnPairSource = source
-        val follower = if (source === binding.recyclerView) {
-            binding.recyclerViewDoubleRight
-        } else {
-            binding.recyclerView
-        }
-        follower.stopScroll()
+        otherColumn(source).stopScroll()
     }
 
     private data class DoubleColumnScrollAnchor(
         val page: MangaPage,
-        val adapterPosition: Int,
         val offsetPx: Int,
     )
 
@@ -501,7 +481,7 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
             val page = adapter.getItem(position) as? MangaPage ?: continue
             val view = layoutManager.findViewByPosition(position) ?: continue
             val offsetPx = layoutManager.getDecoratedTop(view) - recyclerView.paddingTop
-            return DoubleColumnScrollAnchor(page, position, offsetPx)
+            return DoubleColumnScrollAnchor(page, offsetPx)
         }
         return null
     }
@@ -570,11 +550,7 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
             scheduleDoubleColumnPairSync(driver, allowPositionJump = true)
             return
         }
-        val target = if (source === binding.recyclerView) {
-            binding.recyclerViewDoubleRight
-        } else {
-            binding.recyclerView
-        }
+        val target = otherColumn(source)
         if (source.isLayoutRequested || target.isLayoutRequested) {
             scheduleDoubleColumnPairSync(source, allowPositionJump)
             return
@@ -646,23 +622,6 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
             }
         }
         binding.mangaColumnsContainer.invalidate()
-    }
-
-    private fun activeAdapterPositionForPage(
-        page: MangaPage,
-        pageIndex: Int = page.index,
-        adapter: MangaAdapter = activeMangaAdapter(),
-    ): Int {
-        val targetPage = if (doubleColumnEnabled && adapter === mDoubleLeftAdapter) {
-            leftColumnPageFor(page.copy(index = pageIndex))
-        } else {
-            page.copy(index = pageIndex)
-        }
-        return adapter.getItems().indexOfFirst { item ->
-            item is MangaPage && item.chapterIndex == page.chapterIndex && item.index == pageIndex
-        }.takeIf { it >= 0 }
-            ?: targetPage?.let { adapterPositionForDoubleColumnPage(adapter, it) }
-            ?: -1
     }
 
     private fun scrollToMangaPagePosition(fullAdapterPosition: Int) {
