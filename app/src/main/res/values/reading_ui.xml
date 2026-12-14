@@ -13,4 +13,9 @@
         <item name="android:fontFamily">sans-serif-medium</item>
         <item name="android:letterSpacing">0</item>
     </style>
+    <string name="reader_edit_value">%1$s %2$d, tap to adjust</string>
+    <string name="reader_body_margins">Page margins</string>
+    <string name="reader_slot_left">Left</string>
+    <string name="reader_slot_middle">Center</string>
+    <string name="reader_slot_right">Right</string>
 </resources>

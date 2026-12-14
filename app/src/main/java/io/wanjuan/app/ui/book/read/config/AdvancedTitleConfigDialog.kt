@@ -34,6 +34,7 @@ import io.wanjuan.app.lib.dialogs.SelectItem
 import io.wanjuan.app.lib.dialogs.alert
 import io.wanjuan.app.lib.theme.dialogSurfaceBackground
 import io.wanjuan.app.model.ReadBook
+import io.wanjuan.app.ui.book.read.ReadMenu
 import io.wanjuan.app.ui.code.CodeEditActivity
 import io.wanjuan.app.ui.file.HandleFileContract
 import io.wanjuan.app.utils.dpToPx
@@ -346,6 +347,7 @@ class AdvancedTitleConfigDialog : DialogFragment() {
                             withContext(Dispatchers.IO) { it.save() }
                         }
                     }
+                    activity?.findViewById<ReadMenu>(R.id.read_menu)?.refreshLayoutEditor()
                     postEvent(EventBus.UP_CONFIG, arrayListOf(5, 8))
                     dismissAllowingStateLoss()
                 }
@@ -366,6 +368,7 @@ class AdvancedTitleConfigDialog : DialogFragment() {
                     }
                     AdvancedTitleConfig.lottieJson = json
                     AdvancedTitleConfig.lottiePath = null
+                    ReadBookConfig.titleMode = AdvancedTitleConfig.TITLE_MODE_ADVANCED
                     ReadBookConfig.titleSize = titleSizeSeekBar.progress.coerceIn(0, titleSizeSeekBar.max)
                     ReadBookConfig.save()
                     val parsedHeight = heightFactorEdit.text?.toString()?.trim()?.toIntOrNull()
@@ -379,6 +382,7 @@ class AdvancedTitleConfigDialog : DialogFragment() {
                     } else {
                         AdvancedTitleConfig.globalRule = rule
                     }
+                    activity?.findViewById<ReadMenu>(R.id.read_menu)?.refreshLayoutEditor()
                     postEvent(EventBus.UP_CONFIG, arrayListOf(5, 8))
                     dismissAllowingStateLoss()
                 }

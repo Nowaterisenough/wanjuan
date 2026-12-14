@@ -3,9 +3,9 @@ package io.wanjuan.app.ui.book.read.config
 import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
-import io.wanjuan.app.lib.theme.bottomBackground
 import io.wanjuan.app.help.config.AppConfig
 import io.wanjuan.app.lib.theme.UiCorner
+import io.wanjuan.app.lib.theme.bottomBackground
 import io.wanjuan.app.utils.dpToPx
 
 object ReaderSheetStyle {
@@ -71,14 +71,6 @@ object ReaderSheetStyle {
             )
             setColor(palette.surface)
             setStroke(1.dpToPx(), palette.stroke)
-        }
-    }
-
-    fun blockDrawable(fillColor: Int, strokeColor: Int, radiusDp: Float = ReaderUiStyle.RADIUS_CONTROL.toFloat()): GradientDrawable {
-        return GradientDrawable().apply {
-            cornerRadius = UiCorner.scaledDp(radiusDp)
-            setColor(fillColor)
-            setStroke(1.dpToPx(), strokeColor)
         }
     }
 }

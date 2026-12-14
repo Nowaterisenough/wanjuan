@@ -1,16 +1,14 @@
 package io.wanjuan.app.ui.book.read
 
-import io.wanjuan.app.ui.book.searchContent.ContentSearchRange
 import android.content.Context
 import android.content.Intent
-import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.text.TextUtils
 import android.text.InputType
 import android.text.SpannableString
 import android.text.Spanned
+import android.text.TextUtils
 import android.text.style.BackgroundColorSpan
 import android.text.style.ForegroundColorSpan
 import android.view.Gravity
@@ -38,10 +36,6 @@ import androidx.core.widget.doAfterTextChanged
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import io.wanjuan.app.R
-import io.wanjuan.app.ui.book.read.config.ReaderUiStyle as Ui
-import io.wanjuan.app.ui.book.read.config.ReaderSheetStyle
-import io.wanjuan.app.ui.book.read.config.ReaderAdvancedSettingsHost
-import io.wanjuan.app.ui.book.read.config.ReaderCommentColorPanel
 import io.wanjuan.app.constant.EventBus
 import io.wanjuan.app.constant.PageAnim
 import io.wanjuan.app.constant.PreferKey
@@ -50,16 +44,22 @@ import io.wanjuan.app.data.entities.BookChapter
 import io.wanjuan.app.data.entities.Bookmark
 import io.wanjuan.app.help.book.BookHelp
 import io.wanjuan.app.help.book.ContentProcessor
-import io.wanjuan.app.help.config.BuiltInReadFonts
-import io.wanjuan.app.ui.font.ReaderFontLibrary
 import io.wanjuan.app.help.config.AppConfig
+import io.wanjuan.app.help.config.BuiltInReadFonts
 import io.wanjuan.app.help.config.ReadBookConfig
 import io.wanjuan.app.help.config.ThemeConfig
 import io.wanjuan.app.help.glide.ImageLoader
 import io.wanjuan.app.model.ReadAloud
 import io.wanjuan.app.model.ReadBook
 import io.wanjuan.app.service.BaseReadAloudService
+import io.wanjuan.app.ui.book.read.config.ReaderAdvancedSettingsHost
+import io.wanjuan.app.ui.book.read.config.ReaderCommentColorPanel
+import io.wanjuan.app.ui.book.read.config.ReaderSheetStyle
+import io.wanjuan.app.ui.book.read.config.ReaderUiStyle as Ui
+import io.wanjuan.app.ui.book.searchContent.ContentSearchRange
 import io.wanjuan.app.ui.book.searchContent.SearchResult
+import io.wanjuan.app.ui.font.ReaderFontLibrary
+import io.wanjuan.app.ui.widget.recycler.scroller.FastScrollRecyclerView
 import io.wanjuan.app.utils.ColorUtils
 import io.wanjuan.app.utils.GSON
 import io.wanjuan.app.utils.getPrefBoolean
@@ -70,6 +70,8 @@ import io.wanjuan.app.utils.putPrefBoolean
 import io.wanjuan.app.utils.putPrefInt
 import io.wanjuan.app.utils.putPrefString
 import io.wanjuan.app.utils.toastOnUi
+import java.util.Locale
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -78,9 +80,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.util.Locale
-import kotlin.math.roundToInt
 
 /** The reader's persistent navigation and its independently scrolling tool panels. */
 class ReadMenuWorkbench(
@@ -95,7 +94,7 @@ class ReadMenuWorkbench(
         AUTO, TOUCH, FONTS, LAYOUT_DETAILS, BACKGROUND_DETAILS, COMMENT_COLORS,
         THEME_LIBRARY, ALOUD_DETAILS, ADVANCED_SETTINGS, PROGRESS, BRIGHTNESS, TYPOGRAPHY
     }
-    enum class Advanced { FONT_IMPORT, FONT, BODY, TITLE, HEADER, FOOTER, BACKGROUND, TEXT_COLOR, SETTINGS, VOICE, REPLACE }
+    enum class Advanced { FONT_IMPORT, FONT, BODY, TITLE, HEADER, FOOTER, BACKGROUND, TEXT_COLOR, VOICE, REPLACE }
 
     private data class Palette(val surface: Int, val text: Int, val secondary: Int, val line: Int, val well: Int, val selected: Int, val accentText: Int)
     private val palette: Palette get() {
@@ -104,7 +103,6 @@ class ReadMenuWorkbench(
             colors.panel, colors.panelStrong, colors.accentTextColor)
     }
     private val accent get() = ReaderSheetStyle.textReader(context).accentColor
-    val surfaceColor get() = palette.surface
     var page = Page.MAIN
         private set
     val expanded get() = page != Page.MAIN
@@ -131,6 +129,8 @@ class ReadMenuWorkbench(
     private var searchOrigin: Triple<String, Int, Int>? = null
     private var chapters = emptyList<BookChapter>()
     private var cachedChapters = emptySet<Int>()
+    private val downloadingChapters = mutableSetOf<Int>()
+    private var chapterCount: TextView? = null
     private var bookmarks = emptyList<Bookmark>()
     private var showBookmarks = false
     private var chapterQuery = ""
@@ -143,6 +143,7 @@ class ReadMenuWorkbench(
     private var commentColorNight = AppConfig.isNightTheme
     private var touchTrial = false
     private var autoRunning = false
+    private var timerValue: TextView? = null
     private var chapterProgress = false
     private var managingFonts = false
     private var list: RecyclerView? = null
@@ -216,6 +217,8 @@ class ReadMenuWorkbench(
             searchResults = emptyList()
             searchOrigin = null
             chapters = emptyList()
+            cachedChapters = emptySet()
+            downloadingChapters.clear()
             collapsedVolumes.clear()
             bookmarks = emptyList()
             undoConfig = null
@@ -255,11 +258,13 @@ class ReadMenuWorkbench(
     fun refresh() {
         if (tracking) { pendingRefresh = true; return }
         pendingRefresh = false
+        timerValue = null
         panelHost.removeAllViews()
         dockHost.removeAllViews()
         list = null
         listAdapter = null
         content = null
+        chapterCount = null
         val colors = palette
         val border = if (AppConfig.isEInkMode) colors.text else colors.line
         val surface = ColorUtils.withAlpha(colors.surface, ReaderSheetStyle.menuOpacity)
@@ -267,7 +272,6 @@ class ReadMenuWorkbench(
         navigation.background = rounded(surface, 16, border)
         sheet.elevation = if (AppConfig.isEInkMode) 0f else dp(2).toFloat()
         navigation.elevation = if (AppConfig.isEInkMode) 0f else dp(4).toFloat()
-        (parent as? View)?.setPadding(dp(10), 0, dp(10), dp(10))
         panelHost.isVisible = expanded
         advancedSettingsHost.isVisible = page == Page.ADVANCED_SETTINGS
         if (advancedSettingsHost.isVisible) advancedSettingsHost.refreshPreferences()
@@ -325,12 +329,14 @@ class ReadMenuWorkbench(
         })
         parent.addView(line)
     }
-    private fun actionRow(parent: LinearLayout, title: String, summary: String = "", onClick: () -> Unit) {
+    private fun actionRow(parent: LinearLayout, title: String, summary: String = "", onClick: () -> Unit): TextView {
         val line = row().apply { minimumHeight = dp(Ui.CONTROL_NORMAL); setOnClickListener { onClick() }; isFocusable = true }
         line.addView(text(title), LayoutParams(0, -2, 1f))
-        line.addView(text(summary, Ui.TEXT_CAPTION, palette.secondary).apply { maxLines = 1; maxWidth = dp(145) })
+        val value = text(summary, Ui.TEXT_CAPTION, palette.secondary).apply { maxLines = 1; maxWidth = dp(145) }
+        line.addView(value)
         line.addView(icon(R.drawable.ic_lucide_chevron_right, "", size = Ui.ICON_LARGE).apply { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }, LayoutParams(dp(Ui.ICON_LARGE), dp(Ui.CONTROL_NORMAL)))
         parent.addView(line)
+        return value
     }
     private fun switchRow(parent: LinearLayout, title: String, checked: Boolean, onChanged: (Boolean) -> Unit) {
         val line = row().apply { minimumHeight = dp(Ui.CONTROL_NORMAL) }
@@ -352,18 +358,7 @@ class ReadMenuWorkbench(
         this.max = max - min
         progress = value.coerceIn(min, max) - min
         contentDescription = title
-        progressTintList = ColorStateList.valueOf(accent)
-        progressBackgroundTintList = ColorStateList.valueOf(palette.line)
-        val thumbSize = dp(20)
-        thumb = GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-            setSize(thumbSize, thumbSize)
-            setColor(Color.WHITE)
-            setStroke(dp(1), if (AppConfig.isEInkMode) Color.BLACK else 0xffc7cdd6.toInt())
-        }
-        thumbOffset = thumbSize / 2
-        splitTrack = false
-        setPadding(dp(12), 0, dp(12), 0)
+        Ui.styleSlider(this)
         var cancelled = false
         setOnTouchListener { v, event ->
             when (event.actionMasked) {
@@ -500,7 +495,7 @@ class ReadMenuWorkbench(
         line.addView(icon(R.drawable.ic_lucide_sun, "切换应用日间或夜间模式") {
             switchNightMode()
         }, LayoutParams(dp(44), dp(44)))
-        val toggle = text("自动", Ui.TEXT_CAPTION, if (auto) palette.accentText else palette.secondary).apply {
+        val toggle = text(context.getString(R.string.read_menu_brightness_auto), Ui.TEXT_CAPTION, if (auto) palette.accentText else palette.secondary).apply {
             gravity = Gravity.CENTER
             isSelected = auto
             setOnClickListener { setAutomaticBrightness(!isSelected) }
@@ -684,11 +679,11 @@ class ReadMenuWorkbench(
         val appearance = page in appearancePages
         val titles = mapOf(
             Page.SEARCH to "全文搜索", Page.ALOUD to "朗读", Page.SETTINGS to "阅读设置",
-            Page.SCOPE to context.getString(R.string.settings_reader_scope), Page.SAVE to "保存为主题", Page.AUTO to "自动翻页",
-            Page.TOUCH to "点击区域", Page.FONTS to "字体", Page.TYPOGRAPHY to "文字细节",
+            Page.SCOPE to context.getString(R.string.settings_reader_scope), Page.SAVE to "保存为主题", Page.AUTO to context.getString(R.string.auto_next_page),
+            Page.TOUCH to "点击区域", Page.FONTS to context.getString(R.string.text_font), Page.TYPOGRAPHY to "文字细节",
             Page.LAYOUT_DETAILS to "页面细节", Page.TURN to "翻页",
             Page.BACKGROUND to "阅读背景", Page.BACKGROUND_DETAILS to "背景调校",
-            Page.THEME to "阅读主题", Page.THEME_LIBRARY to "我的主题", Page.ALOUD_DETAILS to "朗读设置",
+            Page.THEME to "阅读主题", Page.THEME_LIBRARY to context.getString(R.string.read_menu_theme_mine), Page.ALOUD_DETAILS to "朗读设置",
             Page.ADVANCED_SETTINGS to context.getString(R.string.settings_reader_display),
             Page.BRIGHTNESS to "亮度", Page.PROGRESS to "阅读进度"
         )
@@ -722,7 +717,7 @@ class ReadMenuWorkbench(
                 if (position != null && position >= 0) list?.scrollToPosition(position)
             }, LayoutParams(dp(44), dp(44)))
         } else {
-            if (page in detailPages) header.addView(icon(R.drawable.ic_lucide_chevron_left, "返回", size = Ui.ICON_LARGE) { show(parentPage()) }, LayoutParams(dp(Ui.CONTROL_NORMAL), dp(Ui.CONTROL_NORMAL)))
+            if (page in detailPages) header.addView(icon(R.drawable.ic_lucide_chevron_left, context.getString(R.string.text_return), size = Ui.ICON_LARGE) { show(parentPage()) }, LayoutParams(dp(Ui.CONTROL_NORMAL), dp(Ui.CONTROL_NORMAL)))
             val title = if (page == Page.COMMENT_COLORS) context.getString(R.string.theme_color_comment_indicator) else titles[page].orEmpty()
             header.addView(text(title, Ui.TEXT_TITLE, bold = true), LayoutParams(0, dp(Ui.CONTROL_NORMAL), 1f))
             if (page == Page.FONTS) header.addView(text("＋ 导入", Ui.TEXT_CAPTION, palette.accentText).apply { gravity = Gravity.CENTER; setOnClickListener { advanced(Advanced.FONT_IMPORT) } }, LayoutParams(dp(65), dp(Ui.CONTROL_NORMAL)))
@@ -732,6 +727,7 @@ class ReadMenuWorkbench(
         val screenHeight = rootView.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
         val desired = dp(when (page) {
             Page.ADVANCED_SETTINGS -> 472
+            Page.ALOUD_DETAILS -> if (BaseReadAloudService.isRun) 435 else 344
             Page.THEME, Page.BACKGROUND_DETAILS -> 256
             Page.COMMENT_COLORS -> 380
             Page.FONTS, Page.SEARCH -> 350
@@ -837,19 +833,8 @@ class ReadMenuWorkbench(
     private fun choiceRow(parent: LinearLayout, title: String, choices: List<String>, selected: Int, choose: (Int) -> Unit) {
         val line = row()
         line.addView(text(title), LayoutParams(0, dp(46), 1f))
-        val options = row().apply {
-            setPadding(dp(3), dp(3), dp(3), dp(3))
-            background = rounded(palette.well, 10)
-        }
-        choices.forEachIndexed { i, label ->
-            options.addView(text(label, Ui.TEXT_CAPTION, if (i == selected) palette.text else palette.secondary, i == selected).apply {
-                isSelected = i == selected
-                isFocusable = true
-                gravity = Gravity.CENTER
-                if (isSelected) background = rounded(palette.surface, 8, if (AppConfig.isEInkMode) palette.text else Color.TRANSPARENT)
-                setOnClickListener { if (!isSelected) choose(i) }
-            }, LayoutParams(0, dp(34), 1f))
-        }
+        val options = row()
+        Ui.segments(options, choices, selected) { if (it != selected) choose(it) }
         line.addView(options, LayoutParams(0, -2, 2f))
         parent.addView(line)
     }
@@ -873,9 +858,9 @@ class ReadMenuWorkbench(
                 }, LayoutParams(0, dp(46), 1f))
                 sizeRow.addView(sizeStep("增大字号", 1), LayoutParams(dp(44), dp(44)))
                 body.addView(sizeRow)
-                actionRow(body, "字体", currentFontName()) { show(Page.FONTS) }
+                actionRow(body, context.getString(R.string.text_font), currentFontName()) { show(Page.FONTS) }
                 val lineSpacings = listOf(8, 13, 18)
-                choiceRow(body, "行距", listOf("紧凑", "标准", "宽松"),
+                choiceRow(body, context.getString(R.string.line_size), listOf("紧凑", "标准", "宽松"),
                     lineSpacings.indexOf(ReadBookConfig.lineSpacingExtra)) {
                     ReadBookConfig.lineSpacingExtra = lineSpacings[it]
                     changed(true)
@@ -930,7 +915,7 @@ class ReadMenuWorkbench(
                     ReadBookConfig.bgBrightness = it
                     changed(flags = arrayListOf(1, 3))
                 }
-                slider(body, "饱和度", ReadBookConfig.bgSaturation, 0, 100, { "$it%" }) {
+                slider(body, context.getString(R.string.read_menu_background_saturation), ReadBookConfig.bgSaturation, 0, 100, { "$it%" }) {
                     ReadBookConfig.bgSaturation = it
                     changed(flags = arrayListOf(1, 3))
                 }
@@ -960,7 +945,7 @@ class ReadMenuWorkbench(
 
     private fun buildTypography(body: LinearLayout) {
         slider(body, "字号", ReadBookConfig.textSize, 5, 70) { ReadBookConfig.textSize = it; changed() }
-        slider(body, "字重", BuiltInReadFonts.targetWeight(ReadBookConfig.textWeight), 300, 900) {
+        slider(body, context.getString(R.string.read_style_font_weight), BuiltInReadFonts.targetWeight(ReadBookConfig.textWeight), 300, 900) {
             ReadBookConfig.textWeight = if (it <= 400) (it - 300) / 2 else 50 + (it - 400) / 10
             ReadBookConfig.textBold = 0
             changed()
@@ -1057,23 +1042,6 @@ class ReadMenuWorkbench(
         }
     }
 
-    private fun stepper(parent: LinearLayout, label: String, initial: Int, min: Int, max: Int, step: Int, action: (Int) -> Unit) {
-        var value = initial
-        val block = column()
-        block.addView(text(label, Ui.TEXT_BODY), LayoutParams(-1, dp(27)))
-        val line = row().apply { background = rounded(palette.well, Ui.RADIUS_CONTROL, palette.line) }
-        val number = text("$value", Ui.TEXT_TITLE).apply { gravity = Gravity.CENTER }
-        listOf(-step, step).forEachIndexed { index, delta ->
-            if (index == 1) line.addView(number, LayoutParams(0, dp(Ui.CONTROL_NORMAL), 1f))
-            line.addView(icon(if (delta < 0) R.drawable.ic_reader_minus else R.drawable.ic_reader_plus,
-                "${if (delta < 0) "减小" else "增大"}$label") {
-                value = (value + delta).coerceIn(min, max); number.text = "$value"; action(value)
-            }, LayoutParams(dp(Ui.CONTROL_NORMAL), dp(Ui.CONTROL_NORMAL)))
-        }
-        block.addView(line)
-        parent.addView(block, LayoutParams(0, -2, 1f).apply { marginEnd = dp(10) })
-    }
-
     private fun buildTurning(body: LinearLayout) {
         val modes = listOf("覆盖" to PageAnim.coverPageAnim, "联动" to PageAnim.linkedCoverPageAnim, "平移" to PageAnim.slidePageAnim, "仿真" to PageAnim.simulationPageAnim, "滚动" to PageAnim.scrollPageAnim, "无动画" to PageAnim.noAnim)
         modes.chunked(3).forEach { values ->
@@ -1086,7 +1054,7 @@ class ReadMenuWorkbench(
                     setOnClickListener { ReadBookConfig.pageAnim = mode; ReadBook.book?.setPageAnim(null); ReadBook.saveRead(); changed(true) }
                 }
                 card.addView(View(context).apply {
-                    background = ReadMenu.PageAnimPreviewDrawable(palette.surface, palette.secondary,
+                    background = PageAnimPreviewDrawable(palette.surface, palette.secondary,
                         palette.text, accent, mode, selected, dp(1).toFloat(), dp(1).toFloat())
                 }, LayoutParams(dp(Ui.CONTROL_LARGE), dp(30)).apply { topMargin = dp(4) })
                 card.addView(text(if (selected) "$name ✓" else name, Ui.TEXT_CAPTION, if (selected) palette.accentText else palette.text).apply { gravity = Gravity.CENTER }, LayoutParams(-1, dp(25)))
@@ -1096,7 +1064,7 @@ class ReadMenuWorkbench(
         }
         slider(body, "动画速度", ReadBookConfig.animationSpeed, 0, 2000, { "${it}ms" }) { ReadBookConfig.animationSpeed = it; changed(flags = arrayListOf(4)) }
         val options = row()
-        options.addView(disclosureText(if (autoRunning) "自动翻页 · 运行中" else "自动翻页", color = palette.text).apply { setOnClickListener { show(Page.AUTO) } }, LayoutParams(0, dp(Ui.CONTROL_NORMAL), 1f))
+        options.addView(disclosureText(if (autoRunning) "自动翻页 · 运行中" else context.getString(R.string.auto_next_page), color = palette.text).apply { setOnClickListener { show(Page.AUTO) } }, LayoutParams(0, dp(Ui.CONTROL_NORMAL), 1f))
         options.addView(disclosureText("按键与手势 · App 设置", Ui.TEXT_CAPTION).apply {
             gravity = Gravity.END or Gravity.CENTER_VERTICAL
             setOnClickListener { callbacks.openReadingPreferences(PreferKey.volumeKeyPage) }
@@ -1116,8 +1084,7 @@ class ReadMenuWorkbench(
         body.addView(categories)
         val colors = if (AppConfig.isNightTheme) listOf("墨蓝" to "#131C29", "石墨" to "#282D35", "暖灰" to "#332D27", "深绿" to "#20332B", "纯黑" to "#000000")
             else listOf("纸白" to "#F5F1E7", "暖纸" to "#EEE5D0", "青绿" to "#DCE5D4", "雾蓝" to "#DCE5E8", "纯白" to "#FFFFFF")
-        val assets = if (backgroundCategory == 1) listOf("素白宣纸.jpg", "暖黄宣纸.png", "羊皮纸4.jpg", "新羊皮纸.jpg", "边彩画布.jpg", "山水墨影.jpg")
-            else listOf("午后沙滩.jpg", "宁静夜色.jpg", "护眼漫绿.jpg", "清新时光.jpg", "山水画.jpg")
+        val assets = if (backgroundCategory == 1) ReaderBackgrounds.paper else ReaderBackgrounds.pictures
         val entries = if (backgroundCategory == 0) colors.map { Triple(it.first, 0, it.second) } else assets.map { Triple(it.substringBeforeLast('.'), 1, it) }
         entries.chunked(3).forEach { items ->
             val line = row()
@@ -1181,7 +1148,7 @@ class ReadMenuWorkbench(
             cards.addView(card, LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
         }
         body.addView(cards)
-        actionRow(body, "我的主题", "${ReadMenuThemeSuiteStore.load(context).size} 个已保存") { show(Page.THEME_LIBRARY) }
+        actionRow(body, context.getString(R.string.read_menu_theme_mine), "${ReadMenuThemeSuiteStore.load(context).size} 个已保存") { show(Page.THEME_LIBRARY) }
         body.addView(text("颜色预设保留当前字体、字号和间距", Ui.TEXT_CAPTION, palette.secondary), LayoutParams(-1, dp(24)))
     }
 
@@ -1196,8 +1163,6 @@ class ReadMenuWorkbench(
             body.addView(line)
         }
     }
-
-
 
     private fun buildScope(body: LinearLayout) {
         note(body, "为本书单独保存字体、间距、背景和翻页方式；设为默认时，其他书籍已有的独立外观会保留。")
@@ -1219,8 +1184,8 @@ class ReadMenuWorkbench(
 
     private fun buildSave(body: LinearLayout) {
         note(body, "${ReadBookConfig.textSize} 号字 · 行间距 ${ReadBookConfig.lineSpacingExtra} · 段间距 ${ReadBookConfig.paragraphSpacing}\n保存当前实际配置，之后可重命名、复制或导出。")
-        section(body, "主题名称")
-        saveName = input("例如：午后阅读", "阅读主题 ${ReadMenuThemeSuiteStore.load(context).size + 1}")
+        section(body, context.getString(R.string.read_menu_theme_save_name))
+        saveName = input("例如：午后阅读", context.getString(R.string.read_menu_theme_default_name, ReadMenuThemeSuiteStore.load(context).size + 1))
         body.addView(saveName, LayoutParams(-1, dp(Ui.CONTROL_NORMAL)))
         switchRow(body, "包含字体与排版", saveTypography) { saveTypography = it }
         switchRow(body, "包含背景与文字颜色", saveBackground) { saveBackground = it }
@@ -1231,7 +1196,7 @@ class ReadMenuWorkbench(
             if (!saveTypography && !saveBackground && !saveTurning) { context.toastOnUi("至少选择一类配置"); return@button }
             val suite = ReadMenuThemeSuite.captureCurrent(name).copy(includeTypography = saveTypography, includeBackground = saveBackground, includeTurning = saveTurning)
             ReadMenuThemeSuiteStore.save(context, suite)
-            context.toastOnUi("已保存 $name")
+            context.toastOnUi(context.getString(R.string.read_menu_theme_saved, name))
             show(Page.THEME)
         }
     }
@@ -1241,8 +1206,8 @@ class ReadMenuWorkbench(
             when (index) {
                 0 -> { suite.applyToReader(); changed(true) }
                 1 -> {
-                    val name = input("主题名称", suite.name)
-                    val dialog = AlertDialog.Builder(context).setTitle("重命名主题").setView(name).setPositiveButton("保存", null).setNegativeButton("取消", null).create()
+                    val name = input(context.getString(R.string.read_menu_theme_save_name), suite.name)
+                    val dialog = AlertDialog.Builder(context).setTitle(context.getString(R.string.read_menu_theme_rename)).setView(name).setPositiveButton("保存", null).setNegativeButton("取消", null).create()
                     dialog.setOnShowListener { dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                         val value = name.text.toString().trim()
                         if (value.isEmpty() || value.length > 40) name.error = "请输入 1 至 40 个字符" else {
@@ -1337,10 +1302,53 @@ class ReadMenuWorkbench(
         }
         body.addView(controls)
         actionRow(body, "朗读声音", "语音设置") { advanced(Advanced.VOICE) }
-        slider(body, "语速", AppConfig.ttsSpeechRate, 0, 25, { String.format(Locale.ROOT, "%.1f×", (it + 5) / 10f) }) {
-            AppConfig.ttsFlowSys = false; AppConfig.ttsSpeechRate = it; ReadAloud.upTtsSpeechRate(context)
+        val rateRow = row()
+        fun rateText(value: Int) = String.format(Locale.ROOT, "%.1f×", (value + 5) / 10f)
+        val rate = AppConfig.ttsSpeechRate.coerceIn(0, 45)
+        val value = text(rateText(rate), Ui.TEXT_CAPTION, palette.secondary).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL }
+        val seek = readerSlider(context.getString(R.string.read_aloud_speed), rate, 0, 45, preview = { value.text = rateText(it) }, commitOnly = true) {
+            setSpeechRate(it)
         }
+        fun step(delta: Int) = text(if (delta < 0) "−" else "＋", Ui.TEXT_TITLE).apply {
+            contentDescription = context.getString(if (delta < 0) R.string.tts_speech_reduce else R.string.tts_speech_add)
+            gravity = Gravity.CENTER
+            isFocusable = true
+            setOnClickListener {
+                val next = (seek.progress + delta).coerceIn(0, seek.max)
+                if (next != seek.progress) {
+                    seek.progress = next
+                    value.text = rateText(next)
+                    setSpeechRate(next)
+                }
+            }
+        }
+        rateRow.addView(text("语速"))
+        rateRow.addView(step(-1), LayoutParams(dp(44), dp(44)))
+        rateRow.addView(seek, LayoutParams(0, dp(44), 1f))
+        rateRow.addView(step(1), LayoutParams(dp(44), dp(44)))
+        rateRow.addView(value, LayoutParams(dp(46), dp(44)))
+        body.addView(rateRow)
         actionRow(body, "朗读设置", "定时 · 高亮 · 章节") { show(Page.ALOUD_DETAILS) }
+    }
+
+    private fun setSpeechRate(rate: Int) {
+        AppConfig.ttsFlowSys = false
+        AppConfig.ttsSpeechRate = rate
+        ReadAloud.upTtsSpeechRate(context)
+    }
+
+    private fun timerLabel(minutes: Int) = if (minutes > 0) "$minutes 分钟" else "关闭"
+
+    private fun selectTimer(title: String, current: Int, onSelected: (Int) -> Unit) {
+        val minutes = listOf(0, 5, 10, 15, 30, 60, 90, 180)
+        choose(title, minutes.map(::timerLabel) + "自定义分钟数") { index ->
+            if (index in minutes.indices) onSelected(minutes[index])
+            else numberDialog(title, current.coerceIn(0, 180), 0, 180, onSelected)
+        }
+    }
+
+    fun updateAloudTimer(minutes: Int) {
+        timerValue?.text = timerLabel(minutes)
     }
 
     private fun buildAloudDetails(body: LinearLayout) {
@@ -1353,18 +1361,32 @@ class ReadMenuWorkbench(
             }
             postEvent(EventBus.UP_CONFIG, arrayListOf(6, 9, 11))
         }
-        actionRow(body, "定时停止", if (BaseReadAloudService.timeMinute > 0) "${BaseReadAloudService.timeMinute} 分钟" else "未设置") {
-            val minutes = listOf(0, 5, 10, 15, 30, 60, 90)
-            choose("定时停止", minutes.map { if (it == 0) "关闭定时" else "$it 分钟" }) { ReadAloud.setTimer(context, minutes[it]); refresh() }
+        if (BaseReadAloudService.isRun) {
+            timerValue = actionRow(body, "本次定时停止", timerLabel(BaseReadAloudService.timeMinute)) {
+                selectTimer("本次定时停止", BaseReadAloudService.timeMinute) {
+                    ReadAloud.setTimer(context, it)
+                    updateAloudTimer(it)
+                }
+            }
+        }
+        actionRow(body, "默认朗读定时", timerLabel(AppConfig.ttsTimer)) {
+            selectTimer("默认朗读定时", AppConfig.ttsTimer) {
+                AppConfig.ttsTimer = it
+                refresh()
+            }
         }
         actionRow(body, "上一章") { ReadBook.moveToPrevChapter(upContent = true, toLast = false) }
         actionRow(body, "下一章") { ReadBook.moveToNextChapter(true) }
-        note(body, "朗读支持后台播放；关闭菜单不会停止。点击停止结束本次朗读。")
+        if (BaseReadAloudService.isRun) {
+            actionRow(body, "转到后台朗读", "退出阅读页") { dismissMenu { callbacks.finishReading() } }
+        }
+        note(body, "默认定时在下次启动朗读时生效。关闭阅读菜单不会停止朗读。")
     }
 
     private fun buildAuto(body: LinearLayout) {
         val modeRow = row()
-        listOf("定时翻页" to ReadBookConfig.AUTO_READ_MODE_TIMED, "连续滚动" to ReadBookConfig.AUTO_READ_MODE_SCROLL).forEach { (name, mode) ->
+        listOf(context.getString(R.string.auto_read_mode_timed) to ReadBookConfig.AUTO_READ_MODE_TIMED,
+            context.getString(R.string.auto_read_mode_scroll) to ReadBookConfig.AUTO_READ_MODE_SCROLL).forEach { (name, mode) ->
             modeRow.addView(text(name, Ui.TEXT_BODY, if (ReadBookConfig.autoReadMode == mode) palette.accentText else palette.secondary).apply {
                 gravity = Gravity.CENTER; background = rounded(if (ReadBookConfig.autoReadMode == mode) palette.selected else palette.well)
                 setOnClickListener { ReadBookConfig.autoReadMode = mode; callbacks.updateAutoPageConfig(false); refresh() }
@@ -1372,7 +1394,9 @@ class ReadMenuWorkbench(
         }
         body.addView(modeRow)
         section(body, if (ReadBookConfig.autoReadMode == ReadBookConfig.AUTO_READ_MODE_TIMED) "翻页间隔" else "滚动一屏用时")
-        slider(body, "时间", ReadBookConfig.autoReadSpeed, 1, 120, { "${it}s" }) { ReadBookConfig.autoReadSpeed = it; callbacks.updateAutoPageConfig(false) }
+        val speedLabel = if (ReadBookConfig.autoReadMode == ReadBookConfig.AUTO_READ_MODE_TIMED)
+            R.string.auto_page_interval else R.string.auto_page_speed
+        slider(body, context.getString(speedLabel), ReadBookConfig.autoReadSpeed, 1, 120, { "${it}s" }) { ReadBookConfig.autoReadSpeed = it; callbacks.updateAutoPageConfig(false) }
         val presets = row()
         listOf(10, 15, 30).forEach { seconds -> presets.addView(text("$seconds 秒", Ui.TEXT_BODY, palette.accentText).apply { gravity = Gravity.CENTER; minimumHeight = dp(Ui.CONTROL_NORMAL); setOnClickListener { ReadBookConfig.autoReadSpeed = seconds; callbacks.updateAutoPageConfig(false); refresh() } }, LayoutParams(0, -2, 1f)) }
         body.addView(presets)
@@ -1381,8 +1405,11 @@ class ReadMenuWorkbench(
             val values = listOf(0, 15, 30, 60, 90)
             choose("自动阅读定时停止", values.map { if (it == 0) "不限时" else "$it 分钟" }) { context.putPrefInt(AUTO_STOP_MINUTES, values[it]); callbacks.updateAutoPageConfig(true); refresh() }
         }
+        actionRow(body, context.getString(R.string.book_page_anim)) {
+            callbacks.prepareReaderActions()?.performIdentifierAction(R.id.menu_page_anim, 0)
+        }
         note(body, "打开阅读菜单时自动暂停，关闭后继续。点击正文可打开控制面板，随时停止自动阅读。")
-        button(body, if (autoRunning) "停止自动翻页" else "开始自动翻页", true) { dismissMenu { callbacks.autoPage() } }
+        button(body, if (autoRunning) context.getString(R.string.auto_next_page_stop) else "开始自动翻页", true) { dismissMenu { callbacks.autoPage() } }
     }
 
     private fun buildTouch(body: LinearLayout) {
@@ -1448,18 +1475,41 @@ class ReadMenuWorkbench(
         Ui.styleDialog(dialog)
     }
 
-    private fun createList(parent: LinearLayout): RowsAdapter {
+    private fun createList(parent: LinearLayout) {
         val adapter = RowsAdapter()
-        val recycler = RecyclerView(context).apply { layoutManager = LinearLayoutManager(context); this.adapter = adapter; itemAnimator = null }
-        parent.addView(recycler, LayoutParams(-1, 0, 1f))
-        list = recycler; listAdapter = adapter
-        return adapter
+        val recycler = if (page == Page.TOC) {
+            FastScrollRecyclerView(context).apply {
+                id = View.generateViewId()
+                setFastScrollEnabled(true)
+                setHideScrollbar(true)
+                setHandleColor(palette.accentText)
+                setBubbleVisible(false)
+            }
+        } else RecyclerView(context)
+        recycler.layoutManager = LinearLayoutManager(context)
+        recycler.adapter = adapter
+        recycler.itemAnimator = null
+        // Keep the fast scroller inside the list bounds when the sheet is resized.
+        val container = FrameLayout(context)
+        container.addView(recycler, FrameLayout.LayoutParams(-1, -1))
+        parent.addView(container, LayoutParams(-1, 0, 1f))
+        list = recycler
+        listAdapter = adapter
     }
-    private data class Entry(val title: String, val detail: CharSequence = "", val selected: Boolean = false, val onClick: () -> Unit)
+
+    private data class Entry(
+        val title: String,
+        val detail: CharSequence = "",
+        val selected: Boolean = false,
+        val download: BookChapter? = null,
+        val onClick: () -> Unit
+    )
     private inner class RowsAdapter : RecyclerView.Adapter<RowsAdapter.Holder>() {
         var entries = emptyList<Entry>()
             set(value) { field = value; notifyDataSetChanged() }
-        inner class Holder(val root: LinearLayout, val title: TextView, val detail: TextView) : RecyclerView.ViewHolder(root)
+        inner class Holder(
+            val root: LinearLayout, val title: TextView, val detail: TextView, val download: ImageView?
+        ) : RecyclerView.ViewHolder(root)
         override fun getItemCount() = entries.size
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
             val compact = page == Page.TOC && !showBookmarks
@@ -1475,7 +1525,11 @@ class ReadMenuWorkbench(
             }
             root.addView(title, if (compact) LayoutParams(0, -2, 1f) else LayoutParams(-1, -2))
             root.addView(detail)
-            return Holder(root, title, detail)
+            val download = if (compact && !ReadBook.isLocalBook) {
+                icon(R.drawable.ic_lucide_download, context.getString(R.string.read_menu_download_chapter))
+                    .also { root.addView(it, LayoutParams(dp(40), dp(40))) }
+            } else null
+            return Holder(root, title, detail, download)
         }
         override fun onBindViewHolder(holder: Holder, position: Int) {
             val entry = entries[position]
@@ -1484,6 +1538,11 @@ class ReadMenuWorkbench(
             holder.detail.text = entry.detail; holder.detail.isVisible = entry.detail.isNotEmpty()
             holder.detail.setTextColor(if (entry.selected) palette.accentText else palette.secondary)
             holder.root.background = if (entry.selected) rounded(palette.selected, Ui.RADIUS_CONTROL) else null
+            holder.download?.apply {
+                isVisible = entry.download != null
+                setOnClickListener(null)
+                entry.download?.let { chapter -> setOnClickListener { cacheChapter(chapter) } }
+            }
             holder.root.setOnClickListener { entry.onClick() }
         }
     }
@@ -1591,8 +1650,9 @@ class ReadMenuWorkbench(
             filter.doAfterTextChanged { chapterQuery = it?.toString().orEmpty(); renderChapters() }
         }
         val meta = row()
-        val count = if (showBookmarks) "共 ${bookmarks.size} 个书签" else "共 ${chapters.count { !it.isVolume }} 章 · 已缓存 ${cachedChapters.size} 章"
-        meta.addView(text(count, Ui.TEXT_CAPTION, palette.secondary), LayoutParams(0, dp(40), 1f))
+        chapterCount = text("", Ui.TEXT_CAPTION, palette.secondary).also {
+            meta.addView(it, LayoutParams(0, dp(40), 1f))
+        }
         if (!showBookmarks) meta.addView(disclosureText(if (reverseChapters) "倒序" else "正序", Ui.TEXT_CAPTION, dropdown = true).apply {
             setOnClickListener {
                 reverseChapters = !reverseChapters
@@ -1653,7 +1713,31 @@ class ReadMenuWorkbench(
         }
     }
 
+    private fun cacheChapter(chapter: BookChapter) {
+        val book = ReadBook.book ?: return
+        val index = chapter.index
+        if (book.bookUrl != chapter.bookUrl || index in cachedChapters || !downloadingChapters.add(index)) return
+        renderChapters()
+        scope.launch {
+            try {
+                ReadBook.loadContentAwait(index, upContent = false)
+                val cached = withContext(Dispatchers.IO) { BookHelp.hasContent(book, chapter) }
+                if (cached && currentBookUrl == book.bookUrl) cachedChapters = cachedChapters + index
+            } finally {
+                if (currentBookUrl == book.bookUrl) {
+                    downloadingChapters.remove(index)
+                    if (page == Page.TOC && isAttachedToWindow) renderChapters()
+                }
+            }
+        }
+    }
+
     private fun renderChapters() {
+        chapterCount?.text = when {
+            showBookmarks && bookmarks.isEmpty() -> context.getString(R.string.read_menu_bookmark_empty)
+            showBookmarks -> "共 ${bookmarks.size} 个书签"
+            else -> "共 ${chapters.count { !it.isVolume }} 章 · 已缓存 ${cachedChapters.size} 章"
+        }
         listAdapter?.entries = if (showBookmarks) {
             bookmarks.filter { chapterQuery.isBlank() || it.chapterName.contains(chapterQuery, true) }.map { bookmark ->
                 Entry(bookmark.chapterName, bookmark.bookText) { dismissMenu { ReadBook.openChapter(bookmark.chapterIndex, bookmark.chapterPos) } }
@@ -1670,12 +1754,19 @@ class ReadMenuWorkbench(
                 if (chapter.isVolume) Entry(chapter.title, if (chapter.index in collapsedVolumes) "展开" else "收起") {
                     if (!collapsedVolumes.add(chapter.index)) collapsedVolumes.remove(chapter.index)
                     renderChapters()
-                } else Entry(chapterRowTitle(chapter), when {
-                    current -> "正在阅读"
-                    chapter.index in cachedChapters -> "已缓存"
-                    else -> "未缓存"
-                }, current) {
-                    dismissMenu { callbacks.skipToChapter(chapter.index) }
+                } else {
+                    val cached = chapter.index in cachedChapters
+                    val downloading = chapter.index in downloadingChapters
+                    val status = when {
+                        downloading -> context.getString(R.string.downloading)
+                        current -> "正在阅读"
+                        cached -> "已缓存"
+                        else -> "未缓存"
+                    }
+                    val download = chapter.takeUnless { ReadBook.isLocalBook || cached || downloading }
+                    Entry(chapterRowTitle(chapter), status, current, download) {
+                        dismissMenu { callbacks.skipToChapter(chapter.index) }
+                    }
                 }
             }
         }
@@ -1714,4 +1805,15 @@ internal object ReaderSearchMatches {
             }
         }
     }
+}
+
+internal object ReaderBackgrounds {
+    val paper = listOf(
+        "素白宣纸.jpg", "暖黄宣纸.png", "羊皮纸4.jpg", "新羊皮纸.jpg", "边彩画布.jpg",
+        "山水墨影.jpg", "羊皮纸1.jpg", "羊皮纸2.jpg", "羊皮纸3.jpg"
+    )
+    val pictures = listOf(
+        "午后沙滩.jpg", "宁静夜色.jpg", "护眼漫绿.jpg", "清新时光.jpg", "山水画.jpg",
+        "明媚倾城.jpg", "深宫魅影.jpg"
+    )
 }

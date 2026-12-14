@@ -77,6 +77,54 @@ object ReaderUiStyle {
         view.compoundDrawablePadding = dp(view.context, 4)
     }
 
+    fun styleSlider(view: SeekBar) = with(view) {
+        val colors = ReaderSheetStyle.textReader(context)
+        progressTintList = ColorStateList.valueOf(colors.accentColor)
+        progressBackgroundTintList = ColorStateList.valueOf(colors.stroke)
+        val size = dp(context, 20)
+        thumb = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setSize(size, size)
+            setColor(Color.WHITE)
+            setStroke(dp(context, 1), if (AppConfig.isEInkMode) Color.BLACK else 0xffc7cdd6.toInt())
+        }
+        thumbOffset = size / 2
+        splitTrack = false
+        val inset = dp(context, 12)
+        setPadding(inset, 0, inset, 0)
+    }
+
+    fun segments(
+        container: LinearLayout, labels: List<String>, selected: Int, onClick: (Int) -> Unit
+    ) = with(container) {
+        val colors = ReaderSheetStyle.textReader(context)
+        removeAllViews()
+        val gap = dp(context, 3)
+        setPadding(gap, gap, gap, gap)
+        background = rounded(context, colors.panel, 10)
+        labels.forEachIndexed { index, label ->
+            val active = selected == index
+            val tab = TextView(context).apply {
+                text = label
+                textSize = TEXT_CAPTION.toFloat()
+                includeFontPadding = false
+                gravity = Gravity.CENTER
+                isSelected = active
+                isFocusable = true
+                minHeight = dp(context, 34)
+                setPadding(gap, gap, gap, gap)
+                setTextColor(if (active) colors.textColor else colors.secondaryTextColor)
+                if (active) {
+                    setTypeface(typeface, Typeface.BOLD)
+                    background = rounded(context, colors.surface, 8,
+                        if (AppConfig.isEInkMode) colors.textColor else Color.TRANSPARENT)
+                }
+                setOnClickListener { onClick(index) }
+            }
+            addView(tab, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        }
+    }
+
     fun tintSwitch(view: SwitchCompat) {
         val colors = ReaderSheetStyle.resolve(view.context)
         view.thumbTintList = ColorStateList.valueOf(if (AppConfig.isEInkMode) Color.BLACK else Color.WHITE)

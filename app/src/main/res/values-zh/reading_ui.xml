@@ -7,4 +7,9 @@
     <string name="reader_settings_support">通用偏好与帮助</string>
     <string name="shelf_count">%1$d 本</string>
     <string name="discover_retry">点击重试</string>
+    <string name="reader_edit_value">%1$s %2$d，点按精调</string>
+    <string name="reader_body_margins">正文边距</string>
+    <string name="reader_slot_left">左侧</string>
+    <string name="reader_slot_middle">中间</string>
+    <string name="reader_slot_right">右侧</string>
 </resources>

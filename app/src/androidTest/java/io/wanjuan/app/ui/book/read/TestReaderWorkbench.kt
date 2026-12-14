@@ -10,6 +10,7 @@ import androidx.core.view.descendants
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.viewpager.widget.ViewPager
+import io.wanjuan.app.ui.widget.recycler.scroller.FastScrollRecyclerView
 import io.wanjuan.app.help.config.ReadBookConfig
 import io.wanjuan.app.R
 import org.junit.Assert.*
@@ -20,6 +21,88 @@ import java.lang.reflect.Proxy
 @RunWith(AndroidJUnit4::class)
 class TestReaderWorkbench {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
+
+    @Test
+    fun chapterAndBookmarkListsProvideFastScrollAndLeaveTheToolbarMounted() {
+        instrumentation.runOnMainSync {
+            val context = ContextThemeWrapper(instrumentation.targetContext, androidx.appcompat.R.style.Theme_AppCompat)
+            val callback = Proxy.newProxyInstance(
+                ReadMenu.CallBack::class.java.classLoader, arrayOf(ReadMenu.CallBack::class.java)
+            ) { _, _, _ -> null } as ReadMenu.CallBack
+            val menu = ReadMenuWorkbench(context, callback, {}, {}, {})
+            val dock = menu.getChildAt(menu.childCount - 1)
+            menu.show(ReadMenuWorkbench.Page.TOC, false)
+            for (tab in listOf("书签", "目录")) {
+                menu.descendants.filterIsInstance<TextView>().first { it.text == tab }.performClick()
+                val list = menu.descendants.filterIsInstance<FastScrollRecyclerView>().single()
+                assertNotEquals(View.NO_ID, list.id)
+                assertNotNull(list.adapter)
+                assertSame(dock, menu.getChildAt(menu.childCount - 1))
+            }
+            for (description in listOf("展开目录", "还原目录高度")) {
+                menu.descendants.first { it.contentDescription == description }.performClick()
+                assertSame(dock, menu.getChildAt(menu.childCount - 1))
+                assertEquals(ReadMenuWorkbench.Page.TOC, menu.page)
+            }
+            menu.goBack()
+            assertEquals(ReadMenuWorkbench.Page.MAIN, menu.page)
+        }
+    }
+
+    @Test
+    fun fontImportColorAndVoiceActionsDispatchFromTheActivePanel() {
+        instrumentation.runOnMainSync {
+            val context = ContextThemeWrapper(instrumentation.targetContext, androidx.appcompat.R.style.Theme_AppCompat)
+            val callback = Proxy.newProxyInstance(
+                ReadMenu.CallBack::class.java.classLoader, arrayOf(ReadMenu.CallBack::class.java)
+            ) { _, _, _ -> null } as ReadMenu.CallBack
+            val calls = mutableListOf<ReadMenuWorkbench.Advanced>()
+            val menu = ReadMenuWorkbench(context, callback, { fail("Keep the menu open") }, { calls.add(it) }, {})
+            fun click(label: String) {
+                val field = menu.descendants.filterIsInstance<TextView>().single { it.text == label }
+                val target = if (field.isClickable) field else field.parent as View
+                assertTrue(label, target.performClick())
+            }
+            menu.show(ReadMenuWorkbench.Page.FONTS, false)
+            click("＋ 导入")
+            menu.show(ReadMenuWorkbench.Page.BACKGROUND_DETAILS, false)
+            click("选择图片或自定义颜色")
+            click("文字颜色")
+            menu.show(ReadMenuWorkbench.Page.ALOUD, false)
+            click("朗读声音")
+            click("朗读设置")
+            assertEquals(ReadMenuWorkbench.Page.ALOUD_DETAILS, menu.page)
+            menu.goBack()
+            assertEquals(ReadMenuWorkbench.Page.ALOUD, menu.page)
+            assertEquals(listOf(ReadMenuWorkbench.Advanced.FONT_IMPORT,
+                ReadMenuWorkbench.Advanced.BACKGROUND, ReadMenuWorkbench.Advanced.TEXT_COLOR,
+                ReadMenuWorkbench.Advanced.VOICE), calls)
+        }
+    }
+
+    @Test
+    fun themeLibraryOpensTheSaveFormWithoutChangingTheActiveAppearance() {
+        instrumentation.runOnMainSync {
+            val context = ContextThemeWrapper(instrumentation.targetContext, androidx.appcompat.R.style.Theme_AppCompat)
+            val callback = Proxy.newProxyInstance(
+                ReadMenu.CallBack::class.java.classLoader, arrayOf(ReadMenu.CallBack::class.java)
+            ) { _, _, _ -> null } as ReadMenu.CallBack
+            val menu = ReadMenuWorkbench(context, callback, {}, {}, {})
+            val original = ReadBookConfig.captureAppearance()
+            menu.show(ReadMenuWorkbench.Page.THEME, false)
+            fun enter(title: String) {
+                val label = menu.descendants.filterIsInstance<TextView>().first { it.text == title }
+                (label.parent as View).performClick()
+            }
+            enter(context.getString(R.string.read_menu_theme_mine))
+            assertEquals(ReadMenuWorkbench.Page.THEME_LIBRARY, menu.page)
+            enter("保存当前主题")
+            assertEquals(ReadMenuWorkbench.Page.SAVE, menu.page)
+            assertEquals(3, menu.descendants.filterIsInstance<androidx.appcompat.widget.SwitchCompat>().count())
+            assertTrue(menu.descendants.filterIsInstance<android.widget.EditText>().single().text.isNotBlank())
+            assertEquals(original, ReadBookConfig.captureAppearance())
+        }
+    }
 
     @Test
     fun compactNavigationStaysMountedDuringAppearancePagingAndNestedTools() {

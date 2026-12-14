@@ -2,7 +2,15 @@ package io.wanjuan.app.ui.book.read
 
 import android.content.Intent
 import android.net.Uri
+import android.view.KeyEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.ViewStub
 import android.widget.EditText
+import android.widget.SeekBar
+import android.widget.TextView
+import androidx.core.view.descendants
+import androidx.core.view.isVisible
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.click
@@ -13,18 +21,133 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.wanjuan.app.R
 import io.wanjuan.app.data.appDb
+import io.wanjuan.app.help.config.LocalConfig
 import io.wanjuan.app.help.config.ReadBookConfig
+import io.wanjuan.app.help.config.ReadTipConfig
 import io.wanjuan.app.model.ReadBook
 import io.wanjuan.app.model.localBook.LocalBook
-import org.junit.Assert.assertTrue
+import io.wanjuan.app.ui.book.read.config.AdvancedTitleConfigDialog
+import java.io.File
+import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class TestReaderParagraphIndent {
     @Test
     fun changingIndentationReflowsTheOpenChapterWithoutReopeningTheBook() {
+        withOpenBook { scenario ->
+            for (spaces in listOf(4, 0, 2)) {
+                onView(withText("段首空格数")).perform(click())
+                onView(isAssignableFrom(EditText::class.java)).perform(replaceText("$spaces"))
+                onView(withText("确定")).perform(click())
+                awaitContent {
+                    val paragraphs = ReadBook.curTextChapter!!.getContent().lines().filter { line ->
+                        line.contains("第一段正文") || line.contains("第二段正文")
+                    }
+                    paragraphs.size >= 2 && paragraphs.all { line ->
+                        line.takeWhile { it == '　' }.length == spaces
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun layoutEditorIsLazyAndAllFourModesEditTheActiveBook() = withOpenBook { scenario ->
+        scenario.onActivity { activity ->
+            val menu = activity.findViewById<ReadMenu>(R.id.read_menu)
+            val dock = menu.descendants.filterIsInstance<ReadMenuWorkbench>().single()
+            assertNotNull(menu.findViewById<ViewStub>(R.id.reader_layout_editor_stub))
+            assertNull(menu.findViewById<View>(R.id.layout_margin_adjust_panel))
+            fun open(label: String): View {
+                dock.show(ReadMenuWorkbench.Page.LAYOUT_DETAILS, false)
+                val title = dock.descendants.filterIsInstance<TextView>().first { it.text == label }
+                (title.parent as View).performClick()
+                val overlay = menu.findViewById<View>(R.id.layout_margin_adjust_overlay)
+                assertTrue(overlay.isVisible)
+                assertTrue(menu.findViewById<View>(R.id.title_bar_shell).isVisible)
+                assertTrue(dock.getChildAt(dock.childCount - 1).isVisible)
+                return overlay
+            }
+            val modes = listOf<Pair<String, () -> Int>>(
+                "正文边距" to { ReadBookConfig.paddingTop },
+                "正文标题" to { ReadBookConfig.titleTopSpacing },
+                "页眉" to { ReadBookConfig.headerPaddingTop },
+                "页脚" to { ReadBookConfig.footerPaddingTop }
+            )
+            var inflated: View? = null
+            for ((label, read) in modes) {
+                val overlay = open(label)
+                if (inflated == null) inflated = overlay else assertSame(inflated, overlay)
+                val original = read()
+                val delta = if (original >= 80) -1 else 1
+                fun step(id: Int, direction: Int) {
+                    val row = overlay.findViewById<View>(id)
+                    val slider = row.findViewById<SeekBar>(R.id.slider)
+                    val code = if (direction > 0) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT
+                    assertTrue(slider.onKeyDown(code, KeyEvent(KeyEvent.ACTION_DOWN, code)))
+                    assertEquals(slider.progress.toString(), row.findViewById<TextView>(R.id.value).text.toString())
+                }
+                step(R.id.top_spacing, delta)
+                assertEquals(original + delta, read())
+                assertEquals(label != "正文标题", overlay.findViewById<View>(R.id.left_spacing).isVisible)
+                if (label == "页眉" || label == "页脚") {
+                    val header = label == "页眉"
+                    fun left() = if (header) ReadBookConfig.headerPaddingLeft else ReadBookConfig.footerPaddingLeft
+                    fun right() = if (header) ReadBookConfig.headerPaddingRight else ReadBookConfig.footerPaddingRight
+                    val oldLeft = left()
+                    val oldRight = right()
+                    step(R.id.left_spacing, 1)
+                    step(R.id.right_spacing, -1)
+                    val modes = overlay.findViewById<ViewGroup>(R.id.mode_options)
+                    assertEquals(3, modes.childCount)
+                    assertEquals(3, overlay.findViewById<ViewGroup>(R.id.tip_slots).childCount)
+                    val mapping = if (header) listOf(0, 1, 2) else listOf(2, 0, 1)
+                    for ((index, expected) in mapping.withIndex()) {
+                        modes.getChildAt(index).performClick()
+                        assertEquals(expected, if (header) ReadTipConfig.headerMode else ReadTipConfig.footerMode)
+                        assertTrue(modes.getChildAt(index).isSelected)
+                    }
+                    val hadLine = if (header) ReadBookConfig.showHeaderLine else ReadBookConfig.showFooterLine
+                    overlay.findViewById<View>(R.id.show_divider).performClick()
+                    assertEquals(!hadLine, if (header) ReadBookConfig.showHeaderLine else ReadBookConfig.showFooterLine)
+                    assertEquals((oldLeft + 1).coerceAtMost(100), left())
+                    assertEquals((oldRight - 1).coerceAtLeast(0), right())
+                    assertTrue(overlay.findViewById<View>(R.id.tip_text_color).isClickable)
+                    assertTrue(overlay.findViewById<View>(R.id.tip_divider_color).isClickable)
+                }
+                assertTrue(menu.handleExpandedBack())
+                assertFalse(overlay.isVisible)
+                assertEquals(ReadMenuWorkbench.Page.LAYOUT_DETAILS, dock.page)
+            }
+            open("正文边距")
+            dock.show(ReadMenuWorkbench.Page.SETTINGS, false)
+            assertFalse(requireNotNull(inflated).isVisible)
+            assertTrue(dock.getChildAt(0).isVisible)
+        }
+    }
+
+    @Test
+    fun advancedTitleOpensFromTheEditorAndCancelPreservesTheMode() = withOpenBook { scenario ->
+        scenario.onActivity { activity ->
+            val menu = activity.findViewById<ReadMenu>(R.id.read_menu)
+            menu.showWorkbenchPage(ReadMenuWorkbench.Page.LAYOUT_DETAILS)
+            val title = menu.descendants.filterIsInstance<TextView>().first { it.text == "正文标题" }
+            (title.parent as View).performClick()
+            val mode = ReadBookConfig.titleMode
+            menu.findViewById<ViewGroup>(R.id.mode_options).getChildAt(2).performClick()
+            val manager = activity.supportFragmentManager
+            manager.executePendingTransactions()
+            val dialog = manager.fragments.filterIsInstance<AdvancedTitleConfigDialog>().single()
+            assertTrue(dialog.requireDialog().isShowing)
+            dialog.dismissNow()
+            assertEquals(mode, ReadBookConfig.titleMode)
+            assertTrue(menu.findViewById<View>(R.id.layout_margin_adjust_overlay).isVisible)
+        }
+    }
+
+    private fun withOpenBook(test: (ActivityScenario<ReadBookActivity>) -> Unit) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val originalBook = ReadBook.book
@@ -35,7 +158,10 @@ class TestReaderParagraphIndent {
         appDb.bookChapterDao.insert(*chapters.toTypedArray())
         appDb.bookDao.update(book)
         var snapshot: ReadBookConfig.AppearanceSnapshot? = null
+        val helpVersion = LocalConfig.all["readMenuHelpVersion"] as? Int
         try {
+            // Do not let the first-run guide intercept clicks on a fresh emulator.
+            LocalConfig.edit().putInt("readMenuHelpVersion", 1).apply()
             val intent = Intent(context, ReadBookActivity::class.java).putExtra("bookUrl", book.bookUrl)
             ActivityScenario.launch<ReadBookActivity>(intent).use { scenario ->
                 awaitContent { ReadBook.book?.bookUrl == book.bookUrl }
@@ -44,22 +170,16 @@ class TestReaderParagraphIndent {
                     ReadBookConfig.useBookAppearance()
                     it.findViewById<ReadMenu>(R.id.read_menu).showWorkbenchPage(ReadMenuWorkbench.Page.LAYOUT)
                 }
-                for (spaces in listOf(4, 0, 2)) {
-                    onView(withText("段首空格数")).perform(click())
-                    onView(isAssignableFrom(EditText::class.java)).perform(replaceText("$spaces"))
-                    onView(withText("确定")).perform(click())
-                    awaitContent {
-                        val paragraphs = ReadBook.curTextChapter!!.getContent().lines().filter { line ->
-                            line.contains("第一段正文") || line.contains("第二段正文")
-                        }
-                        paragraphs.size >= 2 && paragraphs.all { line ->
-                            line.takeWhile { it == '　' }.length == spaces
-                        }
-                    }
+                try {
+                    test(scenario)
+                } finally {
+                    scenario.onActivity { snapshot?.let(ReadBookConfig::restoreAppearance) }
                 }
-                scenario.onActivity { snapshot?.let(ReadBookConfig::restoreAppearance) }
             }
         } finally {
+            LocalConfig.edit().apply {
+                if (helpVersion == null) remove("readMenuHelpVersion") else putInt("readMenuHelpVersion", helpVersion)
+            }.apply()
             ReadBook.executor.submit {}.get()
             appDb.bookDao.delete(book)
             appDb.readRecentBookDao.delete(book.bookUrl)
@@ -75,6 +195,6 @@ class TestReaderParagraphIndent {
             if (ReadBook.curTextChapter?.isCompleted == true && condition()) return
             Thread.sleep(50)
         }
-        assertTrue("The open chapter did not update to the selected paragraph indentation", false)
+        assertTrue("The reader did not finish rendering the expected chapter", false)
     }
 }

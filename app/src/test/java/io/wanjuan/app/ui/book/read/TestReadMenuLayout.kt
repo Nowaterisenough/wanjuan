@@ -14,29 +14,23 @@ class TestReadMenuLayout {
     fun readerPanelsStayBetweenTheToolbarAndBottomNavigation() {
         val layout = readMenuLayout()
         val bottom = layout.elementById("bottom_menu")
-        val editor = layout.elementById("layout_margin_adjust_overlay")
+        val editor = layout.elementById("reader_layout_editor_stub")
         assertEquals("@id/title_bar_shell", bottom.appAttr("layout_constraintTop_toBottomOf"))
         assertEquals("true", bottom.appAttr("layout_constrainedHeight"))
         assertEquals("1", bottom.appAttr("layout_constraintVertical_bias"))
         assertEquals("@id/title_bar_shell", editor.appAttr("layout_constraintTop_toBottomOf"))
         assertEquals("@id/bottom_menu", editor.appAttr("layout_constraintBottom_toTopOf"))
-        val source = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-        val onPanelChange = source.substringAfter("it.onPanelChange = {").substringBefore("binding.bottomTabBar.gone()")
-        assertFalse(onPanelChange.contains("titleBarShell"))
     }
 
     @Test
-    fun mainBottomNavigationMatchesReaderIslandStyleAndKeepsSearchSeparate() {
+    fun mainBottomNavigationKeepsCompactSizingAndSeparateSearch() {
         val mainLayout = parseXml(repoFile("app/src/main/res/layout/activity_main.xml"))
         val dimens = repoFile("app/src/main/res/values/dimens.xml").readText()
-        val readMenu = parseXml(repoFile("app/src/main/res/layout/view_read_menu.xml"))
         val mainActivity = repoFile("app/src/main/java/io/wanjuan/app/ui/main/MainActivity.kt").readText()
         val bottomNavigationGlass = mainLayout.elementById("bottom_navigation_glass")
         val searchButtonContainer = mainLayout.elementById("search_button_container")
         val bottomNavigation = mainLayout.elementById("bottom_navigation_view")
         val indicatorContainer = mainLayout.elementById("bottom_navigation_indicator_container")
-        val readerNavigation = readMenu.elementById("read_bottom_primary_nav")
-        val readerIndicator = readMenu.elementById("bottom_tab_indicator_container")
         val updateIndicator = mainActivity.substringAfter("private fun updateBottomNavigationIndicator(")
             .substringBefore("private fun findBottomNavigationItemView")
 
@@ -53,18 +47,16 @@ class TestReadMenuLayout {
         assertTrue(dimens.contains("<dimen name=\"main_search_button_size\">56dp</dimen>"))
         assertTrue(dimens.contains("<dimen name=\"main_bottom_bar_corner_radius\">28dp</dimen>"))
         assertTrue(dimens.contains("<dimen name=\"main_search_button_corner_radius\">28dp</dimen>"))
-        assertEquals(readerNavigation.appAttr("itemIconSize"), bottomNavigation.appAttr("itemIconSize"))
-        assertEquals(readerNavigation.androidAttr("paddingStart"), bottomNavigation.androidAttr("paddingStart"))
-        assertEquals(readerNavigation.androidAttr("paddingEnd"), bottomNavigation.androidAttr("paddingEnd"))
+        assertEquals("@dimen/read_top_bar_icon_size", bottomNavigation.appAttr("itemIconSize"))
+        assertEquals("@dimen/read_bottom_nav_horizontal_padding", bottomNavigation.androidAttr("paddingStart"))
+        assertEquals("@dimen/read_bottom_nav_horizontal_padding", bottomNavigation.androidAttr("paddingEnd"))
+        assertEquals("@drawable/bg_read_menu_tab_selected", indicatorContainer.androidAttr("background"))
         assertEquals("selected", bottomNavigation.appAttr("labelVisibilityMode"))
 
         assertEquals("@dimen/main_bottom_indicator_width", indicatorContainer.androidAttr("layout_width"))
         assertEquals("@dimen/main_bottom_indicator_height", indicatorContainer.androidAttr("layout_height"))
-        assertEquals("68dp", readerIndicator.androidAttr("layout_width"))
         assertTrue(dimens.contains("<dimen name=\"main_bottom_indicator_width\">68dp</dimen>"))
-        assertEquals(readerIndicator.androidAttr("layout_height"), "48dp")
         assertTrue(dimens.contains("<dimen name=\"main_bottom_indicator_height\">48dp</dimen>"))
-        assertEquals(readerIndicator.androidAttr("background"), indicatorContainer.androidAttr("background"))
         assertEquals("invisible", indicatorContainer.androidAttr("visibility"))
         assertTrue(updateIndicator.contains("bottomNavigationIndicatorContainer.isVisible = true"))
         assertTrue(updateIndicator.contains("NavigationBarView.ITEM_ICON_GRAVITY_START"))
@@ -649,246 +641,36 @@ class TestReadMenuLayout {
     }
 
     @Test
-    fun primaryReadBottomMenuUsesOptionAOrder() {
-        val menu = parseXml(repoFile("app/src/main/res/menu/read_bottom_primary.xml"))
-        val items = menu.childElements("item")
-
-        assertEquals(
-            listOf(
-                "@+id/menu_read_search",
-                "@+id/menu_read_toc",
-                "@+id/menu_read_aloud",
-                "@+id/menu_read_interface",
-                "@+id/menu_read_settings"
-            ),
-            items.map { it.androidAttr("id") }
-        )
-        assertEquals("@drawable/ic_lucide_search", items.first().androidAttr("icon"))
-        assertEquals("@string/search", items.first().androidAttr("title"))
-    }
-
-    @Test
-    fun interfaceReadBottomMenuUsesOptionAOrder() {
-        val menu = parseXml(repoFile("app/src/main/res/menu/read_bottom_interface.xml"))
-        val items = menu.childElements("item")
-
-        assertEquals(
-            listOf(
-                "@+id/menu_read_interface_back",
-                "@+id/menu_read_layout",
-                "@+id/menu_read_page_turn",
-                "@+id/menu_read_background",
-                "@+id/menu_read_theme"
-            ),
-            items.map { it.androidAttr("id") }
-        )
-        assertEquals("@drawable/ic_lucide_chevron_left", items.first().androidAttr("icon"))
-        assertEquals("@string/text_return", items.first().androidAttr("title"))
-        assertEquals("@drawable/ic_lucide_list", items[1].androidAttr("icon"))
-        assertEquals("@string/compose_type", items[1].androidAttr("title"))
-        assertEquals("@string/read_style_page", items[2].androidAttr("title"))
-        assertEquals("@drawable/ic_lucide_image", items[3].androidAttr("icon"))
-        assertEquals("@string/background", items[3].androidAttr("title"))
-    }
-
-    @Test
-    fun primaryAndInterfaceBottomBarsUseMatchingFiveItemSpacing() {
+    fun onlyTheActiveWorkbenchIsMountedWhenTheReaderOpens() {
         val layout = readMenuLayout()
-        val primaryNav = layout.elementById("read_bottom_primary_nav")
-        val interfaceNav = layout.elementById("read_bottom_interface_nav")
-        val interfaceMenu = parseXml(repoFile("app/src/main/res/menu/read_bottom_interface.xml"))
-        val dimens = repoFile("app/src/main/res/values/dimens.xml").readText()
-
-        assertEquals("@dimen/read_bottom_nav_horizontal_padding", primaryNav.androidAttr("paddingStart"))
-        assertEquals("@dimen/read_bottom_nav_horizontal_padding", primaryNav.androidAttr("paddingEnd"))
-        assertEquals("@dimen/read_bottom_nav_horizontal_padding", interfaceNav.androidAttr("paddingStart"))
-        assertEquals("@dimen/read_bottom_nav_horizontal_padding", interfaceNav.androidAttr("paddingEnd"))
-        assertEquals("", interfaceNav.androidAttr("layout_marginStart"))
-        assertFalse(repoFile("app/src/main/res/layout/view_read_menu.xml").readText()
-            .contains("android:id=\"@+id/read_bottom_interface_back\""))
-        assertEquals(5, interfaceMenu.childElements("item").size)
-        assertTrue(dimens.contains("<dimen name=\"read_bottom_nav_horizontal_padding\">18dp</dimen>"))
-    }
-
-    @Test
-    fun readBottomTabBarIsCompactAndOnlySelectedItemShowsLabel() {
-        val layout = readMenuLayout()
-        val layoutXml = repoFile("app/src/main/res/layout/view_read_menu.xml").readText()
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-        val bottomTabBar = layout.elementById("bottom_tab_bar")
-        val expandedPanel = layout.elementById("fl_expanded_panel")
-        val viewport = layout.elementById("bottom_tab_nav_viewport")
-        val indicator = layout.elementById("bottom_tab_indicator_container")
-        val primaryNav = layout.elementById("read_bottom_primary_nav")
-        val interfaceNav = layout.elementById("read_bottom_interface_nav")
-
-        assertEquals("56dp", bottomTabBar.androidAttr("layout_height"))
-        assertEquals("56dp", expandedPanel.androidAttr("layout_marginBottom"))
-        assertEquals("56dp", viewport.androidAttr("layout_height"))
-        assertEquals("48dp", indicator.androidAttr("layout_height"))
-        assertEquals("selected", primaryNav.appAttr("labelVisibilityMode"))
-        assertEquals("selected", interfaceNav.appAttr("labelVisibilityMode"))
-        assertEquals("56dp", primaryNav.androidAttr("minHeight"))
-        assertEquals("56dp", interfaceNav.androidAttr("minHeight"))
-        assertEquals("", primaryNav.androidAttr("translationY"))
-        assertEquals("", interfaceNav.androidAttr("translationY"))
-        assertTrue(readMenu.contains("private fun bottomTabCollapsedHeight(): Int = 56.dpToPx()"))
-        assertFalse(layoutXml.contains("app:labelVisibilityMode=\"labeled\""))
-    }
-
-    @Test
-    fun backgroundTabRemovesTextureStrengthControls() {
-        val layoutXml = repoFile("app/src/main/res/layout/view_read_menu.xml").readText()
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-
-        assertFalse(layoutXml.contains("background_texture_panel"))
-        assertFalse(layoutXml.contains("texture_none"))
-        assertFalse(readMenu.contains("setTextureStrength"))
-        assertFalse(readMenu.contains("updateTextureButtons"))
-    }
-
-    @Test
-    fun themePanelRemovesBrightnessAndContrastControls() {
-        val layout = readMenuLayout()
-        val layoutXml = repoFile("app/src/main/res/layout/view_read_menu.xml").readText()
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-
-        assertTrue(layout.elementById("panel_theme").tagName == "ScrollView")
-        assertFalse(layoutXml.contains("seek_theme_brightness"))
-        assertFalse(layoutXml.contains("seek_theme_contrast"))
-        assertFalse(layoutXml.contains("theme_tone_panel"))
-        assertFalse(readMenu.contains("applyTextContrast"))
-    }
-
-    @Test
-    fun readMenuSearchPrimaryItemOpensInlinePanel() {
-        val layout = readMenuLayout()
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-        val primaryNavEvents = readMenu.substringAfter("readBottomPrimaryNav.setOnItemSelectedListener")
-        val searchBranch = primaryNavEvents.substringAfter("R.id.menu_read_search ->")
-            .substringBefore("R.id.menu_read_toc ->")
-
-        assertTrue(readMenu.contains("BottomTab.Search"))
-        assertTrue(searchBranch.contains("toggleBottomTab(BottomTab.Search)"))
-        assertFalse(searchBranch.contains("openSearchActivity"))
-        assertEquals("panel_search", layout.elementById("panel_search").androidAttr("id").substringAfter("@+id/"))
-        assertEquals("rv_panel_search_results", layout.elementById("rv_panel_search_results").androidAttr("id").substringAfter("@+id/"))
-    }
-
-    @Test
-    fun readMenuAloudPrimaryItemOpensInlinePanel() {
-        val layout = readMenuLayout()
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-        val primaryNavEvents = readMenu.substringAfter("readBottomPrimaryNav.setOnItemSelectedListener")
-        val aloudBranch = primaryNavEvents.substringAfter("R.id.menu_read_aloud ->")
-            .substringBefore("R.id.menu_read_interface ->")
-        val aloudPanel = layout.elementByTag("panel_aloud")
-
-        assertTrue(readMenu.contains("BottomTab.Aloud"))
-        assertTrue(aloudBranch.contains("toggleBottomTab(BottomTab.Aloud)"))
-        assertFalse(aloudBranch.contains("showReadAloudDialog"))
-        assertEquals("panel_aloud", aloudPanel.androidAttr("tag"))
-        assertTrue(layout.elementByTag("iv_aloud_play_pause").hasAncestor(aloudPanel))
-        assertTrue(layout.elementByTag("seek_aloud_timer").hasAncestor(aloudPanel))
-        assertTrue(readMenu.contains("taggedView(\"panel_aloud\").gone(tab != BottomTab.Aloud)"))
-    }
-
-    @Test
-    fun readMenuSettingsPrimaryItemOpensInlinePanel() {
-        val layout = readMenuLayout()
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-        val primaryNavEvents = readMenu.substringAfter("readBottomPrimaryNav.setOnItemSelectedListener")
-        val settingsBranch = primaryNavEvents.substringAfter("R.id.menu_read_settings ->")
-            .substringBefore("else -> false")
-        val settingsPanel = layout.elementByTag("panel_settings")
-
-        assertTrue(readMenu.contains("BottomTab.Settings"))
-        assertTrue(settingsBranch.contains("toggleBottomTab(BottomTab.Settings)"))
-        assertFalse(settingsBranch.contains("showMoreSetting"))
-        assertEquals("panel_settings", settingsPanel.androidAttr("tag"))
-        assertTrue(layout.elementByTag("panel_settings_list").hasAncestor(settingsPanel))
-        assertTrue(readMenu.contains("taggedView(\"panel_settings\").gone(tab != BottomTab.Settings)"))
-        assertTrue(readMenu.contains("renderSettingsPanel()"))
-        assertFalse(readMenu.contains("MoreConfigDialog.ReadPreferenceFragment"))
-    }
-
-    @Test
-    fun aloudPanelButtonsReserveReadableTextAndBorders() {
-        val layout = readMenuLayout()
-
-        assertEquals("56dp", layout.elementByTag("aloud_transport_panel").androidAttr("layout_height"))
-        assertEquals("68dp", layout.elementByTag("tv_aloud_prev_chapter").androidAttr("layout_width"))
-        assertEquals("68dp", layout.elementByTag("tv_aloud_next_chapter").androidAttr("layout_width"))
-        assertEquals("42dp", layout.elementByTag("tv_aloud_prev_chapter").androidAttr("layout_height"))
-        assertEquals("13sp", layout.elementByTag("tv_aloud_prev_chapter").androidAttr("textSize"))
-        assertEquals("36dp", layout.elementByTag("iv_aloud_play_prev").androidAttr("layout_width"))
-        assertEquals("42dp", layout.elementByTag("iv_aloud_play_pause").androidAttr("layout_width"))
-        assertEquals("36dp", layout.elementByTag("iv_aloud_stop").androidAttr("layout_width"))
-        assertEquals("36dp", layout.elementByTag("iv_aloud_play_next").androidAttr("layout_width"))
-    }
-
-    @Test
-    fun tocPanelAddsBookmarkPageInsideSameFrostedSheet() {
-        val layout = readMenuLayout()
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-        val tocPanel = layout.elementById("panel_toc")
-        val tocHeader = layout.elementById("toc_header")
-        val tabPanel = layout.elementByTag("toc_page_tabs")
-        val contentHost = layout.elementByTag("toc_content_host")
-
-        assertTrue(tabPanel.hasAncestor(tocPanel))
-        assertTrue(tabPanel.hasAncestor(tocHeader))
-        assertTrue(tabPanel.isBefore(layout.elementById("tv_panel_toc_count")))
-        assertEquals("", tabPanel.androidAttr("background"))
-        assertTrue(layout.elementByTag("tv_toc_tab_chapters").hasAncestor(tabPanel))
-        assertTrue(layout.elementByTag("tv_toc_tab_bookmarks").hasAncestor(tabPanel))
-        assertEquals("@string/chapter_list", layout.elementByTag("tv_toc_tab_chapters").androidAttr("text"))
-        assertEquals("@string/bookmark", layout.elementByTag("tv_toc_tab_bookmarks").androidAttr("text"))
-        assertTrue(layout.elementById("rv_panel_toc").hasAncestor(contentHost))
-        assertTrue(layout.elementByTag("rv_panel_bookmarks").hasAncestor(contentHost))
-        assertEquals("gone", layout.elementByTag("rv_panel_bookmarks").androidAttr("visibility"))
-        assertEquals("@string/read_menu_bookmark_empty", layout.elementByTag("tv_panel_bookmarks_empty").androidAttr("text"))
-        assertTrue(readMenu.contains("private enum class TocPanelPage"))
-        assertTrue(readMenu.contains("ReadMenuBookmarkAdapter(::openBookmark)"))
-        assertTrue(readMenu.contains("loadBookmarkPanel()"))
-        assertTrue(readMenu.contains("appDb.bookmarkDao.getByBook(book.name, book.author)"))
-    }
-
-    @Test
-    fun tocPanelListsUseFastDragScrollbars() {
-        val layout = readMenuLayout()
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-        val tocRecycler = layout.elementById("rv_panel_toc")
-        val bookmarkRecycler = layout.elementByTag("rv_panel_bookmarks")
-        val fastScrollRecyclerView =
-            "io.wanjuan.app.ui.widget.recycler.scroller.FastScrollRecyclerView"
-
-        listOf(tocRecycler, bookmarkRecycler).forEach { recycler ->
-            assertEquals(fastScrollRecyclerView, recycler.tagName)
-            assertEquals("none", recycler.androidAttr("scrollbars"))
-            assertEquals("false", recycler.appAttr("fadeScrollbar"))
-            assertEquals("true", recycler.appAttr("showTrack"))
-            assertEquals("false", recycler.appAttr("showBubble"))
-            assertEquals("18dp", recycler.androidAttr("paddingEnd"))
+        val dock = layout.elementById("bottom_menu")
+        assertEquals(0, dock.getElementsByTagName("*").length)
+        val stub = layout.elementById("reader_layout_editor_stub")
+        assertEquals("ViewStub", stub.tagName)
+        assertEquals("@layout/view_reader_layout_editor", stub.androidAttr("layout"))
+        assertEquals("@+id/layout_margin_adjust_overlay", stub.androidAttr("inflatedId"))
+        val editor = editorLayout()
+        assertEquals("@+id/layout_margin_adjust_overlay", editor.androidAttr("id"))
+        assertEquals("gone", editor.androidAttr("visibility"))
+        assertTrue(layout.elementsByName("SeekBar").isEmpty())
+        for (id in listOf("fl_expanded_panel", "bottom_tab_bar", "layout_margin_adjust_content")) {
+            assertFalse(layout.hasElementById(id))
         }
-        assertTrue(readMenu.contains("rvPanelToc.setFastScrollHandlePadding(10.dpToPx(), 0)"))
-        assertTrue(readMenu.contains("?.setFastScrollHandlePadding(10.dpToPx(), 0)"))
+        val host = readerSource("ReadMenu")
+        assertTrue(host.contains("binding.bottomMenu.addView("))
+        assertFalse(host.contains("BottomTabMode"))
+        assertFalse(host.contains("performClick()"))
     }
 
     @Test
-    fun readMenuFastScrollRecyclerViewsAllHaveIdsForFastScrollerAnchors() {
-        val layout = readMenuLayout()
-        val fastScrollRecyclerView =
-            "io.wanjuan.app.ui.widget.recycler.scroller.FastScrollRecyclerView"
-
-        val missingIds = layout.elementsByName(fastScrollRecyclerView)
-            .filter { it.androidAttr("id").isBlank() }
-            .map { it.androidAttr("tag").ifBlank { it.tagName } }
-
-        assertTrue(
-            "FastScrollRecyclerView must have android:id for FastScroller anchor. Missing: $missingIds",
-            missingIds.isEmpty()
-        )
+    fun tocAndBookmarksUseAnAnchoredFastScroller() {
+        val list = readerSource("ReadMenuWorkbench").substringAfter("private fun createList(")
+            .substringBefore("private data class Entry")
+        assertTrue(list.contains("FastScrollRecyclerView(context)"))
+        assertTrue(list.contains("id = View.generateViewId()"))
+        assertTrue(list.contains("setFastScrollEnabled(true)"))
+        assertTrue(list.contains("setHideScrollbar(true)"))
+        assertTrue(list.contains("FrameLayout(context)"))
     }
 
     @Test
@@ -912,142 +694,10 @@ class TestReadMenuLayout {
     }
 
     @Test
-    fun settingsPanelUsesNativeGlassRowsInsteadOfEmbeddedPreferenceSurface() {
-        val layout = readMenuLayout()
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-        val settingsPanel = layout.elementByTag("panel_settings")
-        val settingsScroll = layout.elementByTag("panel_settings_scroll")
-        val settingsList = layout.elementByTag("panel_settings_list")
-
-        assertTrue(settingsScroll.hasAncestor(settingsPanel))
-        assertTrue(settingsList.hasAncestor(settingsScroll))
-        assertEquals("", settingsScroll.androidAttr("background"))
-        assertEquals("false", settingsScroll.androidAttr("clipToPadding"))
-        assertTrue(readMenu.contains("private fun renderSettingsPanel()"))
-        assertTrue(readMenu.contains("addReadSettingSwitch("))
-        assertTrue(readMenu.contains("addReadSettingChoice("))
-        assertTrue(readMenu.contains("addReadSettingAction("))
-        assertTrue(readMenu.contains("row.background = readSettingRowBackground()"))
-        assertFalse(readMenu.contains("PreferenceFragment"))
-        assertFalse(readMenu.contains("ReadPreferenceFragment"))
-    }
-
-    @Test
-    fun brightnessControlLivesInThemePanelInsteadOfSideRail() {
-        val layout = readMenuLayout()
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-        val layoutXml = repoFile("app/src/main/res/layout/view_read_menu.xml").readText()
-        val brightness = layout.elementById("ll_brightness")
-        val layoutPanel = layout.elementById("panel_layout")
-        val themePanel = layout.elementById("panel_theme")
-
-        assertTrue(brightness.hasAncestor(themePanel))
-        assertFalse(brightness.hasAncestor(layoutPanel))
-        assertTrue(layout.elementById("seek_brightness").hasAncestor(brightness))
-        assertEquals("io.wanjuan.app.lib.theme.view.ThemeSeekBar", layout.elementById("seek_brightness").tagName)
-        assertFalse(layoutXml.contains("vw_brightness_pos_adjust"))
-        assertFalse(readMenu.contains("upBrightnessVwPos"))
-        assertFalse(readMenu.contains("R.string.show_brightness_view"))
-        assertFalse(readMenu.contains("binding.llBrightness.visible(showBrightnessView)"))
-    }
-
-    @Test
-    fun bottomTabSelectedIndicatorDoesNotAutoHideActivePrimaryTab() {
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-
-        assertTrue(readMenu.contains("private fun flashBottomTabIndicator(nav: BottomNavigationView, itemId: Int)"))
-        assertTrue(readMenu.contains("showBottomTabIndicator(nav, itemId, animate = true, autoHide = false)"))
-        assertFalse(readMenu.contains("showBottomTabIndicator(nav, itemId, animate = true, autoHide = true)"))
-    }
-
-    @Test
-    fun bottomTabSelectionLabelSurvivesClosingAnimation() {
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-        val hideExpandedPanel = readMenu.substringAfter("private fun hideExpandedPanel(")
-            .substringBefore("private fun handleBackgroundDismiss()")
-        val selectionSync = readMenu.substringAfter("private fun syncBottomNavigationSelection()")
-            .substringBefore("private fun setBottomNavigationSelection")
-        val setSelection = readMenu.substringAfter("private fun setBottomNavigationSelection(")
-            .substringBefore("private fun clearBottomNavigationSelection")
-        val colorBlock = readMenu.substringAfter("private fun applyBottomNavigationColors()")
-            .substringBefore("private fun syncBottomNavigationSelection()")
-
-        assertTrue(readMenu.contains("private var bottomTabSelectionAnchor: BottomTab? = null"))
-        assertTrue(readMenu.contains("bottomTabSelectionAnchor = tab"))
-        assertTrue(hideExpandedPanel.contains("val closingTab = activeBottomTab"))
-        assertTrue(hideExpandedPanel.contains("bottomTabSelectionAnchor = closingTab"))
-        assertTrue(hideExpandedPanel.contains("clearBottomTabSelectionAnchor(closingTab)"))
-        assertTrue(readMenu.contains("private fun clearBottomTabSelectionAnchor(tab: BottomTab?)"))
-        assertTrue(selectionSync.contains("val selectedTab = activeBottomTab ?: bottomTabSelectionAnchor"))
-        assertTrue(colorBlock.contains("val selectedContentColor = if (activeBottomTab == null)"))
-        assertTrue(colorBlock.contains("bottomTabContentColor()"))
-        assertTrue(colorBlock.contains("bottomTabSelectedContentColor()"))
-        assertTrue(colorBlock.contains("val selectedLabelColor = if (activeBottomTab == null)"))
-        assertTrue(colorBlock.contains("bottomTabSelectedLabelColor()"))
-        assertTrue(colorBlock.contains(".setSelectedColor(selectedContentColor)"))
-        assertTrue(colorBlock.contains(".setCheckedColor(selectedContentColor)"))
-        assertTrue(colorBlock.contains(".setSelectedColor(selectedLabelColor)"))
-        assertTrue(colorBlock.contains(".setCheckedColor(selectedLabelColor)"))
-        assertTrue(setSelection.contains("} else {\n                clearBottomNavigationSelection(nav)\n                nav.menu.findItem(itemId)?.isChecked = true"))
-        assertFalse(setSelection.contains("nav.selectedItemId = itemId"))
-    }
-
-    @Test
-    fun bottomTabSelectedLabelAnimatesIconIntoPlace() {
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-        val setSelection = readMenu.substringAfter("private fun setBottomNavigationSelection(")
-            .substringBefore("private fun clearBottomNavigationSelection")
-        val animationBlock = readMenu.substringAfter("private fun animateBottomNavigationSelectedItem(")
-            .substringBefore("private fun resetBottomNavigationItemAnimations")
-
-        assertTrue(setSelection.contains("val wasSelectedItemId = checkedBottomNavigationItemId(nav)"))
-        assertTrue(setSelection.contains("animateBottomNavigationSelectedItem(nav, itemId, wasSelectedItemId != itemId)"))
-        assertTrue(readMenu.contains("private fun checkedBottomNavigationItemId(nav: BottomNavigationView): Int?"))
-        assertTrue(readMenu.contains("private fun animateBottomNavigationSelectedItem("))
-        assertTrue(readMenu.contains("private fun resetBottomNavigationItemAnimations(nav: BottomNavigationView)"))
-        assertTrue(animationBlock.contains("doOnPreDraw"))
-        assertTrue(animationBlock.contains("com.google.android.material.R.id.navigation_bar_item_content_container"))
-        assertTrue(animationBlock.contains("com.google.android.material.R.id.navigation_bar_item_labels_group"))
-        assertTrue(animationBlock.contains("contentContainer.translationY = startOffset"))
-        assertTrue(animationBlock.contains(".translationY(0f)"))
-        assertTrue(animationBlock.contains("labelsGroup?.animate()"))
-    }
-
-    @Test
-    fun bottomTabIndicatorIgnoresStalePostedRequests() {
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-        val showIndicator = readMenu.substringAfter("private fun showBottomTabIndicator(")
-            .substringBefore("private fun hideBottomTabIndicator()")
-        val hideIndicator = readMenu.substringAfter("private fun hideBottomTabIndicator()")
-            .substringBefore("private fun fadeBottomTabIndicator()")
-
-        assertTrue(readMenu.contains("private var bottomTabIndicatorRequestToken: Int = 0"))
-        assertTrue(readMenu.contains("private fun nextBottomTabIndicatorRequestToken(): Int"))
-        assertTrue(readMenu.contains("private fun isBottomTabIndicatorRequestCurrent("))
-        assertTrue(showIndicator.contains("val requestToken = nextBottomTabIndicatorRequestToken()"))
-        assertTrue(showIndicator.contains("if (requestToken != bottomTabIndicatorRequestToken ||"))
-        assertTrue(showIndicator.contains("!isBottomTabIndicatorRequestCurrent(nav, itemId)"))
-        assertTrue(showIndicator.contains("return@post"))
-        assertTrue(showIndicator.contains("val maxWidth = 68.dpToPx()"))
-        assertTrue(showIndicator.contains("val horizontalInset = 4.dpToPx()"))
-        assertTrue(hideIndicator.contains("nextBottomTabIndicatorRequestToken()"))
-    }
-
-    @Test
-    fun interfaceModeDoesNotKeepPrimaryInterfaceItemSelected() {
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-        val selectionSync = readMenu.substringAfter("private fun syncBottomNavigationSelection()")
-            .substringBefore("private fun setBottomNavigationSelection")
-
-        assertFalse(selectionSync.contains("null -> if (bottomTabMode == BottomTabMode.Interface)"))
-        assertFalse(selectionSync.contains("R.id.menu_read_interface"))
-    }
-
-    @Test
     fun readMenuTopBarUsesFrostedGlassMenuSurface() {
         val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
         val initBlock = readMenu.substringAfter("private fun initView")
-            .substringBefore("flExpandedPanel.background")
+            .substringBefore("private fun configureCompactReadToolbar")
 
         assertTrue(initBlock.contains("titleBar.setBackgroundColor(Color.TRANSPARENT)"))
         assertTrue(readMenu.contains("private fun configureTopBarFrostedGlass()"))
@@ -1163,114 +813,29 @@ class TestReadMenuLayout {
     }
 
     @Test
-    fun tocDownloadButtonShowsPendingStateAndRefreshesWhenDownloadFinishes() {
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-        val readBook = repoFile("app/src/main/java/io/wanjuan/app/model/ReadBook.kt").readText()
-        val cacheBook = repoFile("app/src/main/java/io/wanjuan/app/model/CacheBook.kt").readText()
-
-        assertTrue(readMenu.contains("private val downloadingChapters = mutableSetOf<Int>()"))
-        assertTrue(readMenu.contains("val downloading = chapter.index in downloadingChapters"))
-        assertTrue(readMenu.contains("context.getString(R.string.downloading)"))
-        assertTrue(readMenu.contains("downloadingChapters.add(chapter.index)"))
-        assertTrue(readMenu.contains("notifyTocChapterChanged(chapter.index)"))
-        assertTrue(readMenu.contains("downloadingChapters.remove(chapter.index)"))
-        assertTrue(readBook.contains("download(\n                    downloadScope,\n                    chapter,\n                    resetPageOffset,\n                    success = success"))
-        assertTrue(cacheBook.contains("finish: (() -> Unit)? = null"))
-        assertTrue(cacheBook.contains("finish?.invoke()"))
+    fun chapterCachingTracksInFlightWorkAndChecksTheBookBeforeUpdatingTheList() {
+        val workbench = readerSource("ReadMenuWorkbench")
+        val download = workbench.substringAfter("private fun cacheChapter").substringBefore("private fun renderChapters")
+        assertTrue(download.contains("!downloadingChapters.add(index)"))
+        assertTrue(download.contains("ReadBook.loadContentAwait(index, upContent = false)"))
+        assertTrue(download.contains("BookHelp.hasContent(book, chapter)"))
+        assertTrue(download.contains("currentBookUrl == book.bookUrl"))
+        assertTrue(download.substringAfter("finally").contains("downloadingChapters.remove(index)"))
+        assertTrue(workbench.contains("ReadBook.isLocalBook || cached || downloading"))
+        assertTrue(workbench.contains("context.getString(R.string.downloading)"))
     }
 
     @Test
-    fun layoutPanelIncludesFontSamplesWithoutDuplicateFontTitle() {
-        val layout = readMenuLayout()
-        val layoutXml = repoFile("app/src/main/res/layout/view_read_menu.xml").readText()
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-        val fontPanel = layout.elementById("panel_layout_font")
-        val fontRow = layout.elementById("ll_font_sample_row")
-
-        assertFalse(layoutXml.contains("tv_theme_font_label"))
-        assertTrue(fontRow.hasAncestor(fontPanel))
-        assertTrue(readMenu.contains("private fun newFontSampleCard(withEndMargin: Boolean = true): ViewReadThemeCardBinding"))
-        assertTrue(readMenu.contains("ViewReadThemeCardBinding.inflate("))
-        assertTrue(readMenu.contains("binding.llFontSampleRow.addView(card.root, params)"))
-        assertTrue(readMenu.contains("private fun currentBackgroundColorFromConfig(): Int?"))
-        assertTrue(readMenu.contains("ReadBookConfig.durConfig.curBgDrawable(72.dpToPx(), 72.dpToPx())"))
-        assertTrue(readMenu.contains("private fun backgroundColorFromDrawable(drawable: Drawable?): Int?"))
-        assertTrue(readMenu.contains("is BitmapDrawable -> backgroundColorFromBitmapDrawable(drawable)"))
-        assertTrue(readMenu.contains("private fun backgroundColorFromRenderedDrawable(drawable: Drawable): Int?"))
-        assertTrue(readMenu.contains("drawable.draw(canvas)"))
-        assertFalse(layoutXml.contains("font_card_source"))
-        assertFalse(layoutXml.contains("font_card_add_custom"))
-    }
-
-    @Test
-    fun interfacePageTurnTabUsesDedicatedPanel() {
-        val layout = readMenuLayout()
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-        val pageTurnPanel = layout.elementById("panel_page_turn")
-
-        assertTrue(readMenu.contains("BottomTab.PageTurn"))
-        assertTrue(readMenu.contains("R.id.menu_read_page_turn -> BottomTab.PageTurn"))
-        assertTrue(readMenu.contains("panelPageTurn.gone(tab != BottomTab.PageTurn)"))
-        listOf(
-            "hsv_page_anim_cards",
-            "ll_page_anim_card_row",
-            "panel_page_auto_page",
-            "panel_page_volume_key",
-            "panel_page_mouse_wheel",
-            "panel_page_touch_slop"
-        ).forEach { id ->
-            assertTrue(layout.elementById(id).hasAncestor(pageTurnPanel))
+    fun animationPreviewsApplyTheChosenModeAndClearAnExplicitBookOverride() {
+        val panel = readerSource("ReadMenuWorkbench").substringAfter("private fun buildTurning(")
+            .substringBefore("private fun buildBackground(")
+        for (anim in listOf("coverPageAnim", "linkedCoverPageAnim", "slidePageAnim", "simulationPageAnim", "scrollPageAnim", "noAnim")) {
+            assertTrue(anim, panel.contains("PageAnim.$anim"))
         }
-    }
-
-    @Test
-    fun pageTurnPanelUsesAnimationCardsInsteadOfSecondaryMenu() {
-        val layout = readMenuLayout()
-        val layoutXml = repoFile("app/src/main/res/layout/view_read_menu.xml").readText()
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-        val pageTurnPanel = layout.elementById("panel_page_turn")
-
-        listOf("hsv_page_anim_cards", "ll_page_anim_card_row").forEach { id ->
-            assertTrue(layout.elementById(id).hasAncestor(pageTurnPanel))
-        }
-        listOf(
-            "R.string.btn_default_s, null",
-            "R.string.page_anim_cover, PageAnim.coverPageAnim",
-            "R.string.page_anim_linked_cover, PageAnim.linkedCoverPageAnim",
-            "R.string.page_anim_slide, PageAnim.slidePageAnim",
-            "R.string.page_anim_simulation, PageAnim.simulationPageAnim",
-            "R.string.page_anim_scroll, PageAnim.scrollPageAnim",
-            "R.string.page_anim_none, PageAnim.noAnim"
-        ).forEach { sampleConfig ->
-            assertTrue(readMenu.contains(sampleConfig))
-        }
-        assertFalse(layoutXml.contains("android:id=\"@+id/panel_page_anim\""))
-        assertFalse(layoutXml.contains("android:id=\"@+id/page_anim_card_"))
-        assertTrue(readMenu.contains("private data class PageAnimSample"))
-        assertTrue(readMenu.contains("private val pageAnimSampleBindings by lazy"))
-        assertTrue(readMenu.contains("private fun newPageAnimSampleCard(withEndMargin: Boolean = true): ViewReadThemeCardBinding"))
-        assertTrue(readMenu.contains("ViewReadThemeCardBinding.inflate("))
-        assertTrue(readMenu.contains("binding.llPageAnimCardRow.addView(card.root, params)"))
-        assertTrue(readMenu.contains("PageAnimPreviewDrawable"))
-        assertTrue(readMenu.contains("private fun applyPageAnimSample(anim: Int?)"))
-        assertTrue(readMenu.contains("selectedStrokeWidth = 2.dpToPx().toFloat()"))
-        assertTrue(readMenu.contains("paint.strokeWidth = if (selected) selectedStrokeWidth else defaultStrokeWidth"))
-        assertFalse(readMenu.contains("panelPageAnim.setOnClickListener"))
-        assertFalse(readMenu.contains("showPageAnimConfig"))
-    }
-
-    @Test
-    fun pageAnimCardsApplySelectionToReadViewImmediately() {
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-        val applyPageAnimSample = readMenu
-            .substringAfter("private fun applyPageAnimSample(anim: Int?) {")
-            .substringBefore("\n    private fun updateThemeControlsFromConfig")
-
-        assertTrue(applyPageAnimSample.contains("ReadBookConfig.pageAnim = pageAnim"))
-        assertTrue(applyPageAnimSample.contains("ReadBookConfig.save()"))
-        assertTrue(applyPageAnimSample.contains("ReadBook.book?.setPageAnim(null)"))
-        assertTrue(applyPageAnimSample.contains("ReadBook.saveRead()"))
-        assertTrue(applyPageAnimSample.contains("ReadBook.callBack?.upPageAnim(true)"))
+        assertTrue(panel.contains("PageAnimPreviewDrawable("))
+        assertTrue(panel.contains("ReadBookConfig.pageAnim = mode"))
+        assertTrue(panel.contains("ReadBook.book?.setPageAnim(null)"))
+        assertTrue(panel.contains("ReadBook.saveRead()"))
     }
 
     @Test
@@ -1285,120 +850,14 @@ class TestReadMenuLayout {
     }
 
     @Test
-    fun backgroundPanelShowsImageSamplesAndContinuousControls() {
-        val layout = readMenuLayout()
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-        val readActivity = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadBookActivity.kt").readText()
-        val backgroundPanel = layout.elementById("panel_background")
-        val colorCard = layout.elementByTag("background_card_color")
-        val backgroundCards = listOf(
-            "background_card_beach",
-            "background_card_night",
-            "background_card_green",
-            "background_card_parchment",
-            "background_card_fresh",
-            "background_card_palace",
-            "background_card_canvas",
-            "background_card_landscape",
-            "background_card_bright"
-        ).map { id -> layout.elementById(id) }
-            .plus(layout.elementByTag("background_card_white_paper"))
-            .plus(layout.elementByTag("background_card_warm_paper"))
-            .plus(colorCard)
-
-        backgroundCards.forEach { card ->
-            assertTrue(card.getAttribute("layout").contains("view_read_background_card"))
-            assertTrue(card.hasAncestor(backgroundPanel))
-        }
-        assertTrue(colorCard.isBefore(layout.elementById("background_card_beach")))
-        assertTrue(layout.elementById("seek_background_brightness").hasAncestor(backgroundPanel))
-        assertTrue(layout.elementById("seek_background_saturation").hasAncestor(backgroundPanel))
-        assertTrue(layout.elementById("seek_background_alpha").hasAncestor(backgroundPanel))
-        assertTrue(readMenu.contains("午后沙滩.jpg"))
-        assertTrue(readMenu.contains("素白宣纸.jpg"))
-        assertTrue(readMenu.contains("暖黄宣纸.png"))
-        assertTrue(readMenu.contains("羊皮纸4.jpg"))
-        assertTrue(readMenu.contains("ReadBookConfig.bgAlpha"))
-        assertTrue(readMenu.contains("bindBackgroundColorCard("))
-        assertTrue(readMenu.contains("binding.llBackgroundImageRow.getChildAt(0)"))
-        assertTrue(readMenu.contains("ReadBookConfig.durConfig.setCurBg(0"))
-        assertTrue(readMenu.contains("setDialogId(BG_COLOR)"))
-        assertTrue(readMenu.contains("context.accentColor"))
-        assertTrue(readActivity.contains("BG_COLOR ->"))
-        assertTrue(readActivity.contains("binding.readMenu.reset()"))
-    }
-
-    @Test
-    fun backgroundCardsUseThemeBorderForSelectedState() {
-        val cardLayout = parseXml(
-            findRepoFile("app/src/main/res/layout/view_read_background_card.xml")
-                ?: findRepoFile("src/main/res/layout/view_read_background_card.xml")
-                ?: error("view_read_background_card.xml not found")
-        )
-        val preview = cardLayout.elementById("background_card_preview")
-        val border = cardLayout.elementById("background_card_selection_border")
-        val check = cardLayout.elementById("iv_background_card_check")
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-
-        assertTrue(border.hasAncestor(preview))
-        assertEquals("gone", border.androidAttr("visibility"))
-        assertTrue(border.isBefore(check))
-        assertTrue(readMenu.contains("backgroundCardSelectionBorder.background = roundedRect"))
-        assertTrue(readMenu.contains("backgroundCardSelectionBorder.isVisible = selected"))
-        assertTrue(readMenu.contains("if (selected) context.accentColor"))
-    }
-
-    @Test
-    fun readMenuSeekBarsUseRealtimeConfigAndRingThumb() {
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-        val seekBar = repoFile("app/src/main/java/io/wanjuan/app/lib/theme/view/ThemeSeekBar.kt").readText()
-
-        assertTrue(seekBar.contains("buildRingThumb"))
-        assertTrue(seekBar.contains("Color.WHITE"))
-        assertTrue(readMenu.contains("if (fromUser) onStop(progress)"))
-        assertFalse(readMenu.contains("override fun onStopTrackingTouch(seekBar: SeekBar) {\n                onStop(seekBar.progress)"))
-    }
-
-    @Test
-    fun tocPanelMetadataStaysSeparateFromReaderProgressControls() {
-        val layout = readMenuLayout()
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-        val tocPanel = layout.elementById("panel_toc")
-        val layoutXml = repoFile("app/src/main/res/layout/view_read_menu.xml").readText()
-
-        listOf(
-            "toc_progress_panel",
-            "toc_progress_mode_toggle",
-            "tv_toc_prev_chapter",
-            "seek_toc_progress",
-            "tv_toc_next_chapter"
-        ).forEach { id ->
-            assertFalse(layoutXml.contains("@+id/$id"))
-            assertFalse(readMenu.contains(id.camelCaseBindingName()))
-        }
-        assertFalse(layoutXml.contains("@drawable/bg_read_menu_toc_progress_chip"))
-        assertFalse(readMenu.contains("tocProgressWholeBook"))
-        assertFalse(readMenu.contains("fun upSeekBar()"))
-        assertFalse(readMenu.contains("fun setSeekPage("))
-        assertFalse(readMenu.contains("\"${'$'}{chapter.index + 1}. ${'$'}{chapter.title}\""))
-        assertTrue(readMenu.contains("chapter.tag"))
-        assertTrue(readMenu.contains("chapter.wordCount"))
-        assertTrue(readMenu.contains("BookHelp.hasContent"))
-        assertTrue(readMenu.contains("ic_lucide_download"))
-    }
-
-    @Test
-    fun tocPanelCurrentChapterUsesSelectedBackgroundInsteadOfAccentText() {
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-        val tocAdapter = readMenu.substringAfter("private class ReadMenuTocAdapter(")
-            .substringBefore("private class ReadMenuBookmarkAdapter(")
-
-        assertTrue(tocAdapter.contains("holder.itemView.background = if (selected) tocSelectedBackground(context) else null"))
-        assertTrue(tocAdapter.contains("private fun tocSelectedBackground(context: Context): GradientDrawable"))
-        assertTrue(tocAdapter.contains("selected -> Color.WHITE"))
-        assertFalse(tocAdapter.contains("selected -> context.accentColor"))
-        assertFalse(tocAdapter.contains("selected -> ColorUtils.adjustAlpha(context.accentColor"))
-        assertFalse(tocAdapter.contains("if (selected) context.accentColor else holder.title.currentTextColor"))
+    fun readerControlsPreviewChangesButProgressCommitsOnlyAfterRelease() {
+        val workbench = readerSource("ReadMenuWorkbench")
+        val slider = workbench.substringAfter("private fun readerSlider").substringBefore("private fun slider(")
+        assertTrue(slider.contains("preview(progress + min)"))
+        assertTrue(slider.contains("if (!commitOnly || !tracking) change(progress + min)"))
+        assertTrue(slider.contains("if (cancelled) pendingRefresh = true else change(seekBar.progress + min)"))
+        assertTrue(workbench.substringAfter("private fun progressSlider").substringBefore("private fun buildProgress")
+            .contains("commitOnly = true"))
     }
 
     @Test
@@ -1664,98 +1123,30 @@ class TestReadMenuLayout {
     }
 
     @Test
-    fun minimapControlGlassWaitsForLaidOutViewsBeforeConfiguringLiquidGlass() {
-        val glassStyle = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReaderBottomGlassStyle.kt").readText()
+    fun readerControlGlassWaitsForLaidOutViewsBeforeConfiguringLiquidGlass() {
+        val glassStyle = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReaderGlassStyle.kt").readText()
 
-        assertTrue(glassStyle.contains("import androidx.core.view.ViewCompat"))
         assertTrue(glassStyle.contains("): Boolean {"))
-        assertTrue(glassStyle.contains("if (!ViewCompat.isLaidOut(target) || !ViewCompat.isLaidOut(liquidGlassView)) {\n            return false\n        }"))
+        assertTrue(glassStyle.contains("if (!target.isLaidOut || !liquidGlassView.isLaidOut) {\n            return false\n        }"))
         assertTrue(glassStyle.contains("return true"))
     }
 
     @Test
     fun readerGlassChromeKeepsBackdropVisibleForRealBlur() {
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
         val mangaMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/MangaMenu.kt").readText()
-        val minimapButtons = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReaderBottomGlassStyle.kt").readText()
+        val readerGlass = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReaderGlassStyle.kt").readText()
 
-        listOf(readMenu, mangaMenu, minimapButtons).forEach(::assertDarkReaderGlassRecipe)
-    }
-
-    @Test
-    fun tocDragHandleKeepsDraggedHeightBelowFullscreenThreshold() {
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-        val tocSetup = readMenu.substringAfter("private fun setupTocPanel()")
-            .substringBefore("private fun setTocPanelPage")
-
-        assertTrue(tocSetup.contains("tocDragHandle.setOnTouchListener"))
-        assertFalse(tocSetup.contains("rvPanelToc.setOnTouchListener"))
-        assertFalse(tocSetup.contains("taggedRecycler(\"rv_panel_bookmarks\").setOnTouchListener"))
-        assertTrue(readMenu.contains("private fun settleTocPanelDrag()"))
-        assertTrue(readMenu.contains("val currentHeight = binding.flExpandedPanel.height"))
-        assertTrue(readMenu.contains("val thresholdHeight = tocFullscreenThresholdHeight()"))
-        assertTrue(readMenu.contains("animateTocPanelTo(currentHeight)"))
-        assertTrue(readMenu.contains("return fullReadMenuHeight().coerceAtLeast(tocDefaultMinHeight())"))
-        assertTrue(readMenu.contains("private fun fullReadMenuHeight(): Int"))
-        assertTrue(readMenu.contains("private fun bottomTabBarHeightForPanel(panelHeight: Int): Int"))
-        assertTrue(readMenu.contains("private fun syncTocFullscreenChrome()"))
-        assertTrue(readMenu.contains("hideBottomTabIndicatorImmediately()"))
-        assertTrue(readMenu.contains("bottomTabNavViewport.gone()"))
-        assertTrue(readMenu.contains("bottomTabIndicatorContainer.invisible()"))
-        assertTrue(readMenu.contains("flExpandedPanel.bringToFront()"))
-        assertTrue(readMenu.contains("private fun syncTocFullscreenPanelInsets(fullscreen: Boolean)"))
-        assertTrue(readMenu.contains("readMenuNormalPaddingBottom = this@ReadMenu.paddingBottom"))
-        assertTrue(readMenu.contains("readMenuNormalPaddingBottom"))
-        assertTrue(readMenu.contains("bottomMenu.setPaddingRelative(0, bottomMenu.paddingTop, 0, 0)"))
-        assertTrue(readMenu.contains("private fun syncTocFullscreenGlassCorners(fullscreen: Boolean)"))
-        assertTrue(readMenu.contains("updateBottomTabGlassLayerHeight(tocFullPanelHeight())"))
-        assertTrue(readMenu.contains("private fun bottomTabGlassStableLayerHeight(panelHeight: Int): Int"))
-        assertTrue(readMenu.contains("val stablePanelHeight = panelHeight"))
-        assertTrue(readMenu.contains(".coerceAtLeast(rootHeight)"))
-        assertTrue(readMenu.contains("return (bottomTabCollapsedHeight() + stablePanelHeight)"))
-        assertTrue(readMenu.contains("private fun isBottomTabGlassLayerLaidOutAtStableHeight(): Boolean"))
-        assertTrue(readMenu.contains("!isBottomTabGlassLayerLaidOutAtStableHeight()"))
-        assertTrue(readMenu.contains("binding.bottomTabGlassView.height == bottomTabGlassLayerHeight"))
-        assertFalse(readMenu.contains("val middleHeight = (tocDefaultPanelHeight() + tocFullPanelHeight()) / 2"))
-    }
-
-    @Test
-    fun tocFullscreenGlassCornerSyncWaitsForBoundLiquidGlass() {
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-        val cornerSync = readMenu.substringAfter("private fun syncTocFullscreenGlassCorners")
-            .substringBefore("private fun measureBottomPanelHeight")
-        val bottomGlassSetup = readMenu.substringAfter("private fun setupBottomTabFrostedGlassViews")
-            .substringBefore("private fun configureLayoutAdjustFrostedGlass")
-        val singleGlassSetup = readMenu.substringAfter("private fun setupBottomTabFrostedGlassView(")
-            .substringBefore("private fun bottomTabGlassShell")
-
-        assertTrue(readMenu.contains("private fun bottomTabGlassCornerRadius"))
-        assertTrue(cornerSync.contains("val radius = bottomTabGlassCornerRadius(fullscreen)"))
-        assertTrue(cornerSync.contains("boundBottomTabGlassViewIds.contains(bottomTabGlassView.id)"))
-        assertTrue(cornerSync.contains("bottomTabGlassView.isReadyForLiquidGlassConfig()"))
-        assertTrue(cornerSync.contains("bottomTabGlassView.setCornerRadius(radius)"))
-        assertTrue(bottomGlassSetup.contains("cornerRadius = bottomTabGlassCornerRadius()"))
-        assertTrue(readMenu.contains("private fun View.isReadyForLiquidGlassConfig(): Boolean"))
-        assertTrue(readMenu.contains("return isLaidOut && width > 0 && height > 0"))
-        assertTrue(bottomGlassSetup.contains("!bottomTabGlassView.isReadyForLiquidGlassConfig()"))
-        assertTrue(singleGlassSetup.contains("): Boolean"))
-        assertTrue(singleGlassSetup.contains("if (!target.isReadyForLiquidGlassConfig() || !liquidGlassView.isReadyForLiquidGlassConfig())"))
-        assertTrue(singleGlassSetup.contains("val shouldBind = !boundBottomTabGlassViewIds.contains(liquidGlassView.id)"))
-        assertTrue(singleGlassSetup.contains("boundBottomTabGlassViewIds.add(liquidGlassView.id)"))
-        assertTrue(
-            singleGlassSetup.indexOf("liquidGlassView.setCornerRadius(cornerRadius)") <
-                singleGlassSetup.indexOf("boundBottomTabGlassViewIds.add(liquidGlassView.id)")
-        )
-        assertFalse(singleGlassSetup.contains("if (boundBottomTabGlassViewIds.add(liquidGlassView.id))"))
-        assertFalse(cornerSync.contains("if (!AppConfig.isEInkMode) {\n            bottomTabGlassView.setCornerRadius(radius)\n        }"))
+        assertDarkReaderGlassRecipe(readerGlass)
+        assertTrue(mangaMenu.contains("ReaderGlassLayer(this, binding.titleBarGlassView, R.id.webtoon_frame)"))
+        assertTrue(mangaMenu.contains("topGlass.configureToolbar("))
+        assertFalse(mangaMenu.contains("setRefractionHeight("))
     }
 
     @Test
     fun readerMinimapsUseSharedChromeWithoutGlassViews() {
         val nativeMenuGlassViews = listOf(
             readMenuLayout() to "title_bar_glass_view",
-            readMenuLayout() to "bottom_tab_glass_view",
-            readMenuLayout() to "layout_margin_adjust_glass_view"
+            editorLayout() to "layout_margin_adjust_glass_view"
         )
 
         nativeMenuGlassViews.forEach { (layout, id) ->
@@ -1777,20 +1168,13 @@ class TestReadMenuLayout {
     }
 
     @Test
-    fun liquidGlassRetriesDoNotStarveReaderIdleInitialization() {
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-        val readActivity = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadBookActivity.kt").readText()
-        val retryHelper = readMenu.substringAfter("private fun scheduleLiquidGlassSetup")
-            .substringBefore("private fun bottomTabGlassShell")
-
-        assertTrue(readActivity.contains("Looper.myQueue().addIdleHandler"))
-        assertTrue(readMenu.contains("private fun scheduleLiquidGlassSetup(anchor: View, block: () -> Unit)"))
-        assertTrue(readMenu.contains("private fun canScheduleLiquidGlassSetup(anchor: View): Boolean"))
-        assertTrue(retryHelper.contains("anchor.postOnAnimation"))
-        assertFalse(retryHelper.contains("this@ReadMenu.isShown"))
-        assertFalse(retryHelper.contains("anchor.isShown"))
-        assertFalse(readMenu.contains("if (!AppConfig.isEInkMode && titleBarGlassView.isVisible)"))
-        assertFalse(readMenu.contains("if (!AppConfig.isEInkMode && bottomTabGlassView.isVisible)"))
+    fun glassRetriesStopWhenTheLayerIsHiddenOrDetached() {
+        val layer = readerSource("ReaderGlassStyle").substringAfter("internal class ReaderGlassLayer")
+        assertTrue(layer.contains("!glass.isAttachedToWindow"))
+        assertTrue(layer.contains("glass.isShown"))
+        assertTrue(layer.contains("glass.postOnAnimation(setup)"))
+        assertTrue(layer.contains("glass.removeCallbacks(setup)"))
+        assertTrue(layer.contains("boundTarget !== target"))
     }
 
     @Test
@@ -1804,314 +1188,32 @@ class TestReadMenuLayout {
     }
 
     @Test
-    fun readerGlassUsesDarkTintWithoutHidingBlur() {
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-
-        assertTrue(readMenu.contains("private fun bottomTabGlassSurfaceColor(): Int"))
-        assertTrue(readMenu.contains("ColorUtils.blendColors(baseColor, Color.BLACK, 0.84f)"))
-        assertTrue(readMenu.contains("ColorUtils.blendColors(baseColor, Color.BLACK, 0.44f)"))
-        assertTrue(readMenu.contains("private fun bottomTabGlassTintColor(): FloatArray"))
-        assertTrue(readMenu.contains("floatArrayOf(0.02f, 0.028f, 0.04f)"))
-        assertTrue(readMenu.contains("0.28f + glassLevel * 0.18f"))
+    fun savingAndChangingReaderAppearanceAreSeparateOperations() {
+        val workbench = readerSource("ReadMenuWorkbench")
+        val save = workbench.substringAfter("private fun buildSave(").substringBefore("private fun manageTheme(")
+        assertTrue(save.contains("ReadMenuThemeSuite.captureCurrent(name)"))
+        assertTrue(save.contains("ReadMenuThemeSuiteStore.save(context, suite)"))
+        assertTrue(save.contains("includeTypography = saveTypography"))
+        assertTrue(save.contains("includeBackground = saveBackground"))
+        assertTrue(save.contains("includeTurning = saveTurning"))
+        assertFalse(readerSource("ReadMenu").contains("ReadMenuThemeSuiteStore"))
+        assertFalse(readerSource("ReaderLayoutEditor").contains("ReadMenuThemeSuiteStore"))
+        assertFalse(workbench.substringBefore("private fun buildSave(").contains("ReadMenuThemeSuiteStore.save("))
     }
 
     @Test
-    fun bottomTabShellDrawsBookshelfGlassStroke() {
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-        val glassShell = readMenu.substringAfter("private fun bottomTabGlassShell")
-            .substringBefore("private fun bottomTabGlassFallbackShell")
-        val eInkShell = readMenu.substringAfter("if (AppConfig.isEInkMode)")
-            .substringBefore("return@run")
-
-        assertTrue(glassShell.contains("val strokeAlpha = (0.28f + glassLevel * 0.16f).coerceIn(0f, 0.48f)"))
-        assertTrue(glassShell.contains("setStroke(1.dpToPx(), ColorUtils.withAlpha(surfaceColor, strokeAlpha))"))
-        assertFalse(eInkShell.contains("1.dpToPx()"))
-    }
-
-    @Test
-    fun expandedPanelIsDockedToBottomTabBar() {
-        val layout = readMenuLayout()
-        val expandedPanel = layout.elementById("fl_expanded_panel")
-        val bottomTabBar = layout.elementById("bottom_tab_bar")
-
-        assertEquals(
-            bottomTabBar.androidAttr("layout_height"),
-            expandedPanel.androidAttr("layout_marginBottom")
-        )
-    }
-
-    @Test
-    fun themePanelKeepsVerticalScrollAvailable() {
-        val layout = readMenuLayout()
-        val themePanel = layout.elementById("panel_theme")
-        val layoutPanel = layout.elementById("panel_layout")
-        val layoutScroll = layout.elementById("panel_layout_scroll")
-
-        assertEquals("vertical", themePanel.androidAttr("scrollbars"))
-        assertEquals("false", themePanel.androidAttr("fadeScrollbars"))
-        assertEquals("outsideOverlay", themePanel.androidAttr("scrollbarStyle"))
-        assertEquals("right", themePanel.androidAttr("verticalScrollbarPosition"))
-        assertEquals("LinearLayout", layoutPanel.tagName)
-        assertEquals("vertical", layoutScroll.androidAttr("scrollbars"))
-        assertEquals("false", layoutScroll.androidAttr("fadeScrollbars"))
-        assertEquals("outsideOverlay", layoutScroll.androidAttr("scrollbarStyle"))
-        assertEquals("right", layoutScroll.androidAttr("verticalScrollbarPosition"))
-    }
-
-    @Test
-    fun themePresetsAreInSingleHorizontalRow() {
-        val layout = readMenuLayout()
-        val layoutXml = repoFile("app/src/main/res/layout/view_read_menu.xml").readText()
-        val presetScroller = layout.elementById("hsv_theme_presets")
-        val presetRow = layout.elementById("ll_theme_preset_row")
-        val presetCard = layout.elementById("theme_card_follow_system")
-
-        assertEquals("horizontal", presetRow.androidAttr("orientation"))
-        assertTrue(presetCard.hasAncestor(presetRow))
-        assertTrue(presetCard.hasAncestor(presetScroller))
-        assertFalse(layoutXml.contains("theme_card_dark"))
-        assertFalse(layoutXml.contains("theme_card_paper"))
-        assertFalse(layoutXml.contains("theme_card_eye_green"))
-        assertFalse(layoutXml.contains("theme_card_quiet_blue"))
-        assertFalse(layoutXml.contains("theme_card_night"))
-        assertTrue(layoutXml.contains("theme_card_add"))
-    }
-
-    @Test
-    fun themePanelUsesCardRailForThemeSelectionAndAddAction() {
-        val layout = readMenuLayout()
-        val layoutXml = repoFile("app/src/main/res/layout/view_read_menu.xml").readText()
-        val row = layout.elementById("ll_theme_preset_row")
-        val defaultCard = layout.elementById("theme_card_follow_system")
-        val addCard = layout.elementById("theme_card_add")
-
-        assertFalse(layoutXml.contains("ll_theme_tabs"))
-        assertFalse(layoutXml.contains("ll_theme_tab_preset"))
-        assertFalse(layoutXml.contains("ll_theme_tab_custom"))
-        assertFalse(layoutXml.contains("ll_theme_tab_eye"))
-        assertFalse(layoutXml.contains("@string/read_menu_theme_mine"))
-        assertFalse(layoutXml.contains("@string/read_menu_theme_save_current"))
-        assertFalse(layoutXml.contains("@string/read_menu_theme_eye_mode"))
-        assertTrue(defaultCard.hasAncestor(row))
-        assertTrue(addCard.hasAncestor(row))
-        assertTrue(defaultCard.isBefore(addCard))
-        assertEquals("96dp", defaultCard.androidAttr("layout_width"))
-        assertEquals("96dp", addCard.androidAttr("layout_width"))
-        assertEquals("8dp", defaultCard.androidAttr("layout_marginEnd"))
-        assertEquals("", addCard.androidAttr("layout_marginEnd"))
-        assertEquals(2, row.childElements("include").size)
-    }
-
-    @Test
-    fun themePresetAppliesLayoutPageTurnAndBackgroundSuite() {
-        val presetModel = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenuThemePreset.kt").readText()
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-
-        assertTrue(presetModel.contains("layoutLabelRes"))
-        assertTrue(presetModel.contains("pageTurnLabelRes"))
-        assertTrue(presetModel.contains("backgroundLabelRes"))
-        assertTrue(presetModel.contains("fun summaryText"))
-        assertTrue(presetModel.contains("pageAnimationSpeed"))
-        assertTrue(readMenu.contains("bindThemeCardPreviewText(card, preset.textColor)"))
-        assertTrue(readMenu.contains("ReadBookConfig.textSize = preset.textSize"))
-        assertTrue(readMenu.contains("ReadBookConfig.lineSpacingExtra = preset.lineSpacingExtra"))
-        assertTrue(readMenu.contains("ReadBookConfig.paragraphSpacing = preset.paragraphSpacing"))
-        assertTrue(readMenu.contains("ReadBookConfig.paddingTop = preset.paddingTop"))
-        assertTrue(readMenu.contains("ReadBookConfig.titleSize = preset.titleSize"))
-        assertTrue(readMenu.contains("ReadTipConfig.headerMode = preset.headerMode"))
-        assertTrue(readMenu.contains("ReadTipConfig.footerMode = preset.footerMode"))
-        assertTrue(readMenu.contains("ReadBookConfig.pageAnim = preset.pageAnim"))
-        assertTrue(readMenu.contains("ReadBookConfig.animationSpeed = preset.pageAnimationSpeed"))
-        assertTrue(readMenu.contains("ReadBookConfig.bgBrightness = preset.bgBrightness"))
-    }
-
-    @Test
-    fun themeSuiteSummaryStaysCompactInsideNarrowPresetCards() {
-        val defaultStrings = repoFile("app/src/main/res/values/strings.xml").readText()
-
-        assertTrue(defaultStrings.contains("""<string name="read_menu_theme_suite_summary">%1${'$'}s / %2${'$'}s\n%3${'$'}s</string>"""))
-        assertFalse(defaultStrings.contains("Layout: %1${'$'}s / Turn: %2${'$'}s"))
-    }
-
-    @Test
-    fun themeSaveCurrentAndMyThemesHaveReaderSuiteEntryPoints() {
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-        val layoutXml = repoFile("app/src/main/res/layout/view_read_menu.xml").readText()
-        val suiteStore = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenuThemeSuite.kt")
-
-        assertTrue(suiteStore.exists())
-        val suiteStoreText = suiteStore.readText()
-        assertTrue(suiteStoreText.contains("object ReadMenuThemeSuiteStore"))
-        assertTrue(suiteStoreText.contains("fun captureCurrent"))
-        assertTrue(suiteStoreText.contains("fun applyToReader"))
-        assertTrue(layoutXml.contains("theme_card_add"))
-        assertTrue(readMenu.contains("binding.themeCardAdd.root.setOnClickListener { addCurrentThemeSuite() }"))
-        assertTrue(readMenu.contains("bindThemeAddCard(binding.themeCardAdd)"))
-        assertFalse(readMenu.contains("private fun saveCurrentThemeSuite()"))
-        assertFalse(readMenu.contains("ThemeTab"))
-        assertFalse(readMenu.contains("showSavedThemeSuites"))
-        assertFalse(readMenu.contains("llThemeTab"))
-    }
-
-    @Test
-    fun themeRailRemembersExplicitSavedCardSelectionForDuplicateSuites() {
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-        val suiteStore = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenuThemeSuite.kt").readText()
-
-        assertTrue(suiteStore.contains("ACTIVE_PREF_KEY"))
-        assertTrue(suiteStore.contains("fun explicitSavedIndex"))
-        assertTrue(suiteStore.contains("fun selectedSavedIndex"))
-        assertTrue(suiteStore.contains("it.createdAt == activeCreatedAt"))
-        assertTrue(readMenu.contains("ReadMenuThemeSuiteStore.selectedSavedIndex(context, savedSuites)"))
-        assertTrue(readMenu.contains("ReadMenuThemeSuiteStore.select(context, suite)"))
-    }
-
-    @Test
-    fun savedThemeIsNotOverwrittenWhenReaderControlsChange() {
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-        val persist = readMenu.substringAfter("fun persistActiveThemeSuiteChange()").substringBefore("private fun applyThemePreset")
-        assertFalse(persist.contains("ReadMenuThemeSuiteStore.updateActiveFromCurrent"))
-        assertTrue(persist.contains("workbench?.refresh()"))
-    }
-
-    @Test
-    fun themeRailLetsExplicitSavedThemeWinOverMatchingPreset() {
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-
-        assertTrue(readMenu.contains("val explicitSavedIndex = ReadMenuThemeSuiteStore.explicitSavedIndex(context, savedSuites)"))
-        assertTrue(readMenu.contains("val selectedPresetIndex = if (explicitSavedIndex == -1)"))
-        assertTrue(readMenu.contains("explicitSavedIndex != -1 -> explicitSavedIndex"))
-    }
-
-    @Test
-    fun savingThemeAlwaysCreatesNamedCard() {
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-        val suiteStore = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenuThemeSuite.kt").readText()
-
-        assertTrue(suiteStore.contains("fun save(context: Context, suite: ReadMenuThemeSuite)"))
-        assertTrue(suiteStore.contains("suites + suite"))
-        assertTrue(suiteStore.contains("takeLast(MAX_SUITES)"))
-        assertTrue(readMenu.contains("ReadMenuThemeSuiteStore.save(context, suite)"))
-        assertTrue(readMenu.contains("ReadMenuThemeSuiteStore.select(context, suite)"))
-        assertFalse(readMenu.contains("ReadMenuThemeSuiteStore.saveOrSelectExisting(context, suite)"))
-    }
-
-    @Test
-    fun savingThemeThatMatchesPresetStillCreatesCustomTheme() {
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-
-        assertFalse(readMenu.contains("themePresets.any { preset ->"))
-        assertFalse(readMenu.contains("ReadMenuThemeSuiteStore.clearSelection(context)\n                    updateThemePresetCards()\n                    return@okButton"))
-        assertTrue(readMenu.contains("ReadMenuThemeSuiteStore.save(context, suite)"))
-        assertTrue(readMenu.contains("context.toastOnUi(context.getString(R.string.read_menu_theme_saved, suite.name))"))
-        assertFalse(readMenu.contains("context.alert(R.string.read_menu_theme_save_current)"))
-    }
-
-    @Test
-    fun themePreviewCardsUseConsistentSampleTextForPresetAndSavedThemes() {
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-        val presetModel = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenuThemePreset.kt").readText()
-
-        assertTrue(presetModel.contains("DEFAULT_PREVIEW_TITLE"))
-        assertTrue(presetModel.contains("DEFAULT_PREVIEW_BODY"))
-        assertTrue(readMenu.contains("bindThemeCardPreviewText(card, preset.textColor)"))
-        assertTrue(readMenu.contains("bindThemeCardPreviewText(card, suite.textColor)"))
-        assertTrue(readMenu.contains("card.tvThemeCardTitle.text = ReadMenuThemePreset.DEFAULT_PREVIEW_TITLE"))
-        assertTrue(readMenu.contains("card.tvThemeCardBody.text = ReadMenuThemePreset.DEFAULT_PREVIEW_BODY"))
-        assertFalse(readMenu.contains("card.tvThemeCardTitle.text = suite.name"))
-        assertFalse(readMenu.contains("card.tvThemeCardBody.text = suite.summaryText(context)"))
-    }
-
-    @Test
-    fun savedThemeLongPressShowsTextOnlyRenameAndDeleteActions() {
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-        val suiteStore = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenuThemeSuite.kt").readText()
-
-        assertTrue(readMenu.contains("card.root.setOnLongClickListener"))
-        assertTrue(readMenu.contains("showThemeSuiteActions(suite)"))
-        assertTrue(readMenu.contains("private fun showThemeSuiteActions(suite: ReadMenuThemeSuite)"))
-        assertTrue(readMenu.contains("context.selector(suite.name, actions)"))
-        assertTrue(readMenu.contains("context.getString(R.string.read_menu_theme_rename)"))
-        assertTrue(readMenu.contains("context.getString(R.string.delete)"))
-        assertTrue(readMenu.contains("renameThemeSuite(suite)"))
-        assertTrue(readMenu.contains("deleteThemeSuite(suite)"))
-        assertFalse(readMenu.contains("selectedThemeActionPanel"))
-        assertFalse(readMenu.contains("showSelectedThemeActionPanel("))
-        assertFalse(readMenu.contains("themeActionButton("))
-        assertFalse(readMenu.contains("themeActionPanelBackground("))
-        assertFalse(readMenu.contains("R.drawable.ic_lucide_pencil"))
-        assertFalse(readMenu.contains("R.drawable.ic_lucide_trash_2"))
-        assertFalse(readMenu.contains("width = 96.dpToPx() + actionWidth"))
-        assertTrue(suiteStore.contains("fun delete"))
-        assertTrue(suiteStore.contains("filterNot { it.createdAt == suite.createdAt }"))
-    }
-
-    @Test
-    fun savedThemeRevealKeepsStandardCardWidthWithoutActionExtension() {
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-
-        assertTrue(readMenu.contains("val targetWidth = 96.dpToPx()"))
-        assertTrue(readMenu.contains("ValueAnimator.ofInt(0, targetWidth)"))
-        assertFalse(readMenu.contains("actionPanelWidth"))
-        assertFalse(readMenu.contains("ValueAnimator.ofInt(0, 42.dpToPx())"))
-    }
-
-    @Test
-    fun savedThemeCardsShowCustomBadgeButPresetAndCurrentCardsDoNot() {
-        val cardLayout = repoFile("app/src/main/res/layout/view_read_theme_card.xml").readText()
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-        val zhStrings = repoFile("app/src/main/res/values-zh/strings.xml").readText()
-
-        assertTrue(cardLayout.contains("@+id/tv_theme_card_badge"))
-        assertTrue(cardLayout.contains("@string/read_menu_theme_custom_badge"))
-        assertTrue(zhStrings.contains("<string name=\"read_menu_theme_custom_badge\">自定义</string>"))
-        assertTrue(readMenu.contains("private data class ThemeSuiteCard"))
-        assertTrue(readMenu.contains("val custom: Boolean"))
-        assertTrue(readMenu.contains("savedSuites.mapIndexed { savedIndex, suite ->"))
-        assertTrue(readMenu.contains("ThemeSuiteCard(suite, savedIndex == selectedSavedIndex, true)"))
-        assertFalse(readMenu.contains("ThemeSuiteCard(it, true, false)"))
-        assertTrue(readMenu.contains("card.tvThemeCardBadge.isVisible = false"))
-        assertTrue(readMenu.contains("card.tvThemeCardBadge.isVisible = custom"))
-    }
-
-    @Test
-    fun savingThemeRevealsCardBeforeAddCardAndScrollsRight() {
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-        val suiteStore = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenuThemeSuite.kt").readText()
-
-        assertTrue(readMenu.contains("llThemePresetRow.indexOfChild(themeCardAdd.root)"))
-        assertTrue(readMenu.contains("llThemePresetRow.addView(card.root, insertIndex)"))
-        assertTrue(readMenu.contains("ReadMenuThemeSuiteStore.captureDefaultPreset"))
-        assertTrue(readMenu.contains("finishThemeSuiteApplied(revealSuite = suite)"))
-        assertTrue(readMenu.contains("suite.applyToReader()"))
-        assertTrue(readMenu.contains("animateThemeSuiteCardReveal"))
-        assertTrue(readMenu.contains("val targetWidth = 96.dpToPx()"))
-        assertTrue(readMenu.contains("ValueAnimator.ofInt(0, targetWidth)"))
-        assertTrue(readMenu.contains("hsvThemePresets.smoothScrollTo(llThemePresetRow.width"))
-        assertTrue(suiteStore.contains("fun captureDefaultPreset(name: String, preset: ReadMenuThemePreset)"))
-        assertTrue(suiteStore.contains("ReadMenuThemeSuite.fromPreset(name, preset)"))
-        assertTrue(suiteStore.contains("fun fromPreset(name: String, preset: ReadMenuThemePreset): ReadMenuThemeSuite"))
-        assertFalse(readMenu.contains("ReadMenuThemeSuiteStore.captureCurrent(name)"))
-    }
-
-    @Test
-    fun savedThemeCardsCanBeRenamedByLongPress() {
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-        val suiteStore = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenuThemeSuite.kt").readText()
-        val defaultStrings = repoFile("app/src/main/res/values/strings.xml").readText()
-        val zhStrings = repoFile("app/src/main/res/values-zh/strings.xml").readText()
-
-        assertTrue(readMenu.contains("card.root.setOnLongClickListener"))
-        assertTrue(readMenu.contains("renameThemeSuite(suite)"))
-        assertTrue(readMenu.contains("ReadMenuThemeSuiteStore.rename(context, suite, name)"))
-        assertTrue(suiteStore.contains("fun rename(context: Context, suite: ReadMenuThemeSuite, name: String)"))
-        assertTrue(defaultStrings.contains("read_menu_theme_rename"))
-        assertTrue(zhStrings.contains("read_menu_theme_rename"))
+    fun themeLibrarySupportsApplyRenameDuplicateExportAndDelete() {
+        val library = readerSource("ReadMenuWorkbench").substringAfter("private fun buildThemeLibrary(")
+            .substringBefore("private fun buildSettings(")
+        assertTrue(library.contains("suite.applyToReader()"))
+        assertTrue(library.contains("ReadMenuThemeSuiteStore.rename"))
+        assertTrue(library.contains("suite.copy("))
+        assertTrue(library.contains("Intent.ACTION_SEND"))
+        assertTrue(library.contains("ReadMenuThemeSuiteStore.delete"))
     }
 
     @Test
     fun savedThemeSuiteCapturesFullReaderLayoutFontAndTipSettings() {
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
         val suiteStore = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenuThemeSuite.kt").readText()
 
         listOf(
@@ -2146,35 +1248,6 @@ class TestReadMenuLayout {
         assertTrue(suiteStore.contains("ReadBookConfig.systemTypeface = systemTypeface"))
         assertTrue(suiteStore.contains("ReadTipConfig.headerMode = headerMode"))
         assertTrue(suiteStore.contains("ReadTipConfig.footerMode = footerMode"))
-        assertTrue(readMenu.contains("private fun setSystemFont(systemTypeface: Int)"))
-        assertTrue(readMenu.substringAfter("private fun setSystemFont").substringBefore("private fun setBuiltInFont")
-            .contains("persistActiveThemeSuiteChange()"))
-        assertTrue(readMenu.substringAfter("private fun setLayoutBodyPadding").substringBefore("private fun setLayoutTitleSize")
-            .contains("persistActiveThemeSuiteChange()"))
-        assertTrue(readMenu.substringAfter("private fun setLayoutTitleMode").substringBefore("private fun setLayoutTipPadding")
-            .contains("persistActiveThemeSuiteChange()"))
-        assertTrue(readMenu.substringAfter("private fun setHeaderDisplayMode").substringBefore("private fun setFooterDisplayMode")
-            .contains("persistActiveThemeSuiteChange()"))
-        assertTrue(readMenu.substringAfter("private fun setFooterDividerVisible").substringBefore("private fun bindBackgroundSeek")
-            .contains("persistActiveThemeSuiteChange()"))
-    }
-
-    @Test
-    fun themeAddCardUsesCenteredLargePlusWithoutPreviewSummary() {
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-
-        assertTrue(readMenu.contains("card.tvThemeCardBody.isGone = true"))
-        assertTrue(readMenu.contains("card.tvThemeCardTitle.gravity = Gravity.CENTER"))
-        assertTrue(readMenu.contains("card.tvThemeCardTitle.textSize = 28f"))
-        assertFalse(readMenu.contains("card.tvThemeCardBody.setText(R.string.read_menu_theme_add_summary)"))
-    }
-
-    @Test
-    fun customFontAddCardUsesSameCenteredPlusStyleAsThemeAddCard() {
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-
-        assertTrue(readMenu.contains("bindFontAddCard(card)"))
-        assertFalse(readMenu.contains("card.tvThemeCardBody.setText(R.string.read_style_font_custom)"))
     }
 
     @Test
@@ -2244,64 +1317,6 @@ class TestReadMenuLayout {
     }
 
     @Test
-    fun fontCardsUseTallerPreviewSizingThanThemeCards() {
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-
-        assertTrue(readMenu.contains("height = 82.dpToPx()"))
-    }
-
-    @Test
-    fun fontControlsBelongToLayoutPanelOnly() {
-        val layout = readMenuLayout()
-        val layoutPanel = layout.elementById("panel_layout")
-        val themePanel = layout.elementById("panel_theme")
-        val previewHost = layout.elementById("layout_margin_adjust_preview_host")
-        val fontRow = layout.elementById("ll_font_sample_row")
-        val textStyleControls = listOf(
-            "seek_theme_font_weight",
-            "seek_theme_text_size"
-        ).map { id -> layout.elementById(id) }
-
-        assertTrue(fontRow.hasAncestor(layoutPanel))
-        assertFalse(fontRow.hasAncestor(themePanel))
-        textStyleControls.forEach { control ->
-            assertTrue(control.hasAncestor(previewHost))
-            assertFalse(control.hasAncestor(themePanel))
-        }
-    }
-
-    @Test
-    fun layoutPanelKeepsSpacingAndStyleControlsInSingleLayoutView() {
-        val layout = readMenuLayout()
-        val layoutPanel = layout.elementById("panel_layout")
-        val layoutScroll = layout.elementById("panel_layout_scroll")
-        val spacingPanel = layout.elementById("panel_layout_spacing")
-        val fontPanel = layout.elementById("panel_layout_font")
-        val stylePanel = layout.elementById("panel_layout_style")
-        val marginEntries = listOf(
-            "layout_text_style_entry",
-            "layout_margin_entry_body",
-            "layout_margin_entry_title",
-            "layout_margin_entry_header",
-            "layout_margin_entry_footer"
-        ).map { id -> layout.elementById(id) }
-
-        assertTrue(spacingPanel.hasAncestor(layoutPanel))
-        assertTrue(spacingPanel.hasAncestor(layoutScroll))
-        assertEquals("", spacingPanel.androidAttr("visibility"))
-        assertEquals("", fontPanel.androidAttr("visibility"))
-        assertTrue(stylePanel.hasAncestor(layoutPanel))
-        assertTrue(stylePanel.hasAncestor(layoutScroll))
-        assertEquals("", stylePanel.androidAttr("visibility"))
-        marginEntries.forEach { entry ->
-            assertTrue(entry.hasAncestor(spacingPanel))
-            assertEquals("44dp", entry.androidAttr("layout_height"))
-        }
-        assertEquals("14sp", layout.elementById("tv_layout_text_style_entry").androidAttr("textSize"))
-        assertEquals("13sp", layout.elementById("tv_layout_text_style_entry_value").androidAttr("textSize"))
-    }
-
-    @Test
     fun readTipDefaultsPutChapterTitleAndPercentInFooter() {
         val readBookConfig = repoFile("app/src/main/java/io/wanjuan/app/help/config/ReadBookConfig.kt").readText()
         val bundledConfig = repoFile("app/src/main/assets/defaultData/readConfig.json").readText()
@@ -2322,148 +1337,77 @@ class TestReadMenuLayout {
     }
 
     @Test
-    fun headerTipItemsCanBeCustomizedFromCurrentReadMenu() {
-        val layout = readMenuLayout()
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-        val headerControls = layout.elementById("layout_tip_header_controls")
-
-        assertTrue(layout.elementById("layout_header_tip_items").hasAncestor(headerControls))
-        assertEquals(
-            "@string/read_menu_header_items",
-            layout.elementById("tv_layout_header_tip_items_title").androidAttr("text")
-        )
-        listOf(
-            "ll_layout_header_tip_left",
-            "ll_layout_header_tip_middle",
-            "ll_layout_header_tip_right",
-            "tv_layout_header_tip_left_value",
-            "tv_layout_header_tip_middle_value",
-            "tv_layout_header_tip_right_value"
-        ).forEach { id ->
-            assertTrue(layout.elementById(id).hasAncestor(layout.elementById("layout_header_tip_items")))
+    fun headerAndFooterShareTheReaderControlsAndKeepIndependentValues() {
+        val editor = readerSource("ReaderLayoutEditor")
+        val layout = editorLayout()
+        assertTrue(editor.contains("Ui.segments(modeOptions"))
+        assertTrue(editor.contains("Ui.tintSwitch(showDivider)"))
+        assertTrue(editor.contains("Ui.styleSlider(slider)"))
+        assertTrue(layout.hasElementById("tip_slots"))
+        assertTrue(layout.hasElementById("show_divider"))
+        for (area in listOf("Header", "Footer")) {
+            for (position in listOf("Left", "Middle", "Right")) {
+                assertTrue(editor.contains("ReadTipConfig::tip$area$position"))
+            }
+            assertTrue(editor.contains("ReadBookConfig::show${area}Line"))
         }
-        assertTrue(readMenu.contains("showHeaderTipItemSelector"))
-        assertTrue(readMenu.contains("ReadTipConfig.tipHeaderLeft = value"))
-        assertTrue(readMenu.contains("ReadTipConfig.tipHeaderMiddle = value"))
-        assertTrue(readMenu.contains("ReadTipConfig.tipHeaderRight = value"))
-        assertTrue(readMenu.contains("postEvent(EventBus.UP_CONFIG, arrayListOf(2, 6))"))
+        assertTrue(editor.contains("postEvent(EventBus.UP_CONFIG, arrayListOf(2, 6))"))
     }
 
     @Test
-    fun footerTipItemsCanBeCustomizedFromCurrentReadMenu() {
-        val layout = readMenuLayout()
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-        val footerControls = layout.elementById("layout_tip_footer_controls")
-
-        assertTrue(layout.elementById("layout_footer_tip_items").hasAncestor(footerControls))
-        assertEquals(
-            "@string/read_menu_footer_items",
-            layout.elementById("tv_layout_footer_tip_items_title").androidAttr("text")
-        )
-        listOf(
-            "ll_layout_footer_tip_left",
-            "ll_layout_footer_tip_middle",
-            "ll_layout_footer_tip_right",
-            "tv_layout_footer_tip_left_value",
-            "tv_layout_footer_tip_middle_value",
-            "tv_layout_footer_tip_right_value"
-        ).forEach { id ->
-            assertTrue(layout.elementById(id).hasAncestor(layout.elementById("layout_footer_tip_items")))
+    fun theLayoutEditorHasOnePreviewAndPreciseValueInputs() {
+        val editor = editorLayout()
+        val preview = editor.elementById("layout_margin_adjust_preview")
+        assertTrue(preview.hasAncestor(editor.elementById("layout_margin_adjust_preview_host")))
+        for (input in listOf("top_spacing", "bottom_spacing", "left_spacing", "right_spacing", "title_size")) {
+            assertEquals("@layout/view_reader_margin_slider", editor.elementById(input).getAttribute("layout"))
         }
-        assertTrue(readMenu.contains("ReadTipConfig.tipFooterLeft = value"))
-        assertTrue(readMenu.contains("ReadTipConfig.tipFooterMiddle = value"))
-        assertTrue(readMenu.contains("ReadTipConfig.tipFooterRight = value"))
-        assertTrue(readMenu.contains("postEvent(EventBus.UP_CONFIG, arrayListOf(2, 6))"))
+        val control = parseXml(repoFile("app/src/main/res/layout/view_reader_margin_slider.xml"))
+        assertEquals("SeekBar", control.elementById("slider").tagName)
+        assertEquals("true", control.elementById("value").androidAttr("clickable"))
+        assertTrue(readerSource("ReaderLayoutEditor").contains("NumberPickerDialog("))
     }
 
     @Test
-    fun layoutPanelUsesCompactReferenceSizing() {
-        val layout = readMenuLayout()
-
-        assertEquals("18sp", layout.elementById("tv_panel_layout_title").androidAttr("textSize"))
-        assertEquals("14sp", layout.elementById("tv_layout_letter_spacing_label").androidAttr("textSize"))
-        assertEquals("14sp", layout.elementById("tv_layout_padding_top_label").androidAttr("textSize"))
-    }
-
-    @Test
-    fun titleMarginAdjustPopupStacksControlsAwayFromPreview() {
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-
-        assertTrue(readMenu.contains("val useTitleStackLayout = showTitleMode"))
-        assertTrue(readMenu.contains("syncLayoutMarginSpinboxLayout(showHorizontal, useTitleStackLayout)"))
-        assertTrue(readMenu.contains("private fun syncLayoutMarginSpinboxLayout(\n        useBodyCrossLayout: Boolean,\n        useTitleStackLayout: Boolean\n    )"))
-        assertTrue(readMenu.contains("topToBottom = R.id.layout_margin_spinbox_top"))
-        assertTrue(readMenu.contains("layoutMarginTitleSize.updateLayoutParams<ConstraintLayout.LayoutParams>"))
-        assertTrue(readMenu.contains("topToBottom = R.id.layout_margin_adjust_preview"))
-        assertTrue(readMenu.contains("llLayoutMarginTitleMode.updateLayoutParams<ConstraintLayout.LayoutParams>"))
-    }
-
-    @Test
-    fun bodyMarginAdjustPopupReflowsFourSpinboxesAroundPreview() {
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-
-        assertTrue(readMenu.contains("syncLayoutMarginSpinboxLayout(showHorizontal, useTitleStackLayout)"))
-        assertTrue(readMenu.contains("useBodyCrossLayout: Boolean"))
-        assertTrue(readMenu.contains("useTitleStackLayout: Boolean"))
-        assertTrue(readMenu.contains("layoutMarginSpinboxTop.updateLayoutParams<ConstraintLayout.LayoutParams>"))
-        assertTrue(readMenu.contains("bottomToTop = R.id.layout_margin_adjust_preview"))
-        assertTrue(readMenu.contains("layoutMarginSpinboxBottom.updateLayoutParams<ConstraintLayout.LayoutParams>"))
-        assertTrue(readMenu.contains("topToBottom = R.id.layout_margin_adjust_preview"))
-        assertTrue(readMenu.contains("layoutMarginSpinboxLeft.updateLayoutParams<ConstraintLayout.LayoutParams>"))
-        assertTrue(readMenu.contains("endToStart = R.id.layout_margin_adjust_preview"))
-        assertTrue(readMenu.contains("layoutMarginSpinboxRight.updateLayoutParams<ConstraintLayout.LayoutParams>"))
-        assertTrue(readMenu.contains("startToEnd = R.id.layout_margin_adjust_preview"))
-    }
-
-    @Test
-    fun layoutAdjustOverlayUsesBottomTabFrostedGlassRecipe() {
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-
-        assertTrue(readMenu.contains("layoutAdjustGlassShell(glassLevel, cornerRadius)"))
-        assertTrue(readMenu.contains("layoutAdjustGlassFallbackShell(glassLevel, cornerRadius)"))
-        assertTrue(readMenu.contains("return readBottomTabGlassShell(glassLevel, cornerRadius)"))
-        assertTrue(readMenu.contains("return readBottomTabGlassFallbackShell(glassLevel, cornerRadius)"))
-        assertTrue(readMenu.contains("refractionHeight = (12f + glassLevel * 10f).dpToPx()"))
-        assertTrue(readMenu.contains("refractionOffset = (36f + glassLevel * 18f).dpToPx()"))
-        assertTrue(readMenu.contains("blurRadius = (3f + glassLevel * 5f).dpToPx()"))
-        assertTrue(readMenu.contains("tintAlpha = bottomTabGlassTintAlpha(glassLevel)"))
-        assertFalse(
-            Regex("""private fun bottomTabGlassShell\(glassLevel: Float\): GradientDrawable \{\s*return layoutAdjustGlassShell""")
-                .containsMatchIn(readMenu)
-        )
+    fun toolbarAndLayoutEditorUseTheSameGlassRecipe() {
+        for (name in listOf("ReadMenu", "MangaMenu")) {
+            val source = readerSource(name)
+            assertTrue(source.contains("ReaderGlassLayer("))
+            assertTrue(source.contains("topGlass.configureToolbar("))
+        }
+        for (name in listOf("ReaderGlassStyle", "ReaderLayoutEditor")) {
+            val source = readerSource(name)
+            assertTrue(source.contains("ReaderGlassStyle.shell("))
+            assertTrue(source.contains("ReaderGlassStyle.fallbackShell("))
+        }
     }
 
     @Test
     fun layoutAdjustOverlayCapturesBlurredBackdropBeforeShowingPanel() {
-        val layout = readMenuLayout()
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
+        val layout = editorLayout()
+        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReaderLayoutEditor.kt").readText()
         val panel = layout.elementById("layout_margin_adjust_panel")
         val blurBackdrop = layout.elementById("layout_margin_adjust_blur_backdrop")
         val glassView = layout.elementById("layout_margin_adjust_glass_view")
 
         assertTrue(blurBackdrop.hasAncestor(panel))
         assertEquals("ImageView", blurBackdrop.tagName)
-        assertEquals("0dp", blurBackdrop.androidAttr("layout_height"))
+        assertEquals("match_parent", blurBackdrop.androidAttr("layout_height"))
         assertTrue(blurBackdrop.isBefore(glassView))
         assertTrue(readMenu.contains("captureLayoutAdjustBackdrop()"))
         assertTrue(readMenu.contains("updateLayoutAdjustBlurBackdrop()"))
-        assertTrue(readMenu.contains("clearLayoutAdjustBackdrop()"))
+        assertTrue(readMenu.contains("releaseBackdrop()"))
         assertTrue(readMenu.contains("layoutMarginAdjustBlurBackdrop.setImageBitmap"))
     }
 
     @Test
-    fun fontWeightChangesApplyOnceOnSeekStopAndBuiltInFontsAreCached() {
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-        val chapterProvider = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/page/provider/ChapterProvider.kt").readText()
-        val weightListener = readMenu.substringAfter("seekThemeFontWeight.setOnSeekBarChangeListener")
-            .substringBefore("seekThemeTextSize.setOnSeekBarChangeListener")
-
-        assertFalse(weightListener.contains("if (fromUser) setFontWeight(progress)"))
-        assertTrue(weightListener.contains("override fun onStopTrackingTouch(seekBar: SeekBar)"))
-        assertTrue(weightListener.contains("setFontWeight(seekBar.progress)"))
-        assertTrue(chapterProvider.contains("builtInTypefaceCache"))
-        assertTrue(chapterProvider.contains("private fun builtInTypeface(assetPath: String): Typeface"))
-        assertTrue(chapterProvider.contains("BuiltInReadFonts.targetWeight"))
+    fun textColorPickerWorksWithoutInflatingTheLayoutEditor() {
+        val host = readerSource("ReadMenu")
+        val picker = host.substringAfter("private fun pickTextColor(").substringBefore("private fun openWorkbenchAdvanced")
+        assertTrue(picker.contains("ColorPickerDialog.newBuilder()"))
+        assertTrue(picker.contains("setDialogId(TEXT_COLOR)"))
+        assertFalse(picker.contains("layoutEditor"))
+        assertTrue(host.contains("ReadMenuWorkbench.Advanced.TEXT_COLOR -> pickTextColor()"))
     }
 
     @Test
@@ -2498,50 +1442,6 @@ class TestReadMenuLayout {
     }
 
     @Test
-    fun expandedPanelHeightAdaptsToContentBeforeCapping() {
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-
-        assertTrue(readMenu.contains("applyAdaptivePanelHeight"))
-        assertFalse(readMenu.contains("val targetHeight = if (tab == BottomTab.Layout || tab == BottomTab.Theme)"))
-    }
-
-    @Test
-    fun expandedPanelDoesNotInsetScrollbarsWithBackgroundPadding() {
-        val panelBackground = drawableRoot("bg_read_menu_panel")
-
-        assertEquals("", panelBackground.elementByName("padding")?.androidAttr("right").orEmpty())
-    }
-
-    @Test
-    fun themeCardsUseCompactPreviewSizing() {
-        val cardLayout = parseXml(
-            findRepoFile("app/src/main/res/layout/view_read_theme_card.xml")
-                ?: findRepoFile("src/main/res/layout/view_read_theme_card.xml")
-                ?: error("view_read_theme_card.xml not found")
-        )
-
-        assertEquals("70dp", cardLayout.elementById("theme_card_preview").androidAttr("layout_height"))
-    }
-
-    @Test
-    fun themePresetCardsFitThreeFullItemsOnPhoneWidth() {
-        val layout = readMenuLayout()
-        val card = layout.elementById("theme_card_follow_system")
-
-        assertEquals("96dp", card.androidAttr("layout_width"))
-    }
-
-    @Test
-    fun themePanelUsesCompactReferenceSizing() {
-        val layout = readMenuLayout()
-
-        assertEquals("18sp", layout.elementById("tv_panel_theme_title").androidAttr("textSize"))
-        assertEquals("14sp", layout.elementById("tv_theme_font_weight_label").androidAttr("textSize"))
-        assertEquals("40dp", layout.elementById("seek_theme_font_weight").androidAttr("layout_height"))
-        assertEquals("40dp", layout.elementById("seek_theme_text_size").androidAttr("layout_height"))
-    }
-
-    @Test
     fun legacyReadStyleSheetIsNotReachableFromReaderMenu() {
         val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
         val readActivity = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadBookActivity.kt").readText()
@@ -2573,6 +1473,12 @@ class TestReadMenuLayout {
         )
     }
 
+    private fun readerSource(name: String): String =
+        repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/$name.kt").readText()
+
+    private fun editorLayout(): Element =
+        parseXml(repoFile("app/src/main/res/layout/view_reader_layout_editor.xml"))
+
     private fun readMenuLayout(): Element {
         val file = findRepoFile("app/src/main/res/layout/view_read_menu.xml")
             ?: findRepoFile("src/main/res/layout/view_read_menu.xml")
@@ -2597,14 +1503,6 @@ class TestReadMenuLayout {
         return parseXml(file)
     }
 
-    private fun drawableRoot(name: String): Element {
-        val file = findRepoFile("app/src/main/res/drawable/$name.xml")
-            ?: findRepoFile("src/main/res/drawable/$name.xml")
-            ?: error("$name.xml not found")
-
-        return parseXml(file)
-    }
-
     private fun parseXml(file: File): Element {
         return DocumentBuilderFactory.newInstance().apply {
             isNamespaceAware = true
@@ -2623,6 +1521,9 @@ class TestReadMenuLayout {
             .firstOrNull { it.exists() }
             ?: File(relativePath)
     }
+
+    private fun Element.hasElementById(id: String) =
+        runCatching { elementById(id) }.isSuccess
 
     private fun Element.elementById(id: String): Element {
         if (androidAttr("id") == "@+id/$id" || androidAttr("id") == "@id/$id") {
@@ -2650,17 +1551,6 @@ class TestReadMenuLayout {
             }
         }
         error("Element with tag $tag not found")
-    }
-
-    private fun Element.elementByName(name: String): Element? {
-        val children = childNodes
-        for (index in 0 until children.length) {
-            val child = children.item(index)
-            if (child is Element && child.tagName == name) {
-                return child
-            }
-        }
-        return null
     }
 
     private fun Element.childElements(name: String): List<Element> {
@@ -2774,12 +1664,6 @@ class TestReadMenuLayout {
         ).forEach { oldValue ->
             assertFalse("Old non-bookshelf glass recipe value is still present: $oldValue", source.contains(oldValue))
         }
-    }
-
-    private fun String.camelCaseBindingName(): String {
-        return split('_').mapIndexed { index, segment ->
-            if (index == 0) segment else segment.replaceFirstChar { it.uppercase() }
-        }.joinToString("")
     }
 
     private companion object {

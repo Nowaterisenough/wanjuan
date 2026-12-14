@@ -56,10 +56,6 @@
         <item>平板/橫向雙页</item>
     </string-array>
 
-    <string-array name="progress_bar_behavior_title">
-        <item>調整本章頁數</item>
-        <item>調整章節位置</item>
-    </string-array>
 
     <string-array name="icon_names">
         <item>iconMain</item>
@@ -99,11 +95,6 @@
         <item>時間及電量%</item>
     </string-array>
 
-    <string-array name="text_font_weight">
-        <item>正常</item>
-        <item>粗體</item>
-        <item>細體</item>
-    </string-array>
 
     <string-array name="language">
         <item>跟隨系統</item>

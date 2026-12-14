@@ -1,0 +1,214 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/layout_margin_adjust_overlay"
+    android:layout_width="match_parent"
+    android:layout_height="0dp"
+    android:clickable="true"
+    android:focusable="true"
+    android:paddingStart="10dp"
+    android:paddingTop="8dp"
+    android:paddingEnd="10dp"
+    android:paddingBottom="8dp"
+    android:visibility="gone">
+
+    <FrameLayout
+        android:id="@+id/layout_margin_adjust_panel"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:clickable="true"
+        android:clipChildren="true"
+        android:clipToOutline="true"
+        android:clipToPadding="true">
+
+        <ImageView
+            android:id="@+id/layout_margin_adjust_blur_backdrop"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clickable="false"
+            android:focusable="false"
+            android:scaleType="fitXY" />
+
+        <com.qmdeve.liquidglass.widget.LiquidGlassView
+            android:id="@+id/layout_margin_adjust_glass_view"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clickable="false"
+            android:focusable="false" />
+
+        <View
+            android:id="@+id/layout_margin_adjust_shell_overlay"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clickable="false"
+            android:focusable="false" />
+
+        <LinearLayout
+            android:id="@+id/layout_margin_adjust_content"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <View
+                android:id="@+id/handle"
+                android:layout_width="24dp"
+                android:layout_height="3dp"
+                android:layout_gravity="center_horizontal"
+                android:layout_marginTop="9dp" />
+
+            <LinearLayout
+                android:id="@+id/editor_header"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:gravity="center_vertical"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp">
+
+                <ImageButton
+                    android:id="@+id/editor_back"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/back"
+                    android:src="@drawable/ic_lucide_chevron_left" />
+
+                <TextView
+                    android:id="@+id/tv_layout_margin_adjust_title"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:includeFontPadding="false"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <ImageButton
+                    android:id="@+id/btn_layout_margin_adjust_close"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/collapse"
+                    android:src="@drawable/ic_lucide_chevron_down" />
+            </LinearLayout>
+
+            <ScrollView
+                android:id="@+id/editor_scroll"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:overScrollMode="ifContentScrolls">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingStart="16dp"
+                    android:paddingTop="4dp"
+                    android:paddingEnd="16dp"
+                    android:paddingBottom="10dp">
+
+                    <LinearLayout
+                        android:id="@+id/mode_row"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical">
+
+                        <TextView
+                            android:id="@+id/mode_label"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:includeFontPadding="false"
+                            android:textSize="14sp" />
+
+                        <LinearLayout
+                            android:id="@+id/mode_options"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="2"
+                            android:gravity="center_vertical" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/tip_slots"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:layout_marginBottom="6dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal" />
+
+                    <View
+                        android:id="@+id/top_rule"
+                        android:layout_width="match_parent"
+                        android:layout_height="1px" />
+
+                    <LinearLayout
+                        android:id="@+id/layout_margin_adjust_preview_host"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingVertical="6dp">
+
+                        <io.wanjuan.app.ui.book.read.ReadMarginPreviewView
+                            android:id="@+id/layout_margin_adjust_preview"
+                            android:layout_width="0dp"
+                            android:layout_height="120dp"
+                            android:layout_marginEnd="18dp"
+                            android:layout_weight="1"
+                            android:importantForAccessibility="no" />
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="2.8"
+                            android:orientation="vertical">
+
+                            <include android:id="@+id/top_spacing" layout="@layout/view_reader_margin_slider" />
+                            <include android:id="@+id/bottom_spacing" layout="@layout/view_reader_margin_slider" />
+                            <include android:id="@+id/left_spacing" layout="@layout/view_reader_margin_slider" />
+                            <include android:id="@+id/right_spacing" layout="@layout/view_reader_margin_slider" />
+                            <include android:id="@+id/title_size" layout="@layout/view_reader_margin_slider" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/layout_tip_controls"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical">
+
+                        <View
+                            android:id="@+id/bottom_rule"
+                            android:layout_width="match_parent"
+                            android:layout_height="1px" />
+
+                        <LinearLayout
+                            android:id="@+id/divider_row"
+                            android:layout_width="match_parent"
+                            android:layout_height="44dp"
+                            android:gravity="center_vertical">
+
+                            <TextView
+                                android:id="@+id/divider_label"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:includeFontPadding="false"
+                                android:text="@string/read_menu_divider"
+                                android:textSize="14sp" />
+
+                            <androidx.appcompat.widget.SwitchCompat
+                                android:id="@+id/show_divider"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:contentDescription="@string/read_menu_divider" />
+                        </LinearLayout>
+
+                        <include android:id="@+id/tip_text_color" layout="@layout/view_reader_tip_color" />
+                        <include android:id="@+id/tip_divider_color" layout="@layout/view_reader_tip_color" />
+                    </LinearLayout>
+                </LinearLayout>
+            </ScrollView>
+        </LinearLayout>
+    </FrameLayout>
+</FrameLayout>

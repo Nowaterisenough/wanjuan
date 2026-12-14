@@ -4,14 +4,10 @@ import android.content.Context
 import android.graphics.Color
 import androidx.annotation.Keep
 import com.google.gson.JsonParser
-import io.wanjuan.app.R
-import io.wanjuan.app.constant.PageAnim
-import io.wanjuan.app.help.config.AppConfig
 import io.wanjuan.app.help.config.ReadBookConfig
 import io.wanjuan.app.help.config.ReadTipConfig
 import io.wanjuan.app.model.ReadBook
 import io.wanjuan.app.utils.GSON
-import io.wanjuan.app.utils.fromJsonArray
 import io.wanjuan.app.utils.getPrefString
 import io.wanjuan.app.utils.putPrefString
 import kotlin.math.abs
@@ -112,15 +108,6 @@ data class ReadMenuThemeSuite(
                 pageAnimationSpeed == other.pageAnimationSpeed))
     }
 
-    fun summaryText(context: Context): String {
-        return context.getString(
-            R.string.read_menu_theme_suite_summary,
-            context.getString(R.string.read_menu_theme_layout_custom, textSize),
-            context.getString(pageTurnLabelRes()),
-            backgroundLabel(context)
-        )
-    }
-
     fun applyToReader() {
         if (includeBackground != false) {
             ReadBookConfig.durConfig.setCurBg(bgType, bgValue)
@@ -168,25 +155,6 @@ data class ReadMenuThemeSuite(
             ReadBookConfig.animationSpeed = pageAnimationSpeed
         }
         ReadBookConfig.save()
-    }
-
-    private fun pageTurnLabelRes(): Int {
-        return when (pageAnim) {
-            PageAnim.linkedCoverPageAnim -> R.string.page_anim_linked_cover
-            PageAnim.slidePageAnim -> R.string.page_anim_slide
-            PageAnim.simulationPageAnim -> R.string.page_anim_simulation
-            PageAnim.scrollPageAnim -> R.string.page_anim_scroll
-            PageAnim.noAnim -> R.string.page_anim_none
-            else -> R.string.page_anim_cover
-        }
-    }
-
-    private fun backgroundLabel(context: Context): String {
-        return when (bgType) {
-            0 -> context.getString(R.string.read_menu_theme_bg_color)
-            1 -> bgValue.substringBeforeLast(".")
-            else -> context.getString(R.string.read_menu_theme_bg_custom)
-        }
     }
 
     companion object {
@@ -292,7 +260,6 @@ data class ReadMenuThemeSuite(
 
 object ReadMenuThemeSuiteStore {
     private const val PREF_KEY = "readMenuThemeSuites"
-    private const val ACTIVE_PREF_KEY = "readMenuThemeActiveSuiteCreatedAt"
     private const val MAX_SUITES = 12
 
     fun load(context: Context): List<ReadMenuThemeSuite> {
@@ -323,7 +290,7 @@ object ReadMenuThemeSuiteStore {
         if (previous.isNotBlank() && context.getPrefString("${PREF_KEY}Backup").isNullOrBlank()) {
             context.putPrefString("${PREF_KEY}Backup", previous)
         }
-        val suites = load(context)
+        val suites = if (previous.isBlank()) emptyList() else decode(previous)
         val updatedSuites = if (suites.any { it.createdAt == suite.createdAt }) {
             suites.map {
                 if (it.createdAt == suite.createdAt) suite else it
@@ -347,70 +314,8 @@ object ReadMenuThemeSuiteStore {
         return renamed
     }
 
-    fun matchingSuite(context: Context, suite: ReadMenuThemeSuite): ReadMenuThemeSuite? {
-        return load(context).firstOrNull { it.matches(suite) }
-    }
-
-    fun saveOrSelectExisting(context: Context, suite: ReadMenuThemeSuite): ReadMenuThemeSuite {
-        val existing = matchingSuite(context, suite)
-        return if (existing != null) {
-            select(context, existing)
-            existing
-        } else {
-            save(context, suite)
-            select(context, suite)
-            suite
-        }
-    }
-
-    fun select(context: Context, suite: ReadMenuThemeSuite) {
-        context.putPrefString(ACTIVE_PREF_KEY, suite.createdAt.toString())
-    }
-
-    fun clearSelection(context: Context) {
-        context.putPrefString(ACTIVE_PREF_KEY, "")
-    }
-
-    fun updateActiveFromCurrent(context: Context): Boolean {
-        val activeCreatedAt = context.getPrefString(ACTIVE_PREF_KEY)
-            .orEmpty()
-            .toLongOrNull()
-            ?: return false
-        val suites = load(context)
-        val active = suites.firstOrNull { it.createdAt == activeCreatedAt } ?: return false
-        val updated = captureCurrent(active.name).copy(createdAt = active.createdAt)
-        val updatedSuites = suites.map { suite ->
-            if (suite.createdAt == active.createdAt) updated else suite
-        }
-        context.putPrefString(PREF_KEY, GSON.toJson(updatedSuites))
-        select(context, updated)
-        return true
-    }
-
-    fun explicitSavedIndex(context: Context, suites: List<ReadMenuThemeSuite>): Int {
-        val activeCreatedAt = context.getPrefString(ACTIVE_PREF_KEY).orEmpty().toLongOrNull()
-        return suites.indexOfFirst {
-            it.createdAt == activeCreatedAt && it.matchesCurrentTheme()
-        }
-    }
-
-    fun selectedSavedIndex(context: Context, suites: List<ReadMenuThemeSuite>): Int {
-        val activeIndex = explicitSavedIndex(context, suites)
-        return activeIndex.takeIf { it != -1 }
-            ?: suites.indexOfFirst { it.matchesCurrentTheme() }
-    }
-
     fun delete(context: Context, suite: ReadMenuThemeSuite) {
         val suites = load(context).filterNot { it.createdAt == suite.createdAt }
         context.putPrefString(PREF_KEY, GSON.toJson(suites))
-        clearSelection(context)
-    }
-
-    fun captureCurrent(name: String): ReadMenuThemeSuite {
-        return ReadMenuThemeSuite.captureCurrent(name)
-    }
-
-    fun captureDefaultPreset(name: String, preset: ReadMenuThemePreset): ReadMenuThemeSuite {
-        return ReadMenuThemeSuite.fromPreset(name, preset)
     }
 }

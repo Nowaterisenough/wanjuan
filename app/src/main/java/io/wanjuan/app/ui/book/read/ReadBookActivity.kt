@@ -78,14 +78,12 @@ import io.wanjuan.app.ui.book.bookmark.BookmarkDialog
 import io.wanjuan.app.ui.book.changesource.ChangeBookSourceDialog
 import io.wanjuan.app.ui.book.changesource.ChangeChapterSourceDialog
 import io.wanjuan.app.ui.book.info.BookInfoActivity
-import io.wanjuan.app.ui.book.read.config.AutoReadDialog
 import io.wanjuan.app.ui.book.read.config.BgTextConfigDialog.Companion.BG_COLOR
 import io.wanjuan.app.ui.book.read.config.BgTextConfigDialog.Companion.TEXT_ACCENT_COLOR
 import io.wanjuan.app.ui.book.read.config.BgTextConfigDialog.Companion.TEXT_COLOR
 import io.wanjuan.app.ui.book.read.config.ParagraphRuleManageActivity
-import io.wanjuan.app.ui.book.read.config.ReadAloudDialog
-import io.wanjuan.app.ui.book.read.config.TipConfigDialog.Companion.TIP_COLOR
-import io.wanjuan.app.ui.book.read.config.TipConfigDialog.Companion.TIP_DIVIDER_COLOR
+import io.wanjuan.app.ui.book.read.ReaderLayoutEditor.Companion.TIP_COLOR
+import io.wanjuan.app.ui.book.read.ReaderLayoutEditor.Companion.TIP_DIVIDER_COLOR
 import io.wanjuan.app.ui.book.read.page.ContentTextView
 import io.wanjuan.app.ui.book.read.page.ReadView
 import io.wanjuan.app.ui.book.read.page.delegate.ScrollPageDelegate
@@ -116,7 +114,6 @@ import io.wanjuan.app.utils.LogUtils
 import io.wanjuan.app.utils.NetworkUtils
 import io.wanjuan.app.utils.StartActivityContract
 import io.wanjuan.app.utils.buildMainHandler
-import io.wanjuan.app.utils.dismissDialogFragment
 import io.wanjuan.app.utils.dpToPx
 import io.wanjuan.app.utils.setLightStatusBar
 import io.wanjuan.app.utils.ColorUtils
@@ -167,12 +164,10 @@ class ReadBookActivity : BaseReadBookActivity(),
     MenuItem.OnMenuItemClickListener,
     ReadMenu.CallBack,
     SearchMenu.CallBack,
-    ReadAloudDialog.CallBack,
     FontSelectDialog.CallBack,
     ChangeBookSourceDialog.CallBack,
     ChangeChapterSourceDialog.CallBack,
     ReadBook.CallBack,
-    AutoReadDialog.CallBack,
     TxtTocRuleDialog.CallBack,
     ColorPickerDialogListener,
     LayoutProgressListener {
@@ -1485,13 +1480,6 @@ class ReadBookActivity : BaseReadBookActivity(),
     }
 
     /**
-     * 鏄剧ず鏈楄鑿滃崟
-     */
-    override fun showReadAloudDialog() {
-        binding.readMenu.showWorkbenchPage(ReadMenuWorkbench.Page.ALOUD)
-    }
-
-    /**
      * 鑷姩缈婚〉
      */
     override fun autoPage() {
@@ -1514,7 +1502,6 @@ class ReadBookActivity : BaseReadBookActivity(),
         if (isAutoPage) {
             binding.readView.autoPager.stop()
             binding.readMenu.setAutoPage(false)
-            dismissDialogFragment<AutoReadDialog>()
             upScreenTimeOut()
         }
     }
@@ -1621,17 +1608,6 @@ class ReadBookActivity : BaseReadBookActivity(),
             binding.readMenu.reset()
             postEvent(EventBus.UP_CONFIG, arrayListOf(2, 5))
         }
-    }
-
-    /**
-     * 鏄剧ず鏇村璁剧疆
-     */
-    override fun showMoreSetting() {
-        binding.readMenu.showWorkbenchPage(ReadMenuWorkbench.Page.ADVANCED_SETTINGS)
-    }
-
-    override fun showSearchSetting() {
-        showMoreSetting()
     }
 
     /**
@@ -1915,7 +1891,6 @@ class ReadBookActivity : BaseReadBookActivity(),
         }
     }
 
-
     /**
      * 鏈楄鎸夐挳
      */
@@ -2030,7 +2005,7 @@ class ReadBookActivity : BaseReadBookActivity(),
                 if (AppConfig.readBarStyleFollowPage) {
                     postEvent(EventBus.UPDATE_READ_ACTION_BAR, true)
                 }
-                binding.readMenu.persistActiveThemeSuiteChange()
+                binding.readMenu.refreshAppearance()
             }
 
             TEXT_ACCENT_COLOR -> {
@@ -2048,17 +2023,12 @@ class ReadBookActivity : BaseReadBookActivity(),
                     postEvent(EventBus.UPDATE_READ_ACTION_BAR, true)
                 }
                 binding.readMenu.reset()
-                binding.readMenu.persistActiveThemeSuiteChange()
             }
 
-            TIP_COLOR -> {
-                ReadTipConfig.tipColor = color
-                postEvent(EventBus.TIP_COLOR, "")
-                postEvent(EventBus.UP_CONFIG, arrayListOf(2))
-            }
-
-            TIP_DIVIDER_COLOR -> {
-                ReadTipConfig.tipDividerColor = color
+            TIP_COLOR, TIP_DIVIDER_COLOR -> {
+                if (dialogId == TIP_COLOR) ReadTipConfig.tipColor = color else ReadTipConfig.tipDividerColor = color
+                ReadBookConfig.save()
+                binding.readMenu.refreshLayoutEditor()
                 postEvent(EventBus.TIP_COLOR, "")
                 postEvent(EventBus.UP_CONFIG, arrayListOf(2))
             }
@@ -2193,6 +2163,8 @@ class ReadBookActivity : BaseReadBookActivity(),
         }
     }
 
+    override fun finishReading() = finish()
+
     override fun finish() {
         val book = ReadBook.book ?: return super.finish()
         if (ReadBook.inBookshelf) {
@@ -2288,7 +2260,7 @@ class ReadBookActivity : BaseReadBookActivity(),
                 }
             }
         }
-        observeEvent<Int>(EventBus.READ_ALOUD_DS) { readMenu.refreshAloudPanel() }
+        observeEvent<Int>(EventBus.READ_ALOUD_DS) { readMenu.updateAloudTimer(it) }
         observeEventSticky<Int>(EventBus.TTS_PROGRESS) { chapterStart ->
             lifecycleScope.launch(IO) {
                 if (BaseReadAloudService.isPlay()) {

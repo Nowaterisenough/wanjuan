@@ -126,7 +126,6 @@ class SearchMenu @JvmOverloads constructor(
         applyNavigationBarPadding()
     }
 
-
     fun runMenuIn() {
         this.visible()
         binding.llBottomMenu.visible()
@@ -260,7 +259,6 @@ class SearchMenu @JvmOverloads constructor(
     interface CallBack {
         var isShowingSearchResult: Boolean
         fun openSearchActivity(searchWord: String?)
-        fun showSearchSetting()
         fun upSystemUiVisibility()
         fun exitSearchMenu()
         fun showMenuBar()

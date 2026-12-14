@@ -6,41 +6,37 @@ import android.graphics.Color
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
 import android.graphics.drawable.Drawable
-import android.graphics.drawable.GradientDrawable
-import android.util.AttributeSet
 import android.transition.ChangeBounds
 import android.transition.Fade
 import android.transition.TransitionManager
 import android.transition.TransitionSet
+import android.util.AttributeSet
 import android.view.LayoutInflater
 import android.view.MenuItem
-import android.view.View
 import android.view.ViewGroup
 import android.view.animation.Animation
 import android.widget.FrameLayout
 import androidx.annotation.DrawableRes
 import androidx.appcompat.content.res.AppCompatResources
+import androidx.core.view.children
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
-import androidx.core.view.children
 import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.lifecycleScope
-import com.qmdeve.liquidglass.widget.LiquidGlassView
 import io.wanjuan.app.R
 import io.wanjuan.app.data.appDb
 import io.wanjuan.app.databinding.ViewMangaMenuBinding
 import io.wanjuan.app.help.config.AppConfig
 import io.wanjuan.app.help.source.getSourceType
 import io.wanjuan.app.lib.dialogs.alert
-import io.wanjuan.app.lib.theme.accentColor
 import io.wanjuan.app.lib.theme.bottomBackground
 import io.wanjuan.app.lib.theme.getPrimaryTextColor
 import io.wanjuan.app.model.ReadManga
 import io.wanjuan.app.ui.browser.WebViewActivity
 import io.wanjuan.app.utils.ColorUtils
-import io.wanjuan.app.utils.applyStatusBarPadding
-import io.wanjuan.app.utils.applyNavigationBarPadding
 import io.wanjuan.app.utils.activity
+import io.wanjuan.app.utils.applyNavigationBarPadding
+import io.wanjuan.app.utils.applyStatusBarPadding
 import io.wanjuan.app.utils.dpToPx
 import io.wanjuan.app.utils.gone
 import io.wanjuan.app.utils.invisible
@@ -69,8 +65,7 @@ class MangaMenu @JvmOverloads constructor(
     private var isMenuOutAnimating = false
     private var bgColor = context.bottomBackground
     private var toolbarIconColor = Color.WHITE
-    private var topBarGlassStyleKey: String? = null
-    private val boundTopBarGlassViewIds = hashSetOf<Int>()
+    private val topGlass = ReaderGlassLayer(this, binding.titleBarGlassView, R.id.webtoon_frame)
     private var chapterPanel: ReaderChapterListPanel? = null
     private var chapterListJob: Job? = null
     val isExpandedPanelVisible: Boolean get() = binding.bottomMenu.isVisible
@@ -289,148 +284,9 @@ class MangaMenu @JvmOverloads constructor(
     }
 
     private fun configureTopBarFrostedGlass() = binding.run {
-        if (AppConfig.isEInkMode) {
-            return@run
+        if (!AppConfig.isEInkMode) {
+            topGlass.configureToolbar(titleBar, titleBarShell, titleBarShellOverlay, bgColor)
         }
-        val glassLevel = (AppConfig.frostedGlassLevel / 100f).coerceIn(0.45f, 1f)
-        val glassStyleKey =
-            "manga-top:${topBarUseDarkGlass()}:${context.accentColor}:${AppConfig.frostedGlassLevel}:$bgColor"
-        if (topBarGlassStyleKey != glassStyleKey) {
-            titleBarShell.background = topBarGlassFallbackShell(glassLevel)
-            titleBarGlassView.visible()
-            titleBarShellOverlay.visible()
-            titleBarShellOverlay.background = topBarGlassShell(glassLevel)
-            topBarGlassStyleKey = glassStyleKey
-        } else {
-            if (!titleBarGlassView.isVisible) {
-                titleBarGlassView.visible()
-            }
-            if (!titleBarShellOverlay.isVisible) {
-                titleBarShellOverlay.visible()
-            }
-        }
-        syncTopBarGlassLayerHeight()
-        titleBarShell.post {
-            syncTopBarGlassLayerHeight()
-            setupTopBarFrostedGlassView(glassLevel)
-        }
-    }
-
-    private fun setupTopBarFrostedGlassView(glassLevel: Float) = binding.run {
-        val target = topBarGlassTarget()
-        if (!target.isLaidOut || !titleBarShell.isLaidOut || syncTopBarGlassLayerHeight() <= 0) {
-            return@run
-        }
-        setupTopBarFrostedGlassView(
-            liquidGlassView = titleBarGlassView,
-            target = target,
-            cornerRadius = 0f,
-            refractionHeight = (12f + glassLevel * 10f).dpToPx(),
-            refractionOffset = (36f + glassLevel * 18f).dpToPx(),
-            blurRadius = (3f + glassLevel * 5f).dpToPx(),
-            dispersion = (0.18f + glassLevel * 0.16f).coerceAtMost(0.42f),
-            tintAlpha = topBarGlassTintAlpha(glassLevel),
-            tintColor = topBarGlassTintColor()
-        )
-    }
-
-    private fun topBarGlassTarget(): ViewGroup {
-        return activity?.findViewById<ViewGroup>(R.id.webtoon_frame)
-            ?: parent as? ViewGroup
-            ?: binding.vwMenuRoot
-    }
-
-    private fun syncTopBarGlassLayerHeight(): Int = binding.run {
-        val targetHeight = titleBar.height.takeIf { it > 0 } ?: return@run 0
-        setTopBarGlassLayerChildHeight(titleBarGlassView, targetHeight)
-        setTopBarGlassLayerChildHeight(titleBarShellOverlay, targetHeight)
-        targetHeight
-    }
-
-    private fun setTopBarGlassLayerChildHeight(view: View, height: Int) {
-        view.updateLayoutParams<FrameLayout.LayoutParams> {
-            this.height = height
-        }
-    }
-
-    private fun setupTopBarFrostedGlassView(
-        liquidGlassView: LiquidGlassView,
-        target: ViewGroup,
-        cornerRadius: Float,
-        refractionHeight: Float,
-        refractionOffset: Float,
-        blurRadius: Float,
-        dispersion: Float,
-        tintAlpha: Float,
-        tintColor: FloatArray
-    ) {
-        if (boundTopBarGlassViewIds.add(liquidGlassView.id)) {
-            liquidGlassView.bind(target)
-        }
-        liquidGlassView.setCornerRadius(cornerRadius)
-        liquidGlassView.setRefractionHeight(refractionHeight)
-        liquidGlassView.setRefractionOffset(refractionOffset)
-        liquidGlassView.setDispersion(dispersion)
-        liquidGlassView.setBlurRadius(blurRadius)
-        liquidGlassView.setTintAlpha(tintAlpha)
-        liquidGlassView.setTintColorRed(tintColor[0])
-        liquidGlassView.setTintColorGreen(tintColor[1])
-        liquidGlassView.setTintColorBlue(tintColor[2])
-        liquidGlassView.setDraggableEnabled(false)
-        liquidGlassView.setElasticEnabled(false)
-        liquidGlassView.setTouchEffectEnabled(false)
-        liquidGlassView.isClickable = false
-        liquidGlassView.isFocusable = false
-        liquidGlassView.invalidate()
-    }
-
-    private fun topBarGlassShell(glassLevel: Float): GradientDrawable {
-        val surfaceColor = topBarGlassSurfaceColor()
-        val topAlpha = (0.24f + glassLevel * 0.18f).coerceIn(0f, 0.46f)
-        val centerAlpha = (0.20f + glassLevel * 0.16f).coerceIn(0f, 0.40f)
-        val bottomAlpha = (0.17f + glassLevel * 0.13f).coerceIn(0f, 0.34f)
-        val strokeAlpha = (0.28f + glassLevel * 0.16f).coerceIn(0f, 0.48f)
-        return GradientDrawable(
-            GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(
-                ColorUtils.withAlpha(surfaceColor, topAlpha),
-                ColorUtils.withAlpha(surfaceColor, centerAlpha),
-                ColorUtils.withAlpha(surfaceColor, bottomAlpha)
-            )
-        ).apply {
-            setStroke(1.dpToPx(), ColorUtils.withAlpha(surfaceColor, strokeAlpha))
-        }
-    }
-
-    private fun topBarGlassFallbackShell(glassLevel: Float): GradientDrawable {
-        val surfaceColor = topBarGlassSurfaceColor()
-        val alpha = (0.14f + glassLevel * 0.10f).coerceIn(0f, 0.26f)
-        val strokeAlpha = (0.28f + glassLevel * 0.16f).coerceIn(0f, 0.48f)
-        return GradientDrawable().apply {
-            setColor(ColorUtils.withAlpha(surfaceColor, alpha))
-            setStroke(1.dpToPx(), ColorUtils.withAlpha(surfaceColor, strokeAlpha))
-        }
-    }
-
-    private fun topBarGlassSurfaceColor(): Int {
-        val baseColor = bgColor
-        return if (ColorUtils.isColorLight(baseColor)) {
-            ColorUtils.blendColors(baseColor, Color.BLACK, 0.84f)
-        } else {
-            ColorUtils.blendColors(baseColor, Color.BLACK, 0.44f)
-        }
-    }
-
-    private fun topBarGlassTintAlpha(glassLevel: Float): Float {
-        return 0.28f + glassLevel * 0.18f
-    }
-
-    private fun topBarGlassTintColor(): FloatArray {
-        return floatArrayOf(0.02f, 0.028f, 0.04f)
-    }
-
-    private fun topBarUseDarkGlass(): Boolean {
-        return AppConfig.isNightTheme && !AppConfig.isEInkMode
     }
 
     private fun initAnimation() {
@@ -463,7 +319,6 @@ class MangaMenu @JvmOverloads constructor(
             menuInListener.onAnimationEnd(menuTopIn)
         }
     }
-
 
     private fun bindEvent() = binding.run {
         vwMenuBg.setOnClickListener { if (!hideChapterList()) runMenuOut() }

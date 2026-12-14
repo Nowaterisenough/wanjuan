@@ -32,9 +32,7 @@ import io.wanjuan.app.lib.theme.ThemeStore
 import io.wanjuan.app.model.CacheBook
 import io.wanjuan.app.model.ReadBook
 import io.wanjuan.app.ui.book.cache.CacheManageViewModel
-import io.wanjuan.app.ui.book.read.config.BgTextConfigDialog
 import io.wanjuan.app.ui.book.read.config.ClickActionConfigDialog
-import io.wanjuan.app.ui.book.read.config.PaddingConfigDialog
 import io.wanjuan.app.ui.book.read.config.PageKeyDialog
 import io.wanjuan.app.ui.file.HandleFileContract
 import io.wanjuan.app.utils.ColorUtils
@@ -134,14 +132,6 @@ abstract class BaseReadBookActivity :
 
     open fun onMenuHide() {
 
-    }
-
-    fun showPaddingConfig() {
-        showDialogFragment<PaddingConfigDialog>()
-    }
-
-    fun showBgTextConfig() {
-        showDialogFragment<BgTextConfigDialog>()
     }
 
     fun showClickRegionalConfig() {

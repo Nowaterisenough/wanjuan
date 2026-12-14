@@ -2,247 +2,105 @@ package io.wanjuan.app.ui.book.read
 
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.RectF
 import android.util.AttributeSet
 import android.view.View
-import io.wanjuan.app.lib.theme.accentColor
-import io.wanjuan.app.utils.ColorUtils
-import io.wanjuan.app.utils.dpToPx
+import androidx.core.graphics.ColorUtils
+import io.wanjuan.app.ui.book.read.config.ReaderSheetStyle
+import kotlin.math.min
 
+/** A scaled page, with the edited line or title highlighted in the reading accent. */
 class ReadMarginPreviewView @JvmOverloads constructor(
-    context: Context,
-    attrs: AttributeSet? = null,
-    defStyleAttr: Int = 0
+    context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
 ) : View(context, attrs, defStyleAttr) {
 
-    private val frameRect = RectF()
-    private val pageRect = RectF()
-    private val accentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = 1.dpToPx().toFloat()
-        pathEffect = DashPathEffect(floatArrayOf(4.dpToPx().toFloat(), 3.dpToPx().toFloat()), 0f)
-    }
-    private val guidePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = 1.dpToPx().toFloat()
-    }
-    private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.FILL
-    }
-    private val pagePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.FILL
-        setShadowLayer(10.dpToPx().toFloat(), 0f, 4.dpToPx().toFloat(), ColorUtils.adjustAlpha(Color.BLACK, 0.10f))
-    }
-    private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeCap = Paint.Cap.ROUND
-        strokeWidth = 3.dpToPx().toFloat()
-    }
-    private val bandPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.FILL
-    }
-    private val titleTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.FILL
-        textAlign = Paint.Align.CENTER
-        textSize = 18.dpToPx().toFloat()
-        isFakeBoldText = true
-    }
+    enum class Mode { Body, Title, Header, Footer }
 
-    private var accentColor = context.accentColor
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val rect = RectF()
     private var mode = Mode.Body
-    private var topMargin = 0
-    private var bottomMargin = 0
-    private var leftMargin = 0
-    private var rightMargin = 0
-    private var titleSizeProgress = 0
+    private val margins = floatArrayOf(0f, 0f, 0f, 0f)
+    private var titleSize = 0
     private var titleMode = 0
+    private var divider = false
+    private var slots = emptyList<Boolean>()
 
-    init {
-        setLayerType(LAYER_TYPE_SOFTWARE, null)
-    }
-
-    fun setAccentColor(color: Int) {
-        if (accentColor == color) return
-        accentColor = color
-        invalidate()
-    }
-
-    fun setMode(newMode: Mode) {
-        if (mode == newMode) return
-        mode = newMode
-        invalidate()
-    }
-
-    fun setTitleSize(progress: Int) {
-        val newProgress = progress.coerceIn(0, MAX_TITLE_SIZE_PROGRESS)
-        if (titleSizeProgress == newProgress) return
-        titleSizeProgress = newProgress
-        invalidate()
-    }
-
-    fun setTitleMode(mode: Int) {
-        if (titleMode == mode) return
-        titleMode = mode
-        invalidate()
-    }
-
-    fun setMargins(top: Int, bottom: Int, left: Int, right: Int) {
-        val newTop = top.coerceIn(0, MAX_MARGIN)
-        val newBottom = bottom.coerceIn(0, MAX_MARGIN)
-        val newLeft = left.coerceIn(0, MAX_MARGIN)
-        val newRight = right.coerceIn(0, MAX_MARGIN)
-        if (
-            topMargin == newTop &&
-            bottomMargin == newBottom &&
-            leftMargin == newLeft &&
-            rightMargin == newRight
-        ) {
-            return
-        }
-        topMargin = newTop
-        bottomMargin = newBottom
-        leftMargin = newLeft
-        rightMargin = newRight
+    fun update(
+        mode: Mode, top: Int, bottom: Int, left: Int, right: Int,
+        titleSize: Int, titleMode: Int, divider: Boolean, slots: List<Boolean>
+    ) {
+        this.mode = mode
+        margins[0] = top.toFloat()
+        margins[1] = bottom.toFloat()
+        margins[2] = left.toFloat()
+        margins[3] = right.toFloat()
+        this.titleSize = titleSize
+        this.titleMode = titleMode
+        this.divider = divider
+        this.slots = slots
         invalidate()
     }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        val color = accentColor
-        val strokeAlpha = ColorUtils.adjustAlpha(color, 0.48f)
-        val guideAlpha = ColorUtils.adjustAlpha(color, 0.18f)
-        accentPaint.color = strokeAlpha
-        guidePaint.color = guideAlpha
-        dotPaint.color = color
-        pagePaint.color = ColorUtils.blendColors(Color.WHITE, color, 0.08f)
-        linePaint.color = ColorUtils.adjustAlpha(Color.BLACK, 0.08f)
-        bandPaint.color = ColorUtils.adjustAlpha(color, 0.20f)
-        titleTextPaint.color = ColorUtils.adjustAlpha(Color.BLACK, 0.74f)
-        titleTextPaint.textSize = 15.dpToPx() + titleSizeProgress * 0.45f.dpToPx()
-
-        val centerX = width / 2f
-        val centerY = height / 2f
-        val frameInset = 13.dpToPx().toFloat()
-        frameRect.set(frameInset, frameInset, width - frameInset, height - frameInset)
-
-        canvas.drawRoundRect(frameRect, 12.dpToPx().toFloat(), 12.dpToPx().toFloat(), accentPaint)
-        drawGuides(canvas, centerX, centerY)
-
-        val basePageInset = 34.dpToPx().toFloat()
-        pageRect.set(
-            basePageInset + leftMargin * MARGIN_SCALE,
-            basePageInset + topMargin * MARGIN_SCALE,
-            width - basePageInset - rightMargin * MARGIN_SCALE,
-            height - basePageInset - bottomMargin * MARGIN_SCALE
-        )
-        if (pageRect.width() < 56.dpToPx()) {
-            val overflow = 56.dpToPx() - pageRect.width()
-            pageRect.inset(-overflow / 2f, 0f)
+        val w = min(width.toFloat(), height * .75f)
+        if (w <= 0f) return
+        val scale = w / 84f
+        canvas.save()
+        canvas.translate((width - w) / 2, (height - scale * 112f) / 2)
+        canvas.scale(scale, scale)
+        val palette = ReaderSheetStyle.textReader(context)
+        fun bar(x: Float, y: Float, length: Float, h: Float, color: Int, radius: Float = h / 2) {
+            paint.color = color
+            rect.set(x, y, x + length, y + h)
+            canvas.drawRoundRect(rect, radius, radius, paint)
         }
-        if (pageRect.height() < 56.dpToPx()) {
-            val overflow = 56.dpToPx() - pageRect.height()
-            pageRect.inset(0f, -overflow / 2f)
-        }
-        canvas.drawRoundRect(pageRect, 3.dpToPx().toFloat(), 3.dpToPx().toFloat(), pagePaint)
+        bar(0f, 0f, 84f, 112f, palette.stroke, 7f)
+        bar(1f, 1f, 82f, 110f, palette.surface, 6f)
+        val accent = palette.accentTextColor
+        val ink = ColorUtils.setAlphaComponent(palette.textColor, 55)
+        val left = 7f + margins[2] * .16f
+        val right = 77f - margins[3] * .16f
+        var y = 9f
+        var end = 103f
         when (mode) {
-            Mode.Text -> drawTextLines(canvas)
-            Mode.Title -> drawTitlePreview(canvas)
-            Mode.Header -> drawHeaderPreview(canvas)
-            Mode.Footer -> drawFooterPreview(canvas)
-            Mode.Body -> drawTextLines(canvas)
-        }
-        drawDots(canvas, centerX, centerY)
-    }
-
-    private fun drawGuides(canvas: Canvas, centerX: Float, centerY: Float) {
-        canvas.drawLine(centerX, 0f, centerX, height.toFloat(), guidePaint)
-        canvas.drawLine(0f, centerY, width.toFloat(), centerY, guidePaint)
-    }
-
-    private fun drawTextLines(canvas: Canvas) {
-        val startX = pageRect.left + 18.dpToPx()
-        val maxEndX = pageRect.right - 18.dpToPx()
-        var y = pageRect.top + 28.dpToPx()
-        val gap = 16.dpToPx()
-        val widths = floatArrayOf(0.92f, 0.88f, 0.78f, 0.42f, 0.86f, 0.72f)
-        widths.forEach { factor ->
-            if (y < pageRect.bottom - 14.dpToPx()) {
-                val endX = startX + (maxEndX - startX) * factor
-                canvas.drawLine(startX, y, endX, y, linePaint)
+            Mode.Body -> {
+                y += margins[0] * .16f
+                end -= margins[1] * .16f
+                bar(left, y, right - left, end - y, ColorUtils.setAlphaComponent(accent, 16), 3f)
             }
-            y += gap
+            Mode.Title -> if (titleMode != 2) {
+                val size = 4f + titleSize * .18f
+                val length = 31f + titleSize * .78f
+                y += margins[0] * .16f
+                bar(if (titleMode == 0) left else (84f - length) / 2, y, length, size, accent)
+                y += size + 8f + margins[1] * .16f
+            }
+            Mode.Header, Mode.Footer -> {
+                val header = mode == Mode.Header
+                val lineY = if (header) 8f + margins[0] * .15f else 101f - margins[1] * .15f
+                val gap = 7f + (if (header) margins[1] else margins[0]) * .15f
+                val ruleY = if (header) lineY + 3 + gap else lineY - gap
+                if (divider) bar(left, ruleY, right - left, 1f, accent)
+                val positions = listOf(left, (left + right) / 2 - 5f, right - 10f)
+                slots.forEachIndexed { index, visible ->
+                    if (visible) bar(positions[index], lineY, 10f, 3.5f, accent)
+                }
+                if (header) y = ruleY + 6 else end = ruleY - 5
+            }
         }
-    }
-
-    private fun drawHeaderPreview(canvas: Canvas) {
-        val headerHeight = (20.dpToPx() + (topMargin + bottomMargin) * MARGIN_SCALE)
-            .coerceAtMost(pageRect.height() * 0.34f)
-        val headerRect = RectF(pageRect.left, pageRect.top, pageRect.right, pageRect.top + headerHeight)
-        canvas.drawRect(headerRect, bandPaint)
-        canvas.drawLine(headerRect.left, headerRect.bottom, headerRect.right, headerRect.bottom, accentPaint)
-        drawTextLines(canvas)
-    }
-
-    private fun drawFooterPreview(canvas: Canvas) {
-        val footerHeight = (20.dpToPx() + (topMargin + bottomMargin) * MARGIN_SCALE)
-            .coerceAtMost(pageRect.height() * 0.34f)
-        val footerRect = RectF(pageRect.left, pageRect.bottom - footerHeight, pageRect.right, pageRect.bottom)
-        drawTextLines(canvas)
-        canvas.drawLine(footerRect.left, footerRect.top, footerRect.right, footerRect.top, accentPaint)
-        canvas.drawRect(footerRect, bandPaint)
-    }
-
-    private fun drawTitlePreview(canvas: Canvas) {
-        val titleTop = pageRect.top + 18.dpToPx() + topMargin * MARGIN_SCALE
-        val titleHeight = (30.dpToPx() + titleSizeProgress * 0.55f.dpToPx())
-            .coerceAtMost(50.dpToPx().toFloat())
-        val titleRect = RectF(
-            pageRect.left + 14.dpToPx(),
-            titleTop,
-            pageRect.right - 14.dpToPx(),
-            titleTop + titleHeight
-        )
-        canvas.drawRoundRect(titleRect, 5.dpToPx().toFloat(), 5.dpToPx().toFloat(), bandPaint)
-        if (titleMode != 2) {
-            val oldAlign = titleTextPaint.textAlign
-            titleTextPaint.textAlign = if (titleMode == 0) Paint.Align.LEFT else Paint.Align.CENTER
-            val textX = if (titleMode == 0) titleRect.left + 10.dpToPx() else titleRect.centerX()
-            canvas.drawText(
-                "\u7ae0\u8282\u6807\u9898",
-                textX,
-                titleRect.centerY() + titleTextPaint.textSize * 0.34f,
-                titleTextPaint
-            )
-            titleTextPaint.textAlign = oldAlign
+        val body = mode == Mode.Body
+        val x = if (body) left else 9f
+        val length = if (body) right - left else 66f
+        var line = 0
+        while (y <= end - 2f) {
+            val indent = if (line % 6 == 0) 8f else 0f
+            val tail = if (line % 6 == 5 || y > end - 9f) length * .35f else 0f
+            bar(x + indent, y, length - indent - tail, 2.2f, ink)
+            y += 7.5f
+            line++
         }
-        val oldTop = pageRect.top
-        pageRect.top = titleRect.bottom + 16.dpToPx() + bottomMargin * MARGIN_SCALE
-        drawTextLines(canvas)
-        pageRect.top = oldTop
-    }
-
-    private fun drawDots(canvas: Canvas, centerX: Float, centerY: Float) {
-        val radius = 7.dpToPx().toFloat()
-        canvas.drawCircle(centerX, frameRect.top, radius, dotPaint)
-        canvas.drawCircle(centerX, frameRect.bottom, radius, dotPaint)
-        canvas.drawCircle(frameRect.left, centerY, radius, dotPaint)
-        canvas.drawCircle(frameRect.right, centerY, radius, dotPaint)
-    }
-
-    private companion object {
-        const val MAX_MARGIN = 80
-        const val MAX_TITLE_SIZE_PROGRESS = 20
-        const val MARGIN_SCALE = 0.18f
-    }
-
-    enum class Mode {
-        Body,
-        Text,
-        Title,
-        Header,
-        Footer
+        canvas.restore()
     }
 }

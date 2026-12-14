@@ -1,24 +1,29 @@
 package io.wanjuan.app.ui.book.read
 
-import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.view.View
 import android.view.ViewGroup
-import androidx.core.view.ViewCompat
+import android.widget.FrameLayout
+import androidx.annotation.IdRes
+import androidx.core.view.doOnLayout
+import androidx.core.view.updateLayoutParams
 import com.qmdeve.liquidglass.widget.LiquidGlassView
+import io.wanjuan.app.R
 import io.wanjuan.app.help.config.AppConfig
-import io.wanjuan.app.lib.theme.bottomBackground
 import io.wanjuan.app.utils.ColorUtils
+import io.wanjuan.app.utils.activity
 import io.wanjuan.app.utils.dpToPx
+import kotlin.math.roundToInt
 
-internal object ReaderBottomGlassStyle {
+internal object ReaderGlassStyle {
 
     fun glassLevel(): Float {
         return (AppConfig.frostedGlassLevel / 100f).coerceIn(0.45f, 1f)
     }
 
-    fun shell(context: Context, glassLevel: Float, cornerRadius: Float): GradientDrawable {
-        val surfaceColor = glassSurfaceColor(context)
+    fun shell(baseColor: Int, glassLevel: Float, cornerRadius: Float): GradientDrawable {
+        val surfaceColor = glassSurfaceColor(baseColor)
         val topAlpha = (0.24f + glassLevel * 0.18f).coerceIn(0f, 0.46f)
         val centerAlpha = (0.20f + glassLevel * 0.16f).coerceIn(0f, 0.40f)
         val bottomAlpha = (0.17f + glassLevel * 0.13f).coerceIn(0f, 0.34f)
@@ -36,8 +41,8 @@ internal object ReaderBottomGlassStyle {
         }
     }
 
-    fun fallbackShell(context: Context, glassLevel: Float, cornerRadius: Float): GradientDrawable {
-        val surfaceColor = glassSurfaceColor(context)
+    fun fallbackShell(baseColor: Int, glassLevel: Float, cornerRadius: Float): GradientDrawable {
+        val surfaceColor = glassSurfaceColor(baseColor)
         val alpha = (0.14f + glassLevel * 0.10f).coerceIn(0f, 0.26f)
         val strokeAlpha = (0.28f + glassLevel * 0.16f).coerceIn(0f, 0.48f)
         return GradientDrawable().apply {
@@ -54,7 +59,7 @@ internal object ReaderBottomGlassStyle {
         bindTarget: Boolean,
         glassLevel: Float = glassLevel()
     ): Boolean {
-        if (!ViewCompat.isLaidOut(target) || !ViewCompat.isLaidOut(liquidGlassView)) {
+        if (!target.isLaidOut || !liquidGlassView.isLaidOut) {
             return false
         }
         if (bindTarget) {
@@ -80,8 +85,7 @@ internal object ReaderBottomGlassStyle {
         return true
     }
 
-    fun glassSurfaceColor(context: Context): Int {
-        val baseColor = context.bottomBackground
+    private fun glassSurfaceColor(baseColor: Int): Int {
         return if (ColorUtils.isColorLight(baseColor)) {
             ColorUtils.blendColors(baseColor, Color.BLACK, 0.84f)
         } else {
@@ -89,15 +93,61 @@ internal object ReaderBottomGlassStyle {
         }
     }
 
-    fun tintAlpha(glassLevel: Float): Float {
+    private fun tintAlpha(glassLevel: Float): Float {
         return 0.28f + glassLevel * 0.18f
     }
 
-    fun tintColor(): FloatArray {
+    private fun tintColor(): FloatArray {
         return floatArrayOf(0.02f, 0.028f, 0.04f)
     }
+}
 
-    fun useDarkGlass(): Boolean {
-        return AppConfig.isNightTheme && !AppConfig.isEInkMode
+/** Bind once per layer. The editor is inflated on demand, so its view may not be laid out yet. */
+internal class ReaderGlassLayer(
+    private val menu: ViewGroup,
+    private val glass: LiquidGlassView,
+    @IdRes private val contentId: Int = R.id.read_content_container
+) {
+    private var boundTarget: ViewGroup? = null
+    private var radius = 0f
+    private val setup = Runnable { bindWhenReady() }
+
+    fun configureToolbar(title: View, shell: View, overlay: View, baseColor: Int, opacity: Float = 1f) {
+        val level = ReaderGlassStyle.glassLevel()
+        glass.visibility = View.VISIBLE
+        overlay.visibility = View.VISIBLE
+        glass.alpha = opacity
+        overlay.alpha = opacity
+        shell.background = ReaderGlassStyle.fallbackShell(baseColor, level, 0f).apply {
+            alpha = (opacity * 255).roundToInt()
+        }
+        overlay.background = ReaderGlassStyle.shell(baseColor, level, 0f)
+        title.doOnLayout {
+            val height = title.height
+            if (height <= 0 || glass.visibility != View.VISIBLE) return@doOnLayout
+            for (layer in listOf(glass, overlay)) {
+                if (layer.layoutParams.height != height) {
+                    layer.updateLayoutParams<FrameLayout.LayoutParams> { this.height = height }
+                }
+            }
+            configure(0f)
+        }
+    }
+
+    fun configure(cornerRadius: Float) {
+        radius = cornerRadius
+        glass.removeCallbacks(setup)
+        bindWhenReady()
+    }
+
+    private fun bindWhenReady() {
+        if (!glass.isAttachedToWindow || glass.visibility != View.VISIBLE) return
+        val target = menu.activity?.findViewById<ViewGroup>(contentId)
+            ?: menu.parent as? ViewGroup ?: return
+        if (ReaderGlassStyle.configureLiquidGlass(glass, target, radius, boundTarget !== target)) {
+            boundTarget = target
+        } else if (glass.isShown) {
+            glass.postOnAnimation(setup)
+        }
     }
 }

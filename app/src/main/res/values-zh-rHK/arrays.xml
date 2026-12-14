@@ -62,11 +62,6 @@
         <item>時間同埋電量%</item>
     </string-array>
 
-    <string-array name="text_font_weight">
-        <item>正常</item>
-        <item>粗體</item>
-        <item>細體</item>
-    </string-array>
 
     <string-array name="language">
         <item>跟隨系統</item>

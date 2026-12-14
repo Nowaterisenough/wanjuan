@@ -48,7 +48,7 @@ class TestSearchProgressRestore {
             "app/src/main/java/io/wanjuan/app/ui/book/read/ReadBookActivity.kt"
         ).readText()
         val readMenu = repoFile(
-            "app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt"
+            "app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenuWorkbench.kt"
         ).readText()
         val readViewModel = repoFile(
             "app/src/main/java/io/wanjuan/app/ui/book/read/ReadBookViewModel.kt"
@@ -56,10 +56,11 @@ class TestSearchProgressRestore {
 
         val chapterJump = readActivity.substringAfter("override fun skipToChapter(index: Int)")
             .substringBefore("override fun navigateToSearch(")
-        val bookmarkJump = readMenu.substringAfter("private fun openBookmark(bookmark: Bookmark)")
-            .substringBefore("private fun animateTocPanelTo(")
+        val bookmarkJump = readMenu.substringAfter("private fun renderChapters()")
+            .substringBefore("private fun chapterRowTitle(")
 
         assertFalse(chapterJump.contains("saveSearchOriginProgress"))
+        assertTrue(bookmarkJump.contains("ReadBook.openChapter(bookmark.chapterIndex, bookmark.chapterPos)"))
         assertFalse(bookmarkJump.contains("saveSearchOriginProgress"))
         assertFalse(readViewModel.contains("saveSearchOriginProgress"))
     }

@@ -235,7 +235,6 @@
     <string name="refresh_default">書源同步</string>
     <string name="no_last_chapter">無最新章節訊息</string>
     <string name="showTimeBattery">顯示時間和電量</string>
-    <string name="showLine">顯示分隔線</string>
     <string name="dark_status_icon">深色狀態欄圖示</string>
     <string name="content">內容</string>
     <string name="copy_text">複製內容</string>
@@ -550,7 +549,6 @@
     <string name="reading">閱讀</string>
     <string name="battery_show">%d%%</string>
     <string name="timer_m">%d分鐘</string>
-    <string name="brightness_auto">自動亮度%s</string>
     <string name="read_aloud_by_page">按頁朗讀</string>
     <string name="speak_engine">朗讀引擎</string>
     <string name="bg_image">背景圖片</string>
@@ -653,9 +651,6 @@
     <string name="default2">預設二</string>
     <string name="default3">預設三</string>
     <string name="title">標題</string>
-    <string name="title_left">靠左</string>
-    <string name="title_center">居中</string>
-    <string name="title_hide">隱藏</string>
     <string name="add_to_group">加入分組</string>
     <string name="save_image">儲存圖片</string>
     <string name="no_default_path">沒有預設路徑</string>
@@ -686,7 +681,6 @@
     <string name="middle">中</string>
     <string name="information">訊息</string>
     <string name="switchLayout">切換布局</string>
-    <string name="text_font_weight_converter">文章字重轉換</string>
     <string name="full_screen_gestures_support">全面屏手勢最佳化</string>
     <string name="disable_return_key">禁用返回鍵</string>
 
@@ -785,7 +779,6 @@
     <string name="non_action">無操作</string>
     <string name="body_title">正文標題</string>
     <string name="show_hide">顯示/隱藏</string>
-    <string name="header_footer">頁首<![CDATA[&]]>頁尾</string>
     <string name="rule_subscription">規則訂閱</string>
     <string name="rule_sub_empty_msg">新增大佬們提供的規則匯入地址\n新增後點擊可匯入規則</string>
     <string name="get_book_progress">拉取雲端進度</string>
@@ -833,8 +826,6 @@
     <string name="use_default_cover">總是使用預設封面</string>
     <string name="use_default_cover_s">總是顯示預設封面，不顯示網路封面</string>
     <string name="title_font_size">字號</string>
-    <string name="title_margin_top">上邊距</string>
-    <string name="title_margin_bottom">下邊距</string>
     <string name="show">顯示</string>
     <string name="hide">隱藏</string>
     <string name="hide_when_status_bar_show">狀態欄顯示時隱藏</string>
@@ -1013,7 +1004,6 @@
     <string name="delete_review_url">刪除段評URL（deleteUrl）</string>
     <string name="tag_explore_enabled">標誌：發現已啟用</string>
     <string name="tag_explore_disabled">標誌：發現已禁用</string>
-    <string name="show_read_title_addition">展示頂部工具列附加區域</string>
     <string name="read_bar_style_follow_page">工具列樣式跟隨頁面</string>
     <string name="rule_image_decode">圖片解密（imageDecode）</string>
     <string name="like_source">讚</string>
@@ -1026,7 +1016,6 @@
     <string name="net_no_group">網路未分組</string>
     <string name="local_no_group">本機未分組</string>
     <string name="parallel_export_book">多執行緒匯出</string>
-    <string name="progress_bar_behavior">進度條行為</string>
     <string name="source_edit_text_max_line">源編輯框最大行數</string>
     <string name="source_edit_max_line_summary">%s，設定行數小於螢幕可顯示的最大行數可以更方便的滑動到其他的欄位進行編輯</string>
     <string name="restore_last_book_process">是否復原到跳轉前的閱讀進度？</string>
@@ -1048,7 +1037,6 @@
     <string name="replace_state_change">取代(啟用/禁用)</string>
     <string name="show_last_update_time">顯示上次更新時間</string>
     <string name="refresh_list">刷新列表</string>
-    <string name="tip_divider_color">分隔线颜色</string>
     <string name="same_title_removed">移除重复标题</string>
     <string name="update_book_fail">更新失败</string>
     <string name="notification_permission_rationale">萬卷需要發送通知來顯示朗讀控制和下載進度</string>
@@ -1133,7 +1121,6 @@
     <string name="create_heap_dump">创建堆转储</string>
     <string name="record_heap_dump_s">当应用发生OOM崩溃时保存堆转储</string>
     <string name="record_heap_dump_t">记录堆转储</string>
-    <string name="font_weight_text">中/粗/细</string>
     <string name="keep_swipe_tip">继续滑动以加载下一章…</string>
     <string name="enable_optimize_render">启用绘制优化</string>
     <string name="ignore_battery_permission_rationale">萬卷需要請求後台權限以保持服務正常運行</string>

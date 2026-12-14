@@ -108,10 +108,6 @@
 		<item>Double page on tablet or landscape</item>
 	</string-array>
 
-	<string-array name="progress_bar_behavior_title">
-		<item>@string/adjust_chapter_page</item>
-		<item>@string/adjust_chapter_index</item>
-	</string-array>
 
 	<string-array name="icon_names" tools:ignore="Typos">
 		<item>iconMain</item>
@@ -151,11 +147,6 @@
 		<item>Time and Battery%</item>
 	</string-array>
 
-	<string-array name="text_font_weight">
-		<item>Normal</item>
-		<item>Bold</item>
-		<item>Light</item>
-	</string-array>
 
 	<string-array name="language">
 		<item>Auto</item>

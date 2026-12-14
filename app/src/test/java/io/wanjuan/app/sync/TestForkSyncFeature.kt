@@ -11,14 +11,14 @@ class TestForkSyncFeature {
         val preferKey = repoFile("app/src/main/java/io/wanjuan/app/constant/PreferKey.kt").readText()
         val appConfig = repoFile("app/src/main/java/io/wanjuan/app/help/config/AppConfig.kt").readText()
         val readView = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/page/ReadView.kt").readText()
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
-        val layout = repoFile("app/src/main/res/layout/view_read_menu.xml").readText()
+        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenuWorkbench.kt").readText()
+        val config = repoFile("app/src/main/java/io/wanjuan/app/help/config/ReadBookConfig.kt").readText()
 
         assertTrue(preferKey.contains("pageAnimationSpeed"))
         assertTrue(appConfig.contains("var pageAnimationSpeed: Int"))
-        assertTrue(readView.contains("get() = AppConfig.pageAnimationSpeed"))
-        assertTrue(layout.contains("panel_page_anim_speed"))
-        assertTrue(readMenu.contains("panelPageAnimSpeed.setOnClickListener"))
+        assertTrue(readView.contains("get() = ReadBookConfig.animationSpeed"))
+        assertTrue(config.contains("bookConfig?.animationSpeedOverride ?: AppConfig.pageAnimationSpeed"))
+        assertTrue(readMenu.contains("ReadBookConfig.animationSpeed = it"))
     }
 
     @Test

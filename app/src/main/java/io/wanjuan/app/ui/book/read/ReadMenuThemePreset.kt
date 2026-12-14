@@ -1,21 +1,14 @@
 package io.wanjuan.app.ui.book.read
 
-import android.content.Context
-import androidx.annotation.StringRes
 import io.wanjuan.app.constant.PageAnim
-import io.wanjuan.app.R
 import kotlin.math.roundToInt
 
 data class ReadMenuThemePreset(
     val key: String,
-    @param:StringRes val labelRes: Int,
     val backgroundColor: Int,
     val textColor: Int,
     val bgType: Int = 0,
     val bgValue: String,
-    @param:StringRes val layoutLabelRes: Int = R.string.read_menu_theme_layout_balanced,
-    @param:StringRes val pageTurnLabelRes: Int = R.string.page_anim_cover,
-    @param:StringRes val backgroundLabelRes: Int = labelRes,
     val textSize: Int = 20,
     val textWeight: Int = 50,
     val textBold: Int = 0,
@@ -54,30 +47,15 @@ data class ReadMenuThemePreset(
     val previewTitle: String = "\u7b2c\u4e00\u7ae0 \u6625\u591c",
     val previewBody: String = "\u591c\u8272\u5fae\u51c9\uff0c\u661f\u5149\u6d12\u843d\n\u5728\u5bc2\u9759\u7684\u5ead\u9662\u91cc..."
 ) {
-    fun summaryText(context: Context): String {
-        return context.getString(
-            R.string.read_menu_theme_suite_summary,
-            context.getString(layoutLabelRes),
-            context.getString(pageTurnLabelRes),
-            context.getString(backgroundLabelRes)
-        )
-    }
-
     companion object {
-        const val DEFAULT_PREVIEW_TITLE = "\u7b2c\u4e00\u7ae0 \u6625\u591c"
-        const val DEFAULT_PREVIEW_BODY = "\u591c\u8272\u5fae\u51c9\uff0c\u661f\u5149\u6d12\u843d\n\u5728\u5bc2\u9759\u7684\u5ead\u9662\u91cc..."
 
         fun defaultPresets(): List<ReadMenuThemePreset> = listOf(
             ReadMenuThemePreset(
                 key = "default",
-                labelRes = R.string.btn_default_s,
                 backgroundColor = 0xFFF1E2C5.toInt(),
                 textColor = 0xFF3E3D3B.toInt(),
                 bgType = 1,
                 bgValue = "\u7f8a\u76ae\u7eb84.jpg",
-                layoutLabelRes = R.string.read_menu_theme_layout_balanced,
-                pageTurnLabelRes = R.string.page_anim_cover,
-                backgroundLabelRes = R.string.read_menu_theme_paper,
                 textSize = 17,
                 textWeight = 50,
                 textBold = 0,
