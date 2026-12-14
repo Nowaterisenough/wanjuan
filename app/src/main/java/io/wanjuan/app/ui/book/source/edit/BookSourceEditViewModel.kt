@@ -3,14 +3,12 @@ package io.wanjuan.app.ui.book.source.edit
 import android.app.Application
 import android.content.Intent
 import io.wanjuan.app.R
-import io.wanjuan.app.base.BaseViewModel
+import io.wanjuan.app.ui.code.SourceEditViewModel
 import io.wanjuan.app.data.appDb
 import io.wanjuan.app.data.entities.BookSource
 import io.wanjuan.app.exception.NoStackTraceException
 import io.wanjuan.app.help.ConcurrentRateLimiter.Companion.concurrentRecordMap
-import io.wanjuan.app.help.RuleComplete
 import io.wanjuan.app.help.config.SourceConfig
-import io.wanjuan.app.help.http.CookieStore
 import io.wanjuan.app.help.http.newCallStrResponse
 import io.wanjuan.app.help.http.okHttpClient
 import io.wanjuan.app.help.source.SourceHelp
@@ -30,11 +28,10 @@ import io.wanjuan.app.utils.toastOnUi
 import kotlinx.coroutines.Dispatchers
 
 
-class BookSourceEditViewModel(application: Application) : BaseViewModel(application) {
-    var autoComplete = false
+class BookSourceEditViewModel(application: Application) : SourceEditViewModel(application) {
     var bookSource: BookSource? = null
 
-    fun initData(intent: Intent, onFinally: () -> Unit) {
+    override fun initData(intent: Intent, onFinally: () -> Unit) {
         execute {
             val sourceUrl = intent.getStringExtra("sourceUrl")
             var source: BookSource? = null
@@ -138,18 +135,4 @@ class BookSourceEditViewModel(application: Application) : BaseViewModel(applicat
             else -> throw NoStackTraceException("格式不对")
         }
     }
-
-    fun clearCookie(url: String) {
-        execute {
-            CookieStore.removeCookie(url)
-        }
-    }
-
-    fun ruleComplete(rule: String?, preRule: String? = null, type: Int = 1): String? {
-        if (autoComplete) {
-            return RuleComplete.autoComplete(rule, preRule, type)
-        }
-        return rule
-    }
-
 }

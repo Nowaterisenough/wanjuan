@@ -2,46 +2,35 @@ package io.wanjuan.app.ui.rss.source.edit
 
 import android.content.Intent
 import android.graphics.Rect
-import android.os.Build
-import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
 import android.widget.EditText
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.annotation.RequiresApi
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.tabs.TabLayout
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
-import io.wanjuan.app.ui.code.SourceEditSession
 import io.wanjuan.app.R
-import io.wanjuan.app.base.VMBaseActivity
+import io.wanjuan.app.ui.code.BaseSourceEditActivity
 import io.wanjuan.app.data.entities.RssSource
 import io.wanjuan.app.databinding.ActivityRssSourceEditBinding
-import io.wanjuan.app.help.config.LocalConfig
 import io.wanjuan.app.lib.dialogs.SelectItem
 import io.wanjuan.app.lib.dialogs.alert
 import io.wanjuan.app.lib.theme.accentColor
 import io.wanjuan.app.lib.theme.backgroundColor
 import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.ui.about.AppLogDialog
-import io.wanjuan.app.ui.code.CodeEditActivity
-import io.wanjuan.app.ui.file.HandleFileContract
 import io.wanjuan.app.ui.login.SourceLoginActivity
 import io.wanjuan.app.ui.qrcode.QrCodeResult
 import io.wanjuan.app.ui.rss.source.debug.RssSourceDebugActivity
-import io.wanjuan.app.ui.widget.dialog.UrlOptionDialog
 import io.wanjuan.app.ui.widget.dialog.VariableDialog
-import io.wanjuan.app.ui.widget.keyboard.KeyboardToolPop
 import io.wanjuan.app.ui.widget.text.EditEntity
+import io.wanjuan.app.utils.launch
 import io.wanjuan.app.utils.GSON
 import io.wanjuan.app.utils.imeHeight
-import io.wanjuan.app.utils.isContentScheme
 import io.wanjuan.app.utils.isTrue
-import io.wanjuan.app.utils.launch
 import io.wanjuan.app.utils.navigationBarHeight
 import io.wanjuan.app.utils.sendToClip
 import io.wanjuan.app.utils.setEdgeEffectColor
@@ -49,9 +38,7 @@ import io.wanjuan.app.utils.setOnApplyWindowInsetsListenerCompat
 import io.wanjuan.app.utils.share
 import io.wanjuan.app.utils.shareWithQr
 import io.wanjuan.app.utils.showDialogFragment
-import io.wanjuan.app.utils.showHelp
 import io.wanjuan.app.utils.startActivity
-import io.wanjuan.app.utils.toastOnUi
 import io.wanjuan.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -60,29 +47,18 @@ import splitties.views.bottomPadding
 import kotlin.text.isNotEmpty
 
 class RssSourceEditActivity :
-    VMBaseActivity<ActivityRssSourceEditBinding, RssSourceEditViewModel>(),
-    KeyboardToolPop.CallBack,
+    BaseSourceEditActivity<ActivityRssSourceEditBinding, RssSourceEditViewModel>("rssRuleHelp"),
     VariableDialog.Callback {
 
     override val binding by viewBinding(ActivityRssSourceEditBinding::inflate)
     override val viewModel by viewModels<RssSourceEditViewModel>()
-    private val softKeyboardTool by lazy {
-        KeyboardToolPop(this, lifecycleScope, binding.root, this)
-    }
-    private val adapter by lazy { RssSourceEditAdapter() }
+    override val editorTabs get() = binding.tabLayout
+    override val editorList get() = binding.recyclerView
+
     private val sourceEntities: ArrayList<EditEntity> = ArrayList()
     private val listEntities: ArrayList<EditEntity> = ArrayList()
     private val webViewEntities: ArrayList<EditEntity> = ArrayList()
     private val startEntities: ArrayList<EditEntity> = ArrayList()
-    private val selectDoc = registerForActivityResult(HandleFileContract()) {
-        it.uri?.let { uri ->
-            if (uri.isContentScheme()) {
-                sendText(uri.toString())
-            } else {
-                sendText(uri.path.toString())
-            }
-        }
-    }
     private val qrCodeResult = registerForActivityResult(QrCodeResult()) {
         it?.let {
             viewModel.importSource(it) { source: RssSource ->
@@ -91,37 +67,11 @@ class RssSourceEditActivity :
         }
     }
 
-    private var draftId = java.util.UUID.randomUUID().toString()
-    private var formReady = false
-    private var returnedField: Intent? = null
+    override fun formJson(): String = GSON.toJson(getRssSource())
 
-    override fun onSaveInstanceState(outState: Bundle) {
-        if (formReady) SourceEditSession.saveForm(draftId, GSON.toJson(getRssSource()))
-        outState.putString("formId", draftId)
-        outState.putInt("editTab", binding.tabLayout.selectedTabPosition)
-        super.onSaveInstanceState(outState)
-    }
-
-    override fun onActivityCreated(savedInstanceState: Bundle?) {
-        savedInstanceState?.getString("formId")?.let { draftId = java.util.UUID.fromString(it).toString() }
-        softKeyboardTool.attachToWindow(window)
-        initView()
-        viewModel.initData(intent) {
-            val restored = SourceEditSession.readForm(draftId)?.let { GSON.fromJson(it, RssSource::class.java) }
-            upSourceView(restored ?: viewModel.rssSource)
-            val tab = savedInstanceState?.getInt("editTab") ?: 0
-            binding.tabLayout.getTabAt(tab)?.select()
-            formReady = true
-            returnedField?.let(::applyReturnedField)
-            returnedField = null
-        }
-    }
-
-    override fun onPostCreate(savedInstanceState: Bundle?) {
-        super.onPostCreate(savedInstanceState)
-        if (!LocalConfig.ruleHelpVersionIsLast) {
-            showHelp("rssRuleHelp")
-        }
+    override fun showForm(draft: String?) {
+        val restored = draft?.let { GSON.fromJson(it, RssSource::class.java) }
+        upSourceView(restored ?: viewModel.rssSource)
     }
 
     override fun finish() {
@@ -139,70 +89,13 @@ class RssSourceEditActivity :
         }
     }
 
-    override fun onDestroy() {
-        if (isFinishing) SourceEditSession.removeForm(draftId)
-        super.onDestroy()
-        softKeyboardTool.dismiss()
-    }
-
-    override fun onCompatCreateOptionsMenu(menu: Menu): Boolean {
-        menuInflater.inflate(R.menu.source_edit, menu)
-        return super.onCompatCreateOptionsMenu(menu)
-    }
-
     override fun onMenuOpened(featureId: Int, menu: Menu): Boolean {
         menu.findItem(R.id.menu_login)?.isVisible = !viewModel.rssSource?.loginUrl.isNullOrBlank()
-        menu.findItem(R.id.menu_auto_complete)?.isChecked = viewModel.autoComplete
         return super.onMenuOpened(featureId, menu)
-    }
-
-    private val textEditLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        if (result.resultCode == RESULT_OK) {
-            result.data?.let { if (formReady) applyReturnedField(it) else returnedField = it }
-        }
-    }
-
-    private fun applyReturnedField(data: Intent) {
-        val tab = data.getIntExtra("fieldTab", binding.tabLayout.selectedTabPosition)
-        binding.tabLayout.getTabAt(tab)?.select()
-        val field = data.getStringExtra("fieldKey") ?: return
-        val position = adapter.editEntities.indexOfFirst { it.key == field }
-        if (position < 0) return
-        SourceEditSession.consume(data)?.let { value ->
-            adapter.editEntities[position].value = value
-            adapter.notifyItemChanged(position)
-        }
-        binding.recyclerView.scrollToPosition(position)
-        binding.recyclerView.post {
-            val holder = binding.recyclerView.findViewHolderForAdapterPosition(position)
-            val edit = holder?.itemView?.findViewById<EditText>(R.id.editText) ?: return@post
-            edit.requestFocus()
-            edit.setSelection(data.getIntExtra("cursorPosition", 0).coerceIn(0, edit.length()))
-        }
-    }
-
-    private fun onFullEditClicked() {
-        val view = window.decorView.findFocus()
-        if (view is EditText) {
-            val hint = findParentTextInputLayout(view)?.hint?.toString()
-            val currentText = view.text.toString()
-            val intent = Intent(this, CodeEditActivity::class.java).apply {
-                putExtra("fieldKey", view.getTag(R.id.tag) as? String)
-                putExtra("fieldTab", binding.tabLayout.selectedTabPosition)
-                SourceEditSession.start(this, currentText)
-                putExtra("title", hint)
-                putExtra("cursorPosition", view.selectionStart)
-            }
-            textEditLauncher.launch(intent)
-        }
-        else {
-            toastOnUi(R.string.please_focus_cursor_on_textbox)
-        }
     }
 
     override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
-            R.id.menu_fullscreen_edit -> onFullEditClicked()
 
             R.id.menu_save -> viewModel.save(getRssSource()) {
                 setResult(RESULT_OK)
@@ -224,7 +117,6 @@ class RssSourceEditActivity :
 
             R.id.menu_set_source_variable -> setSourceVariable()
             R.id.menu_clear_cookie -> viewModel.clearCookie(getRssSource().sourceUrl)
-            R.id.menu_auto_complete -> viewModel.autoComplete = !viewModel.autoComplete
             R.id.menu_copy_source -> sendToClip(GSON.toJson(getRssSource()))
             R.id.menu_qr_code_camera -> qrCodeResult.launch()
             R.id.menu_paste_source -> viewModel.pasteSource { upSourceView(it) }
@@ -236,12 +128,11 @@ class RssSourceEditActivity :
             )
 
             R.id.menu_log -> showDialogFragment<AppLogDialog>()
-            R.id.menu_help -> showHelp("rssRuleHelp")
         }
         return super.onCompatOptionsItemSelected(item)
     }
 
-    private fun initView() {
+    override fun initView() {
         binding.tabLayout.addTab(binding.tabLayout.newTab().apply {
             setText(R.string.source_tab_base)
         })
@@ -529,82 +420,4 @@ class RssSourceEditActivity :
             SelectItem("选择文件", "selectFile"),
         )
     }
-
-    override fun onHelpActionSelect(action: String) {
-        when (action) {
-            "urlOption" -> UrlOptionDialog(this) {
-                sendText(it)
-            }.show()
-
-            "ruleHelp" -> showHelp("rssRuleHelp")
-            "jsHelp" -> showHelp("jsHelp")
-            "regexHelp" -> showHelp("regexHelp")
-            "selectFile" -> selectDoc.launch {
-                mode = HandleFileContract.FILE
-            }
-        }
-    }
-
-    override fun sendText(text: String) {
-        val view = window.decorView.findFocus()
-        if (view is EditText) {
-            var start = view.selectionStart
-            var end = view.selectionEnd
-            if (start > end) {
-                val temp = start
-                start = end
-                end = temp
-            }
-            if (text.isNotEmpty()) {
-                val edit = view.editableText//获取EditText的文字
-                if (start < 0 || start >= edit.length) {
-                    edit.append(text)
-                } else {
-                    edit.replace(start, end, text)//光标所在位置插入文字
-                }
-            }
-            if (adapter.editEntityMaxLine >= 999) {
-                view.post {
-                    val editTextLocation = IntArray(2)
-                    view.getLocationOnScreen(editTextLocation)
-                    val recyclerViewLocation = IntArray(2)
-                    binding.recyclerView.getLocationOnScreen(recyclerViewLocation)
-                    val layout = view.layout
-                    if (layout != null) {
-                        val line = layout.getLineForOffset(end)
-                        val cursorYInEditText = layout.getLineTop(line)
-                        // 光标相对于屏幕的位置
-                        val cursorYOnScreen = editTextLocation[1] + cursorYInEditText
-                        // 光标相对于RecyclerView的位置
-                        val cursorYInRecyclerView = cursorYOnScreen - recyclerViewLocation[1]
-                        val recyclerViewBottom = binding.recyclerView.height - 120 //考虑键盘的经验值
-                        // 如果光标不在可见范围内，则滚动到光标位置
-                        if (cursorYInRecyclerView !in 0..recyclerViewBottom) {
-                            val scrollDistance = cursorYInRecyclerView - recyclerViewBottom / 3
-                            if (scrollDistance > 0 && binding.recyclerView.canScrollVertically(1) || scrollDistance < 0 && binding.recyclerView.canScrollVertically(-1)) {
-                                binding.recyclerView.smoothScrollBy(0, scrollDistance)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    @RequiresApi(Build.VERSION_CODES.M)
-    override fun onUndoClicked() {
-        val editText = window.decorView.findFocus()
-        if (editText is EditText) {
-            editText.onTextContextMenuItem(android.R.id.undo)
-        }
-    }
-
-    @RequiresApi(Build.VERSION_CODES.M)
-    override fun onRedoClicked() {
-        val editText = window.decorView.findFocus()
-        if (editText is EditText) {
-            editText.onTextContextMenuItem(android.R.id.redo)
-        }
-    }
-
 }

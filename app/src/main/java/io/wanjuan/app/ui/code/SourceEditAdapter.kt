@@ -1,11 +1,10 @@
-package io.wanjuan.app.ui.rss.source.edit
+package io.wanjuan.app.ui.code
 
 import android.annotation.SuppressLint
-import android.text.Editable
-import android.text.TextWatcher
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.core.widget.doAfterTextChanged
 import androidx.recyclerview.widget.RecyclerView
 import io.wanjuan.app.R
 import io.wanjuan.app.databinding.ItemSourceEditBinding
@@ -17,7 +16,7 @@ import io.wanjuan.app.ui.widget.code.addWanjuanPattern
 import io.wanjuan.app.ui.widget.text.EditEntity
 import io.wanjuan.app.utils.isTrue
 
-class RssSourceEditAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+class SourceEditAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
     val editEntityMaxLine = AppConfig.sourceEditMaxLine
 
@@ -66,52 +65,33 @@ class RssSourceEditAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
     inner class EditTextViewHolder(val binding: ItemSourceEditBinding) :
         RecyclerView.ViewHolder(binding.root) {
 
-        fun bind(editEntity: EditEntity) = binding.run {
-            editText.maxLines = editEntityMaxLine
-            if (editText.getTag(R.id.tag1) == null) {
-                val listener = object : View.OnAttachStateChangeListener {
+        private var field: EditEntity? = null
+
+        init {
+            binding.editText.apply {
+                maxLines = editEntityMaxLine
+                addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
                     override fun onViewAttachedToWindow(v: View) {
-                        editText.isCursorVisible = false
-                        editText.isCursorVisible = true
-                        editText.isFocusable = true
-                        editText.isFocusableInTouchMode = true
+                        isCursorVisible = false
+                        isCursorVisible = true
+                        isFocusable = true
+                        isFocusableInTouchMode = true
                     }
 
-                    override fun onViewDetachedFromWindow(v: View) {
+                    override fun onViewDetachedFromWindow(v: View) = Unit
+                })
+                doAfterTextChanged { field?.value = it?.toString() }
+            }
+        }
 
-                    }
-                }
-                editText.addOnAttachStateChangeListener(listener)
-                editText.setTag(R.id.tag1, listener)
-            }
-            editText.getTag(R.id.tag2)?.let {
-                if (it is TextWatcher) {
-                    editText.removeTextChangedListener(it)
-                }
-            }
+        fun bind(editEntity: EditEntity) = binding.run {
+            // Disable writes while recycling this holder for another field.
+            field = null
+            editText.setTag(R.id.tag, editEntity.key)
             editText.setText(editEntity.value)
             textInputLayout.hint = editEntity.hint
-            val textWatcher = object : TextWatcher {
-                override fun beforeTextChanged(
-                    s: CharSequence,
-                    start: Int,
-                    count: Int,
-                    after: Int
-                ) {
-
-                }
-
-                override fun onTextChanged(s: CharSequence, start: Int, before: Int, count: Int) {
-
-                }
-
-                override fun afterTextChanged(s: Editable?) {
-                    editEntity.value = (s?.toString())
-                }
-            }
-            editText.addTextChangedListener(textWatcher)
-            editText.setTag(R.id.tag2, textWatcher)
             editText.clearFocus()
+            field = editEntity
         }
     }
 
@@ -127,6 +107,4 @@ class RssSourceEditAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
         }
 
     }
-
-
 }

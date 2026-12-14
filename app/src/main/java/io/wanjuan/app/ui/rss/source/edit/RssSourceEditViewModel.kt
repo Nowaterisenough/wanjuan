@@ -3,14 +3,12 @@ package io.wanjuan.app.ui.rss.source.edit
 import android.app.Application
 import android.content.Intent
 import io.wanjuan.app.R
-import io.wanjuan.app.base.BaseViewModel
+import io.wanjuan.app.ui.code.SourceEditViewModel
 import io.wanjuan.app.data.appDb
 import io.wanjuan.app.data.entities.RssSource
 import io.wanjuan.app.exception.NoStackTraceException
 import io.wanjuan.app.help.AppCacheManager
 import io.wanjuan.app.help.ConcurrentRateLimiter.Companion.concurrentRecordMap
-import io.wanjuan.app.help.RuleComplete
-import io.wanjuan.app.help.http.CookieStore
 import io.wanjuan.app.help.source.removeSortCache
 import io.wanjuan.app.model.SharedJsScope
 import io.wanjuan.app.utils.GSON
@@ -22,11 +20,10 @@ import io.wanjuan.app.utils.toastOnUi
 import kotlinx.coroutines.Dispatchers
 
 
-class RssSourceEditViewModel(application: Application) : BaseViewModel(application) {
-    var autoComplete = false
+class RssSourceEditViewModel(application: Application) : SourceEditViewModel(application) {
     var rssSource: RssSource? = null
 
-    fun initData(intent: Intent, onFinally: () -> Unit) {
+    override fun initData(intent: Intent, onFinally: () -> Unit) {
         execute {
             val key = intent.getStringExtra("sourceUrl")
             if (key != null) {
@@ -104,18 +101,4 @@ class RssSourceEditViewModel(application: Application) : BaseViewModel(applicati
             context.toastOnUi(it.stackTraceStr)
         }
     }
-
-    fun clearCookie(url: String) {
-        execute {
-            CookieStore.removeCookie(url)
-        }
-    }
-
-    fun ruleComplete(rule: String?, preRule: String? = null, type: Int = 1): String? {
-        if (autoComplete) {
-            return RuleComplete.autoComplete(rule, preRule, type)
-        }
-        return rule
-    }
-
 }
