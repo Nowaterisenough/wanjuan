@@ -218,7 +218,7 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books),
     private fun createBooksAdapter(layout: Int): BaseBooksAdapter<*> {
         return when (layout) {
             0 -> BooksAdapterList(requireContext(), this, this, viewLifecycleOwner.lifecycle)
-            1 -> BooksAdapterList2(requireContext(), this, this, viewLifecycleOwner.lifecycle)
+            1 -> BooksAdapterList(requireContext(), this, this, viewLifecycleOwner.lifecycle, compact = true)
             else -> BooksAdapterGrid(requireContext(), this)
         }
     }

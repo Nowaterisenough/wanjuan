@@ -1,8 +1,5 @@
 package io.wanjuan.app.ui.main.bookshelf.style1.books
 
-import io.wanjuan.app.ui.main.bookshelf.BookSeries
-import io.wanjuan.app.ui.main.bookshelf.SeriesShelfView
-import io.wanjuan.app.ui.main.bookshelf.ShelfSeries
 import android.view.ViewGroup
 import android.content.Context
 import androidx.core.os.bundleOf
@@ -12,6 +9,10 @@ import io.wanjuan.app.base.adapter.DiffRecyclerAdapter
 import io.wanjuan.app.base.adapter.ItemViewHolder
 import io.wanjuan.app.data.entities.Book
 import io.wanjuan.app.help.book.isUpError
+import io.wanjuan.app.ui.main.bookshelf.BookSeries
+import io.wanjuan.app.ui.main.bookshelf.SeriesShelfView
+import io.wanjuan.app.ui.main.bookshelf.ShelfRefreshState
+import io.wanjuan.app.ui.main.bookshelf.ShelfSeries
 
 abstract class BaseBooksAdapter<VB : ViewBinding>(context: Context, private val seriesCallback: CallBack, private val grid: Boolean = false, private val compact: Boolean = false) :
     DiffRecyclerAdapter<Any, VB>(context) {
@@ -138,11 +139,9 @@ abstract class BaseBooksAdapter<VB : ViewBinding>(context: Context, private val 
         notifyItemRangeChanged(0, itemCount, bundleOf(Pair("lastUpdateTime", null)))
     }
 
-    interface CallBack {
+    interface CallBack : ShelfRefreshState {
         fun openSeries(series: BookSeries, details: Boolean)
         fun open(book: Book)
         fun openBookInfo(book: Book)
-        fun isUpdate(bookUrl: String): Boolean
-        fun isWaitingUpdate(bookUrl: String): Boolean
     }
 }

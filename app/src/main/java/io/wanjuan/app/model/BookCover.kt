@@ -75,7 +75,7 @@ object BookCover {
         }
         defaultDrawable = runCatching {
             BitmapUtils.decodeBitmap(path!!, 600, 800)!!.toDrawable(appCtx.resources)
-        }.getOrDefault(appCtx.resources.getDrawable(R.drawable.image_cover_default, null))
+        }.getOrElse { appCtx.resources.getDrawable(R.drawable.image_cover_default, null) }
     }
 
     /**

@@ -1,8 +1,5 @@
 package io.wanjuan.app.ui.main.bookshelf.style2
 
-import io.wanjuan.app.ui.main.bookshelf.BookSeries
-import io.wanjuan.app.ui.main.bookshelf.SeriesShelfView
-import io.wanjuan.app.ui.main.bookshelf.ShelfSeries
 import android.content.Context
 import android.os.Parcelable
 import android.view.LayoutInflater
@@ -13,6 +10,10 @@ import androidx.recyclerview.widget.RecyclerView
 import io.wanjuan.app.data.entities.Book
 import io.wanjuan.app.data.entities.BookGroup
 import io.wanjuan.app.help.book.isUpError
+import io.wanjuan.app.ui.main.bookshelf.BookSeries
+import io.wanjuan.app.ui.main.bookshelf.SeriesShelfView
+import io.wanjuan.app.ui.main.bookshelf.ShelfRefreshState
+import io.wanjuan.app.ui.main.bookshelf.ShelfSeries
 
 abstract class BaseBooksAdapter<VH : RecyclerView.ViewHolder>(
     val context: Context,
@@ -171,11 +172,9 @@ abstract class BaseBooksAdapter<VH : RecyclerView.ViewHolder>(
     final override fun onBindViewHolder(holder: VH, position: Int) {}
 
 
-    interface CallBack {
+    interface CallBack : ShelfRefreshState {
         fun onItemClick(item: Any)
         fun onItemLongClick(item: Any)
-        fun isUpdate(bookUrl: String): Boolean
-        fun isWaitingUpdate(bookUrl: String): Boolean
         fun getItems(): List<Any>
     }
 }

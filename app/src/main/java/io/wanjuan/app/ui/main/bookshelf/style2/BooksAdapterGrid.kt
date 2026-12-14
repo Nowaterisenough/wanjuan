@@ -1,7 +1,5 @@
 package io.wanjuan.app.ui.main.bookshelf.style2
 
-import io.wanjuan.app.ui.main.bookshelf.BookSeries
-import io.wanjuan.app.ui.main.bookshelf.SeriesShelfView
 import android.content.Context
 import android.os.Bundle
 import android.view.ViewGroup
@@ -12,11 +10,11 @@ import io.wanjuan.app.databinding.ItemBookshelfGrid2Binding
 import io.wanjuan.app.databinding.ItemBookshelfGridBinding
 import io.wanjuan.app.databinding.ItemBookshelfGridGroup2Binding
 import io.wanjuan.app.databinding.ItemBookshelfGridGroupBinding
-import io.wanjuan.app.help.book.isUpError
-import io.wanjuan.app.help.book.isLocal
 import io.wanjuan.app.help.config.AppConfig
+import io.wanjuan.app.ui.main.bookshelf.BookSeries
+import io.wanjuan.app.ui.main.bookshelf.SeriesShelfView
+import io.wanjuan.app.ui.main.bookshelf.updateShelfRefresh
 import io.wanjuan.app.utils.gone
-import io.wanjuan.app.utils.invisible
 import io.wanjuan.app.utils.visible
 import splitties.views.onLongClick
 
@@ -90,7 +88,7 @@ class BooksAdapterGrid(context: Context, callBack: CallBack) :
                 tvName.text = item.name
             }
             ivCover.load(item, false)
-            upRefresh(this, item)
+            updateShelfRefresh(item, callBack)
         }
 
         fun onBind(item: Book, position: Int, payloads: MutableList<Any>) = binding.run {
@@ -107,7 +105,7 @@ class BooksAdapterGrid(context: Context, callBack: CallBack) :
                                 false
                             )
 
-                            "refresh" -> upRefresh(this, item)
+                            "refresh" -> updateShelfRefresh(item, callBack)
                         }
                     }
                 }
@@ -122,27 +120,6 @@ class BooksAdapterGrid(context: Context, callBack: CallBack) :
                 callBack.onItemLongClick(item)
             }
         }
-
-        private fun upRefresh(binding: ItemBookshelfGridBinding, item: Book) {
-            val updating = !item.isLocal && callBack.isUpdate(item.bookUrl)
-            val waitingUpdate = !item.isLocal && callBack.isWaitingUpdate(item.bookUrl)
-            binding.vwCoverPendingOverlay.visible(updating || waitingUpdate)
-            if (updating) {
-                binding.bvUnread.invisible()
-                binding.rlLoading.visible()
-            } else {
-                binding.rlLoading.inVisible()
-                if (item.isUpError) {
-                    binding.bvUnread.setUpdateError()
-                } else if (AppConfig.showUnread) {
-                    binding.bvUnread.setBadgeCount(item.getUnreadChapterNum())
-                    binding.bvUnread.setHighlight(item.lastCheckCount > 0)
-                } else {
-                    binding.bvUnread.invisible()
-                }
-            }
-        }
-
     }
 
     inner class BookViewHolder2(val binding: ItemBookshelfGrid2Binding) :
@@ -151,7 +128,7 @@ class BooksAdapterGrid(context: Context, callBack: CallBack) :
         fun onBind(item: Book, position: Int) = binding.run {
             tvName.text = item.name
             ivCover.load(item, false)
-            upRefresh(this, item)
+            updateShelfRefresh(item, callBack)
         }
 
         fun onBind(item: Book, position: Int, payloads: MutableList<Any>) = binding.run {
@@ -168,7 +145,7 @@ class BooksAdapterGrid(context: Context, callBack: CallBack) :
                                 false
                             )
 
-                            "refresh" -> upRefresh(this, item)
+                            "refresh" -> updateShelfRefresh(item, callBack)
                         }
                     }
                 }
@@ -183,27 +160,6 @@ class BooksAdapterGrid(context: Context, callBack: CallBack) :
                 callBack.onItemLongClick(item)
             }
         }
-
-        private fun upRefresh(binding: ItemBookshelfGrid2Binding, item: Book) {
-            val updating = !item.isLocal && callBack.isUpdate(item.bookUrl)
-            val waitingUpdate = !item.isLocal && callBack.isWaitingUpdate(item.bookUrl)
-            binding.vwCoverPendingOverlay.visible(updating || waitingUpdate)
-            if (updating) {
-                binding.bvUnread.invisible()
-                binding.rlLoading.visible()
-            } else {
-                binding.rlLoading.inVisible()
-                if (item.isUpError) {
-                    binding.bvUnread.setUpdateError()
-                } else if (AppConfig.showUnread) {
-                    binding.bvUnread.setBadgeCount(item.getUnreadChapterNum())
-                    binding.bvUnread.setHighlight(item.lastCheckCount > 0)
-                } else {
-                    binding.bvUnread.invisible()
-                }
-            }
-        }
-
     }
 
     inner class GroupViewHolder(val binding: ItemBookshelfGridGroupBinding) :
@@ -243,7 +199,6 @@ class BooksAdapterGrid(context: Context, callBack: CallBack) :
                 callBack.onItemLongClick(item)
             }
         }
-
     }
 
     inner class GroupViewHolder2(val binding: ItemBookshelfGridGroup2Binding) :

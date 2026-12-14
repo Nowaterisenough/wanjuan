@@ -1,11 +1,9 @@
 package io.wanjuan.app.ui.book.import.remote
 
-import android.annotation.SuppressLint
 import android.content.Context
-import android.view.ViewGroup
 import io.wanjuan.app.R
 import io.wanjuan.app.base.adapter.ItemViewHolder
-import io.wanjuan.app.base.adapter.RecyclerAdapter
+import io.wanjuan.app.ui.book.import.BaseImportBookAdapter
 import io.wanjuan.app.constant.AppConst
 import io.wanjuan.app.databinding.ItemImportBookBinding
 import io.wanjuan.app.model.remote.RemoteBook
@@ -14,27 +12,15 @@ import io.wanjuan.app.utils.gone
 import io.wanjuan.app.utils.invisible
 import io.wanjuan.app.utils.visible
 
-
 /**
  * 适配器
  * @author qianfanguojin
  */
 class RemoteBookAdapter(context: Context, val callBack: CallBack) :
-    RecyclerAdapter<RemoteBook, ItemImportBookBinding>(context) {
-    var selected = hashSetOf<RemoteBook>()
-    var checkableCount = 0
+    BaseImportBookAdapter<RemoteBook>(context, callBack::upCountView) {
 
-    override fun getViewBinding(parent: ViewGroup): ItemImportBookBinding {
-        return ItemImportBookBinding.inflate(inflater, parent, false)
-    }
+    override fun canImport(item: RemoteBook) = !item.isDir && !item.isOnBookShelf
 
-    override fun onCurrentListChanged() {
-        upCheckableCount()
-    }
-
-    /**
-     * 绑定RecycleView 中每一个项的视图和数据
-     */
     override fun convert(
         holder: ItemViewHolder,
         binding: ItemImportBookBinding,
@@ -77,13 +63,7 @@ class RemoteBookAdapter(context: Context, val callBack: CallBack) :
                 if (it.isDir) {
                     callBack.openDir(it)
                 } else if (!it.isOnBookShelf) {
-                    if (!selected.contains(it)) {
-                        selected.add(it)
-                    } else {
-                        selected.remove(it)
-                    }
-                    notifyItemChanged(holder.layoutPosition, true)
-                    callBack.upCountView()
+                    toggleSelection(it, holder.layoutPosition)
                 } else {
                     /* 点击开始阅读 */
                     callBack.startRead(it)
@@ -99,54 +79,6 @@ class RemoteBookAdapter(context: Context, val callBack: CallBack) :
             true
         }
     }
-
-    private fun upCheckableCount() {
-        checkableCount = 0
-        getItems().forEach {
-            if (!it.isDir && !it.isOnBookShelf) {
-                checkableCount++
-            }
-        }
-        callBack.upCountView()
-    }
-
-    @SuppressLint("NotifyDataSetChanged")
-    fun selectAll(selectAll: Boolean) {
-        if (selectAll) {
-            getItems().forEach {
-                if (!it.isDir && !it.isOnBookShelf) {
-                    selected.add(it)
-                }
-            }
-        } else {
-            selected.clear()
-        }
-        notifyDataSetChanged()
-        callBack.upCountView()
-    }
-
-    fun revertSelection() {
-        getItems().forEach {
-            if (!it.isDir && !it.isOnBookShelf) {
-                if (selected.contains(it)) {
-                    selected.remove(it)
-                } else {
-                    selected.add(it)
-                }
-            }
-        }
-        notifyItemRangeChanged(0, itemCount, true)
-        callBack.upCountView()
-    }
-
-    fun removeSelection() {
-        for (i in getItems().lastIndex downTo 0) {
-            if (getItem(i) in selected) {
-                removeItem(i)
-            }
-        }
-    }
-
 
     interface CallBack {
         fun openDir(remoteBook: RemoteBook)

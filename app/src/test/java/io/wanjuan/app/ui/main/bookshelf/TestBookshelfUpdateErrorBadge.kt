@@ -27,7 +27,6 @@ class TestBookshelfUpdateErrorBadge {
     fun bookshelfAdaptersPreferUpdateErrorBadgeOverUnreadBadge() {
         listOf(
             "app/src/main/java/io/wanjuan/app/ui/main/bookshelf/style1/books/BooksAdapterList.kt",
-            "app/src/main/java/io/wanjuan/app/ui/main/bookshelf/style1/books/BooksAdapterList2.kt",
             "app/src/main/java/io/wanjuan/app/ui/main/bookshelf/style1/books/BooksAdapterGrid.kt",
             "app/src/main/java/io/wanjuan/app/ui/main/bookshelf/style2/BooksAdapterList.kt",
             "app/src/main/java/io/wanjuan/app/ui/main/bookshelf/style2/BooksAdapterGrid.kt"
@@ -35,17 +34,19 @@ class TestBookshelfUpdateErrorBadge {
             val adapter = repoFile(relativePath).readText()
 
             assertTrue(
-                "$relativePath should check update-error state before the unread-count setting.",
-                adapter.indexOf("item.isUpError").let { errorIndex ->
-                    errorIndex >= 0 && errorIndex < adapter.indexOf("AppConfig.showUnread")
-                }
-            )
-            assertTrue(
-                "$relativePath should render refresh failures with the update-error badge.",
-                adapter.contains("bvUnread.setUpdateError()") ||
-                        adapter.contains("binding.bvUnread.setUpdateError()")
+                "$relativePath should use the same badge renderer for initial binding and refresh.",
+                adapter.contains("updateShelfRefresh(item, callBack)") &&
+                    if (relativePath.endsWith("/style1/books/BooksAdapterList.kt")) {
+                        adapter.contains("payloads.isEmpty() || payloads.any") &&
+                            adapter.split("if (changed(\"refresh\")) updateShelfRefresh(item, callBack)").size == 3
+                    } else {
+                        adapter.contains("\"refresh\" -> updateShelfRefresh(item, callBack)")
+                    }
             )
         }
+        val renderer = repoFile("app/src/main/java/io/wanjuan/app/ui/main/bookshelf/ShelfRefresh.kt").readText()
+        val errorIndex = renderer.indexOf("book.isUpError -> badge.setUpdateError()")
+        assertTrue(errorIndex >= 0 && errorIndex < renderer.indexOf("AppConfig.showUnread"))
     }
 
     @Test

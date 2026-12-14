@@ -54,7 +54,7 @@ import kotlinx.coroutines.launch
 
 class ChangeChapterSourceDialog() : BaseDialogFragment(R.layout.dialog_chapter_change_source),
     Toolbar.OnMenuItemClickListener,
-    ChangeChapterSourceAdapter.CallBack,
+    ChangeSourceAdapter.CallBack,
     ChangeChapterTocAdapter.Callback {
 
     constructor(name: String, author: String, chapterIndex: Int, chapterTitle: String) : this() {
@@ -75,7 +75,7 @@ class ChangeChapterSourceDialog() : BaseDialogFragment(R.layout.dialog_chapter_c
             viewModel.startSearch()
         }
     private val searchBookAdapter by lazy {
-        ChangeChapterSourceAdapter(requireContext(), viewModel, this)
+        ChangeSourceAdapter(requireContext(), this)
     }
     private val tocAdapter by lazy {
         ChangeChapterTocAdapter(requireContext(), this)
@@ -304,7 +304,7 @@ class ChangeChapterSourceDialog() : BaseDialogFragment(R.layout.dialog_chapter_c
         }
     }
 
-    override fun openToc(searchBook: SearchBook) {
+    override fun onSourceSelected(searchBook: SearchBook) {
         this.searchBook = searchBook
         tocAdapter.setItems(null)
         binding.clToc.visible()

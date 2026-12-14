@@ -8,11 +8,9 @@ import io.wanjuan.app.base.adapter.ItemViewHolder
 import io.wanjuan.app.data.entities.Book
 import io.wanjuan.app.databinding.ItemBookshelfGrid2Binding
 import io.wanjuan.app.databinding.ItemBookshelfGridBinding
-import io.wanjuan.app.help.book.isUpError
-import io.wanjuan.app.help.book.isLocal
 import io.wanjuan.app.help.config.AppConfig
+import io.wanjuan.app.ui.main.bookshelf.updateShelfRefresh
 import io.wanjuan.app.utils.gone
-import io.wanjuan.app.utils.invisible
 import io.wanjuan.app.utils.visible
 import splitties.views.onLongClick
 
@@ -42,7 +40,7 @@ class BooksAdapterGrid(context: Context, private val callBack: CallBack) :
                         tvName.gone()
                     }
                     ivCover.loadThumb(item, false)
-                    upRefresh(binding, item)
+                    updateShelfRefresh(item, callBack)
                 } else {
                     for (i in payloads.indices) {
                         val bundle = payloads[i] as Bundle
@@ -54,7 +52,7 @@ class BooksAdapterGrid(context: Context, private val callBack: CallBack) :
                                     false
                                 )
 
-                                "refresh" -> upRefresh(binding, item)
+                                "refresh" -> updateShelfRefresh(item, callBack)
                             }
                         }
                     }
@@ -64,7 +62,7 @@ class BooksAdapterGrid(context: Context, private val callBack: CallBack) :
                 if (payloads.isEmpty()) {
                     tvName.text = item.name
                     ivCover.loadThumb(item, false)
-                    upRefresh(binding, item)
+                    updateShelfRefresh(item, callBack)
                 } else {
                     for (i in payloads.indices) {
                         val bundle = payloads[i] as Bundle
@@ -76,7 +74,7 @@ class BooksAdapterGrid(context: Context, private val callBack: CallBack) :
                                     false
                                 )
 
-                                "refresh" -> upRefresh(binding, item)
+                                "refresh" -> updateShelfRefresh(item, callBack)
                             }
                         }
                     }
@@ -84,49 +82,6 @@ class BooksAdapterGrid(context: Context, private val callBack: CallBack) :
             }
         }
 
-    }
-
-    private fun upRefresh(binding: ViewBinding, item: Book) {
-        when (binding) {
-            is ItemBookshelfGridBinding -> binding.run {
-                val updating = !item.isLocal && callBack.isUpdate(item.bookUrl)
-                val waitingUpdate = !item.isLocal && callBack.isWaitingUpdate(item.bookUrl)
-                vwCoverPendingOverlay.visible(updating || waitingUpdate)
-                if (updating) {
-                    bvUnread.invisible()
-                    rlLoading.visible()
-                } else {
-                    rlLoading.inVisible()
-                    if (item.isUpError) {
-                        bvUnread.setUpdateError()
-                    } else if (AppConfig.showUnread) {
-                        bvUnread.setBadgeCount(item.getUnreadChapterNum())
-                        bvUnread.setHighlight(item.lastCheckCount > 0)
-                    } else {
-                        bvUnread.invisible()
-                    }
-                }
-            }
-            is ItemBookshelfGrid2Binding -> binding.run {
-                val updating = !item.isLocal && callBack.isUpdate(item.bookUrl)
-                val waitingUpdate = !item.isLocal && callBack.isWaitingUpdate(item.bookUrl)
-                vwCoverPendingOverlay.visible(updating || waitingUpdate)
-                if (updating) {
-                    bvUnread.invisible()
-                    rlLoading.visible()
-                } else {
-                    rlLoading.inVisible()
-                    if (item.isUpError) {
-                        bvUnread.setUpdateError()
-                    } else if (AppConfig.showUnread) {
-                        bvUnread.setBadgeCount(item.getUnreadChapterNum())
-                        bvUnread.setHighlight(item.lastCheckCount > 0)
-                    } else {
-                        bvUnread.invisible()
-                    }
-                }
-            }
-        }
     }
 
     override fun registerListener(holder: ItemViewHolder, binding: ViewBinding) {
