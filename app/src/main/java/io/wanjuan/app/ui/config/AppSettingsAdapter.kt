@@ -24,7 +24,7 @@ import io.wanjuan.app.lib.theme.primaryTextColor
 import io.wanjuan.app.lib.theme.secondaryTextColor
 
 @SuppressLint("RestrictedApi")
-internal class AppSettingsAdapter(screen: PreferenceScreen, private val home: Boolean = false) : PreferenceGroupAdapter(screen) {
+internal class AppSettingsAdapter(screen: PreferenceScreen, private val home: Boolean = false) : PreferenceGroupAdapter(screen.apply { prepareSettingsLayout() }) {
     private val context = screen.context
     private val ink = context.primaryTextColor
     private val accent = if (AppConfig.isEInkMode) ink else context.primaryColor
@@ -89,7 +89,7 @@ internal class AppSettingsAdapter(screen: PreferenceScreen, private val home: Bo
     }
 }
 
-internal fun PreferenceGroup.prepareSettingsLayout() {
+private fun PreferenceGroup.prepareSettingsLayout() {
     for (index in 0 until preferenceCount) {
         val option = getPreference(index)
         when (option.layoutResource) {

@@ -13,15 +13,14 @@ import androidx.preference.Preference
 import com.jeremyliao.liveeventbus.LiveEventBus
 import io.wanjuan.app.R
 import io.wanjuan.app.base.BaseActivity
-import io.wanjuan.app.constant.EventBus
 import io.wanjuan.app.constant.PreferKey
 import io.wanjuan.app.databinding.DialogEditCodeBinding
 import io.wanjuan.app.databinding.DialogEditTextBinding
 import io.wanjuan.app.help.AppFreezeMonitor
 import io.wanjuan.app.help.DispatchersMonitor
-import io.wanjuan.app.help.http.Cronet
 import io.wanjuan.app.help.config.AppConfig
 import io.wanjuan.app.help.config.LocalConfig
+import io.wanjuan.app.help.http.Cronet
 import io.wanjuan.app.lib.dialogs.alert
 import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.model.CheckSource
@@ -70,19 +69,24 @@ class OtherConfigFragment : SettingsPreferenceFragment(),
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         if (page == AppSettingsPage.GENERAL) putPrefBoolean(PreferKey.processText, isProcessTextEnabled())
         addPreferencesFromResource(page.resource)
-        upPreferenceSummary(PreferKey.userAgent, AppConfig.userAgent)
-        upPreferenceSummary(PreferKey.preDownloadNum, AppConfig.preDownloadNum.toString())
-        upPreferenceSummary(PreferKey.threadCount, AppConfig.threadCount.toString())
-        upPreferenceSummary(PreferKey.webPort, AppConfig.webPort.toString())
-        AppConfig.defaultBookTreeUri?.let {
-            upPreferenceSummary(PreferKey.defaultBookTreeUri, it)
-        }
-        upPreferenceSummary(PreferKey.checkSource, CheckSource.summary)
-        upPreferenceSummary(PreferKey.bitmapCacheSize, AppConfig.bitmapCacheSize.toString())
-        upPreferenceSummary(PreferKey.imageRetainNum, AppConfig.imageRetainNum.toString())
-        upPreferenceSummary(PreferKey.sourceEditMaxLine, AppConfig.sourceEditMaxLine.toString())
-        onlyUpdateReadPref = findPreference<Preference>(PreferKey.onlyUpdateRead)?.also {
-            it.isVisible = AppConfig.autoRefreshBook
+        when (page) {
+            AppSettingsPage.LIBRARY -> {
+                upPreferenceSummary(PreferKey.preDownloadNum, AppConfig.preDownloadNum.toString())
+                AppConfig.defaultBookTreeUri?.let { upPreferenceSummary(PreferKey.defaultBookTreeUri, it) }
+                onlyUpdateReadPref = findPreference<Preference>(PreferKey.onlyUpdateRead)?.also {
+                    it.isVisible = AppConfig.autoRefreshBook
+                }
+            }
+            AppSettingsPage.NETWORK -> {
+                upPreferenceSummary(PreferKey.userAgent, AppConfig.userAgent)
+                upPreferenceSummary(PreferKey.threadCount, AppConfig.threadCount.toString())
+                upPreferenceSummary(PreferKey.webPort, AppConfig.webPort.toString())
+                upPreferenceSummary(PreferKey.checkSource, CheckSource.summary)
+                upPreferenceSummary(PreferKey.sourceEditMaxLine, AppConfig.sourceEditMaxLine.toString())
+            }
+            AppSettingsPage.MEDIA -> upPreferenceSummary(PreferKey.imageRetainNum, AppConfig.imageRetainNum.toString())
+            AppSettingsPage.GENERAL -> upPreferenceSummary(PreferKey.bitmapCacheSize, AppConfig.bitmapCacheSize.toString())
+            else -> Unit
         }
     }
 

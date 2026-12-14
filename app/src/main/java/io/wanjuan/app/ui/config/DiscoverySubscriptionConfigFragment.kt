@@ -3,7 +3,6 @@ package io.wanjuan.app.ui.config
 import android.content.SharedPreferences
 import android.os.Bundle
 import android.view.View
-import androidx.preference.Preference
 import io.wanjuan.app.R
 import io.wanjuan.app.constant.EventBus
 import io.wanjuan.app.constant.PreferKey
@@ -15,7 +14,6 @@ import io.wanjuan.app.utils.setEdgeEffectColor
 class DiscoverySubscriptionConfigFragment : SettingsPreferenceFragment(),
     SharedPreferences.OnSharedPreferenceChangeListener {
 
-    private var targetKeyHandled = false
     private var discoveryModePref: NameListPreference? = null
     private var rssModePref: NameListPreference? = null
 
@@ -39,12 +37,14 @@ class DiscoverySubscriptionConfigFragment : SettingsPreferenceFragment(),
         super.onViewCreated(view, savedInstanceState)
         activity?.setTitle(R.string.discovery_subscription_settings_title)
         listView.setEdgeEffectColor(primaryColor)
+        if (savedInstanceState == null && tag == ConfigTag.SUBSCRIPTION_CONFIG) {
+            scrollToPreference(PreferKey.showRss)
+        }
     }
 
     override fun onResume() {
         super.onResume()
         preferenceManager.sharedPreferences?.registerOnSharedPreferenceChangeListener(this)
-        consumeTargetKey()
     }
 
     override fun onPause() {
@@ -82,30 +82,6 @@ class DiscoverySubscriptionConfigFragment : SettingsPreferenceFragment(),
                 ?.apply()
             postEvent(EventBus.NOTIFY_MAIN, false)
             true
-        }
-    }
-
-    private fun consumeTargetKey() {
-        if (targetKeyHandled) return
-        val rawTargetKey = activity?.intent?.getStringExtra("targetKey")?.trim().orEmpty()
-        if (rawTargetKey.isBlank()) {
-            if (tag == ConfigTag.SUBSCRIPTION_CONFIG) {
-                targetKeyHandled = true
-                scrollToPreference(PreferKey.showRss)
-            }
-            return
-        }
-        val key = rawTargetKey.removePrefix("search_jump_")
-        val targetKey = when (key) {
-            PreferKey.modernDiscoveryPage -> KEY_DISCOVERY_MODE
-            PreferKey.modernRssPage -> KEY_RSS_MODE
-            else -> key
-        }
-        val preference = findPreference<Preference>(targetKey) ?: return
-        targetKeyHandled = true
-        listView.post {
-            scrollToPreference(preference)
-            activity?.intent?.removeExtra("targetKey")
         }
     }
 

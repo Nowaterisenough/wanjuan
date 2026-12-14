@@ -5,10 +5,8 @@ import android.content.SharedPreferences
 import android.os.Bundle
 import android.view.View
 import android.view.ViewConfiguration
-import androidx.preference.DialogPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceScreen
-import androidx.preference.TwoStatePreference
 import androidx.recyclerview.widget.RecyclerView
 import io.wanjuan.app.R
 import io.wanjuan.app.constant.EventBus
@@ -20,7 +18,6 @@ import io.wanjuan.app.ui.book.read.ReadBookActivity
 import io.wanjuan.app.ui.book.read.page.provider.ChapterProvider
 import io.wanjuan.app.ui.config.AppSettingsAdapter
 import io.wanjuan.app.ui.config.ConfigActivity
-import io.wanjuan.app.ui.config.prepareSettingsLayout
 import io.wanjuan.app.ui.widget.number.NumberPickerDialog
 import io.wanjuan.app.utils.canvasrecorder.CanvasRecorderFactory
 import io.wanjuan.app.utils.getPrefBoolean
@@ -51,7 +48,6 @@ class ReaderAdvancedSettingsFragment : ReaderPreferenceFragment(),
 
     override fun onCreateAdapter(preferenceScreen: PreferenceScreen): RecyclerView.Adapter<*> {
         if (activity !is ConfigActivity) return super.onCreateAdapter(preferenceScreen)
-        preferenceScreen.prepareSettingsLayout()
         return AppSettingsAdapter(preferenceScreen)
     }
 
@@ -61,19 +57,6 @@ class ReaderAdvancedSettingsFragment : ReaderPreferenceFragment(),
         listView.clipToPadding = true
         listView.overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
         listView.setEdgeEffectColor(ReaderSheetStyle.resolve(requireContext()).accentColor)
-        val intent = activity?.intent ?: return
-        val key = intent.getStringExtra("targetKey") ?: return
-        val target = findPreference<Preference>(key) ?: return
-        intent.removeExtra("targetKey")
-        listView.post {
-            if (this.view !== view || parentFragmentManager.isStateSaved) return@post
-            scrollToPreference(target)
-            when (target) {
-                is TwoStatePreference -> Unit // Locate a switch without changing the saved value.
-                is DialogPreference -> onDisplayPreferenceDialog(target)
-                else -> onPreferenceTreeClick(target)
-            }
-        }
     }
 
     override fun onResume() {

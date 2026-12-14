@@ -45,10 +45,7 @@ import io.wanjuan.app.ui.book.toc.rule.TxtTocRuleActivity
 import io.wanjuan.app.ui.config.AppSettingsAdapter
 import io.wanjuan.app.ui.config.AppSettingsPage
 import io.wanjuan.app.ui.config.ConfigActivity
-import io.wanjuan.app.ui.config.NavigationBarManageActivity
 import io.wanjuan.app.ui.config.SettingsMatch
-import io.wanjuan.app.ui.config.ThemeManageActivity
-import io.wanjuan.app.ui.config.prepareSettingsLayout
 import io.wanjuan.app.ui.dict.rule.DictRuleActivity
 import io.wanjuan.app.ui.file.FileManageActivity
 import io.wanjuan.app.ui.main.MainFragmentInterface
@@ -198,7 +195,6 @@ class MyFragment() : BaseFragment(R.layout.fragment_my_config), MainFragmentInte
         override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
             putPrefBoolean(PreferKey.webService, WebService.isRun)
             addPreferencesFromResource(R.xml.pref_main)
-            preferenceScreen.prepareSettingsLayout()
             results = PreferenceCategory(requireContext()).apply {
                 title = getString(R.string.settings_result)
                 layoutResource = R.layout.item_settings_heading
@@ -420,10 +416,6 @@ class MyFragment() : BaseFragment(R.layout.fragment_my_config), MainFragmentInte
                 "bookmark" -> startActivity<AllBookmarkActivity>()
                 "cacheManage" -> startActivity<CacheManageActivity>()
 
-                "theme_manage" -> startActivity<ThemeManageActivity>()
-
-                "navigation_bar_manage" -> startActivity<NavigationBarManageActivity>()
-
                 "fileManage" -> startActivity<FileManageActivity>()
                 "readRecord" -> startActivity<ReadRecordActivity>()
                 "about" -> startActivity<AboutActivity>()
@@ -432,7 +424,6 @@ class MyFragment() : BaseFragment(R.layout.fragment_my_config), MainFragmentInte
             }
             return super.onPreferenceTreeClick(preference)
         }
-
 
     }
 }
