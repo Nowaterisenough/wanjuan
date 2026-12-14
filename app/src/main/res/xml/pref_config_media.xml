@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.preference.PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <io.wanjuan.app.lib.prefs.PreferenceCategory
+        android:title="@string/settings_audio"
+        app:allowDividerAbove="false"
+        app:allowDividerBelow="false">
+
+        <io.wanjuan.app.lib.prefs.SwitchPreference
+            android:defaultValue="true"
+            android:key="mediaButtonOnExit"
+            android:summary="@string/media_button_on_exit_summary"
+            android:title="@string/media_button_on_exit_title"
+            app:iconSpaceReserved="false" />
+
+        <io.wanjuan.app.lib.prefs.SwitchPreference
+            android:defaultValue="false"
+            android:key="readAloudByMediaButton"
+            android:summary="@string/read_aloud_by_media_button_summary"
+            android:title="@string/read_aloud_by_media_button_title"
+            app:iconSpaceReserved="false" />
+
+        <io.wanjuan.app.lib.prefs.SwitchPreference
+            android:defaultValue="false"
+            android:key="ignoreAudioFocus"
+            android:summary="@string/ignore_audio_focus_summary"
+            android:title="@string/ignore_audio_focus_title" />
+
+    </io.wanjuan.app.lib.prefs.PreferenceCategory>
+
+    <io.wanjuan.app.lib.prefs.PreferenceCategory
+        android:title="@string/settings_manga_video"
+        app:allowDividerAbove="false"
+        app:allowDividerBelow="false">
+
+        <io.wanjuan.app.lib.prefs.SwitchPreference
+            android:defaultValue="true"
+            android:key="showMangaUi"
+            android:title="@string/show_manga_ui"
+            app:iconSpaceReserved="false" />
+
+        <io.wanjuan.app.lib.prefs.Preference
+            android:key="imageRetainNum"
+            android:summary="@string/image_retain_number_summary"
+            android:title="@string/image_retain_number" />
+
+        <io.wanjuan.app.lib.prefs.Preference
+            android:key="videoSetting"
+            android:summary="@string/video_setting_summary"
+            android:title="@string/video_setting" />
+
+    </io.wanjuan.app.lib.prefs.PreferenceCategory>
+
+</androidx.preference.PreferenceScreen>

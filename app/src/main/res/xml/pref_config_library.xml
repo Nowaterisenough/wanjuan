@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.preference.PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <io.wanjuan.app.lib.prefs.PreferenceCategory
+        android:title="@string/settings_startup"
+        app:allowDividerAbove="false"
+        app:allowDividerBelow="false">
+
+        <io.wanjuan.app.lib.prefs.NameListPreference
+            android:defaultValue="bookshelf"
+            android:key="defaultHomePage"
+            android:title="@string/default_home_page"
+            app:allowDividerAbove="false"
+            app:allowDividerBelow="false"
+            app:entries="@array/default_home_page"
+            app:entryValues="@array/default_home_page_value" />
+
+        <io.wanjuan.app.lib.prefs.SwitchPreference
+            android:defaultValue="false"
+            android:key="defaultToRead"
+            android:summary="@string/ps_default_read"
+            android:title="@string/pt_default_read"
+            app:iconSpaceReserved="false" />
+
+        <io.wanjuan.app.lib.prefs.SwitchPreference
+            android:defaultValue="true"
+            android:key="showAddToShelfAlert"
+            android:summary="@string/show_add_to_shelf_alert_summary"
+            android:title="@string/show_add_to_shelf_alert_title" />
+
+    </io.wanjuan.app.lib.prefs.PreferenceCategory>
+
+    <io.wanjuan.app.lib.prefs.PreferenceCategory
+        android:title="@string/settings_updates"
+        app:allowDividerAbove="false"
+        app:allowDividerBelow="false">
+
+        <io.wanjuan.app.lib.prefs.SwitchPreference
+            android:defaultValue="false"
+            android:key="auto_refresh"
+            android:summary="@string/ps_auto_refresh"
+            android:title="@string/pt_auto_refresh"
+            app:iconSpaceReserved="false" />
+
+        <io.wanjuan.app.lib.prefs.SwitchPreference
+            android:defaultValue="false"
+            android:key="onlyUpdateRead"
+            android:summary="@string/ps_only_update_read"
+            android:title="@string/only_update_read"
+            app:iconSpaceReserved="false" />
+
+        <io.wanjuan.app.lib.prefs.Preference
+            android:key="preDownloadNum"
+            android:summary="@string/pre_download_s"
+            android:title="@string/pre_download" />
+
+        <io.wanjuan.app.lib.prefs.Preference
+            android:key="defaultBookTreeUri"
+            android:summary="@string/book_tree_uri_s"
+            android:title="@string/book_tree_uri_t" />
+
+    </io.wanjuan.app.lib.prefs.PreferenceCategory>
+</androidx.preference.PreferenceScreen>

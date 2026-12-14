@@ -29,7 +29,7 @@ class ChapterProgressMinimapView @JvmOverloads constructor(
 
     private val trackRect = RectF()
     private val thumbRect = RectF()
-    private val minimapStyle = ProgressMinimapStyle(context)
+    private val minimapStyle = ProgressMinimapStyle(context, textReader = true)
     private val contentPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         textSize = 3.2f.dpToPx()
         color = ColorUtils.setAlphaComponent(Color.WHITE, 88)
@@ -57,7 +57,7 @@ class ChapterProgressMinimapView @JvmOverloads constructor(
 
     fun refreshPalette() {
         minimapStyle.refreshPalette()
-        contentPaint.color = ColorUtils.setAlphaComponent(minimapStyle.palette.textColor, 110)
+        contentPaint.color = ColorUtils.setAlphaComponent(minimapStyle.palette.textColor, 140)
         invalidate()
     }
 

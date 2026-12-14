@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.preference.PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <io.wanjuan.app.lib.prefs.PreferenceCategory
+        android:title="@string/settings_network_requests"
+        app:allowDividerAbove="false"
+        app:allowDividerBelow="false">
+
+        <io.wanjuan.app.lib.prefs.Preference
+            android:key="userAgent"
+            android:title="@string/user_agent" />
+
+        <io.wanjuan.app.lib.prefs.Preference
+            android:key="customHosts"
+            android:summary="@string/custom_hosts_summary"
+            android:title="@string/custom_hosts" />
+
+        <io.wanjuan.app.lib.prefs.SwitchPreference
+            android:defaultValue="false"
+            android:key="Cronet"
+            android:summary="@string/pref_cronet_summary"
+            android:title="Cronet" />
+
+        <io.wanjuan.app.lib.prefs.Preference
+            android:key="threadCount"
+            android:title="@string/threads_num_title"
+            app:iconSpaceReserved="false" />
+
+    </io.wanjuan.app.lib.prefs.PreferenceCategory>
+
+    <io.wanjuan.app.lib.prefs.PreferenceCategory
+        android:title="@string/settings_source_tools"
+        app:allowDividerAbove="false"
+        app:allowDividerBelow="false">
+
+        <io.wanjuan.app.lib.prefs.Preference
+            android:key="checkSource"
+            android:title="@string/check_source_config" />
+
+        <io.wanjuan.app.lib.prefs.Preference
+            android:key="sourceEditMaxLine"
+            android:title="@string/source_edit_text_max_line" />
+
+        <io.wanjuan.app.lib.prefs.Preference
+            android:key="uploadRule"
+            android:summary="@string/direct_link_upload_rule_summary"
+            android:title="@string/direct_link_upload_rule" />
+
+    </io.wanjuan.app.lib.prefs.PreferenceCategory>
+
+    <io.wanjuan.app.lib.prefs.PreferenceCategory
+        android:title="@string/web_service"
+        app:allowDividerAbove="false"
+        app:allowDividerBelow="false">
+
+        <io.wanjuan.app.lib.prefs.Preference
+            android:key="webPort"
+            android:title="@string/web_port_title"
+            app:iconSpaceReserved="false" />
+
+        <io.wanjuan.app.lib.prefs.SwitchPreference
+            android:defaultValue="false"
+            android:key="webServiceWakeLock"
+            android:summary="@string/web_service_wake_lock_summary"
+            android:title="@string/web_service_wake_lock" />
+
+    </io.wanjuan.app.lib.prefs.PreferenceCategory>
+
+</androidx.preference.PreferenceScreen>

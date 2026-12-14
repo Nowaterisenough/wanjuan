@@ -18,7 +18,6 @@ import io.wanjuan.app.help.config.AppConfig
 import io.wanjuan.app.lib.dialogs.alert
 import io.wanjuan.app.lib.dialogs.selector
 import io.wanjuan.app.lib.prefs.SwitchPreference
-import io.wanjuan.app.lib.prefs.fragment.PreferenceFragment
 import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.ui.main.ai.AiModelConfig
 import io.wanjuan.app.ui.main.ai.AiProviderConfig
@@ -29,7 +28,7 @@ import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class AiConfigFragment : PreferenceFragment(),
+class AiConfigFragment : SettingsPreferenceFragment(),
     SharedPreferences.OnSharedPreferenceChangeListener {
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {

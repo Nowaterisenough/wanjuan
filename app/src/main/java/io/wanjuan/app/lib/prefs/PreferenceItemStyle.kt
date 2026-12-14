@@ -3,6 +3,7 @@ package io.wanjuan.app.lib.prefs
 import android.view.View
 import android.view.ViewGroup
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
 import androidx.preference.PreferenceGroup
 import androidx.preference.PreferenceViewHolder
 import io.wanjuan.app.R
@@ -23,12 +24,16 @@ object PreferenceItemStyle {
             ContextCompat.getColor(preference.context, R.color.background_card)
         )
         val dividerColor = ContextCompat.getColor(preference.context, R.color.bg_divider_line)
-        val radius = UiCorner.panelRadius(preference.context)
+        val settingsRow = preference.layoutResource == R.layout.item_settings_option
+        val radius = if (settingsRow) UiCorner.scaledDp(16f) else UiCorner.panelRadius(preference.context)
+        val pressedColor = if (settingsRow) ColorUtils.blendARGB(
+            itemColor, ContextCompat.getColor(preference.context, R.color.primaryText), .07f
+        ) else itemColor
         val dividerInset = holder.itemView.dp(16).toFloat()
         val current = holder.itemView.background as? PreferenceGroupBackgroundDrawable
         if (current == null || !current.hasSameConfig(
                 normalColor = itemColor,
-                pressedColor = itemColor,
+                pressedColor = pressedColor,
                 dividerColor = dividerColor,
                 radius = radius,
                 hasPrev = hasPrev,
@@ -38,7 +43,7 @@ object PreferenceItemStyle {
         ) {
             holder.itemView.background = PreferenceGroupBackgroundDrawable(
                 normalColor = itemColor,
-                pressedColor = itemColor,
+                pressedColor = pressedColor,
                 dividerColor = dividerColor,
                 radius = radius,
                 hasPrev = hasPrev,
@@ -46,7 +51,7 @@ object PreferenceItemStyle {
                 dividerInset = dividerInset
             )
         }
-        holder.itemView.updateGroupMargins(!hasPrev, !hasNext, parent)
+        holder.itemView.updateGroupMargins(!hasPrev, !hasNext, parent, settingsRow)
     }
 
     private fun hasVisibleSibling(
@@ -80,10 +85,11 @@ object PreferenceItemStyle {
     private fun View.updateGroupMargins(
         isFirst: Boolean,
         isLast: Boolean,
-        parent: PreferenceGroup
+        parent: PreferenceGroup,
+        settingsRow: Boolean
     ) {
         val lp = layoutParams as? ViewGroup.MarginLayoutParams ?: return
-        val horizontal = dp(12)
+        val horizontal = dp(if (settingsRow) 16 else 12)
         val edge = if (parent is AndroidPreferenceCategory) 0 else dp(8)
         val top = if (isFirst) edge else 0
         val bottom = if (isLast) dp(8) else 0

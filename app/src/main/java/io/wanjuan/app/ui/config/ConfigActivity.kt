@@ -1,13 +1,23 @@
 package io.wanjuan.app.ui.config
 
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.view.accessibility.AccessibilityEvent
 import androidx.activity.viewModels
+import androidx.core.graphics.ColorUtils
+import androidx.core.view.doOnPreDraw
 import androidx.fragment.app.Fragment
+import androidx.preference.Preference
+import androidx.preference.PreferenceFragmentCompat
+import androidx.preference.PreferenceGroup.PreferencePositionCallback
+import androidx.recyclerview.widget.LinearLayoutManager
 import io.wanjuan.app.R
 import io.wanjuan.app.base.VMBaseActivity
 import io.wanjuan.app.constant.EventBus
 import io.wanjuan.app.databinding.ActivityConfigBinding
+import io.wanjuan.app.lib.theme.UiCorner
+import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.lib.theme.primaryTextColor
 import io.wanjuan.app.ui.book.read.config.ReaderAdvancedSettingsFragment
 import io.wanjuan.app.utils.observeEvent
@@ -22,9 +32,10 @@ class ConfigActivity : VMBaseActivity<ActivityConfigBinding, ConfigViewModel>() 
         applyHeaderColors()
         when (val configTag = intent.getStringExtra("configTag")) {
             ConfigTag.READ_CONFIG -> {
-                setTitle(R.string.read_config)
+                setTitle(R.string.settings_reader)
                 replaceFragment(configTag, ReaderAdvancedSettingsFragment::class.java)
             }
+            ConfigTag.LIBRARY_CONFIG, ConfigTag.MEDIA_CONFIG, ConfigTag.NETWORK_CONFIG,
             ConfigTag.OTHER_CONFIG -> replaceFragment(configTag, OtherConfigFragment::class.java)
             ConfigTag.THEME_CONFIG -> replaceFragment(configTag, ThemeConfigFragment::class.java)
             ConfigTag.SYNC_CONFIG -> replaceFragment(configTag, SyncConfigFragment::class.java)
@@ -48,6 +59,39 @@ class ConfigActivity : VMBaseActivity<ActivityConfigBinding, ConfigViewModel>() 
     override fun onResume() {
         super.onResume()
         applyHeaderColors()
+    }
+
+    override fun onPostResume() {
+        super.onPostResume()
+        val key = intent.getStringExtra(EXTRA_FOCUS_PREFERENCE) ?: return
+        intent.removeExtra(EXTRA_FOCUS_PREFERENCE)
+        val page = supportFragmentManager.findFragmentById(R.id.configFrameLayout)
+            as? PreferenceFragmentCompat ?: return
+        val list = page.listView
+        // Search only locates a control. Opening a result must never execute it.
+        list.post {
+            if (!page.isAdded || page.view == null) return@post
+            val target = page.findPreference<Preference>(key) ?: return@post
+            val adapter = list.adapter as? PreferencePositionCallback ?: return@post
+            val index = adapter.getPreferenceAdapterPosition(target)
+            if (index < 0) return@post
+            (list.layoutManager as? LinearLayoutManager)?.scrollToPositionWithOffset(index, 0)
+            list.doOnPreDraw {
+                val row = list.findViewHolderForAdapterPosition(index)?.itemView ?: return@doOnPreDraw
+                row.sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_FOCUSED)
+                val highlight = GradientDrawable().apply {
+                    cornerRadius = UiCorner.panelRadius(row.context)
+                    setColor(ColorUtils.setAlphaComponent(row.context.primaryColor, 38))
+                    setBounds(0, 0, row.width, row.height)
+                }
+                row.overlay.add(highlight)
+                row.postDelayed({ row.overlay.remove(highlight) }, 1300)
+            }
+        }
+    }
+
+    companion object {
+        const val EXTRA_FOCUS_PREFERENCE = "focusPreference"
     }
 
     fun <T : Fragment> replaceFragment(configTag: String, fragmentClass: Class<T>) {

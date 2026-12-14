@@ -5,8 +5,11 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.view.ContextThemeWrapper
+import androidx.appcompat.widget.PopupMenu
+import androidx.core.view.descendants
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.viewpager.widget.ViewPager
 import io.wanjuan.app.help.config.ReadBookConfig
 import io.wanjuan.app.R
 import org.junit.Assert.*
@@ -19,12 +22,126 @@ class TestReaderWorkbench {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
 
     @Test
-    fun advancedSettingsExpandsInsideTheSameDockAndReturnsToSettings() {
+    fun compactNavigationStaysMountedDuringAppearancePagingAndNestedTools() {
+        instrumentation.runOnMainSync {
+            val context = ContextThemeWrapper(instrumentation.targetContext, androidx.appcompat.R.style.Theme_AppCompat)
+            val callback = Proxy.newProxyInstance(
+                ReadMenu.CallBack::class.java.classLoader, arrayOf(ReadMenu.CallBack::class.java)
+            ) { _, _, _ -> null } as ReadMenu.CallBack
+            val menu = ReadMenuWorkbench(context, callback, {}, {}, {})
+            val dock = menu.getChildAt(menu.childCount - 1) as ViewGroup
+            val slots = List(dock.childCount) { (dock.getChildAt(it) as ViewGroup).getChildAt(0) }
+            assertEquals(listOf("目录", "亮度", "朗读", "外观", "设置"), slots.map { it.contentDescription })
+            fun descendants(v: View): List<View> = if (v is ViewGroup) {
+                listOf(v) + (0 until v.childCount).flatMap { descendants(v.getChildAt(it)) }
+            } else listOf(v)
+            slots[3].performClick()
+            val pager = descendants(menu).filterIsInstance<ViewPager>().single()
+            for ((index, name) in listOf("文字", "版式", "背景").withIndex()) {
+                descendants(menu).filterIsInstance<TextView>().first { it.text == name }.performClick()
+                assertSame(pager, descendants(menu).filterIsInstance<ViewPager>().single())
+                assertEquals(index, pager.currentItem)
+                assertTrue(slots[3].isSelected)
+            }
+            menu.show(ReadMenuWorkbench.Page.BACKGROUND, false)
+            menu.goBack()
+            assertEquals(2, descendants(menu).filterIsInstance<ViewPager>().single().currentItem)
+            slots[1].performClick()
+            assertEquals(ReadMenuWorkbench.Page.BRIGHTNESS, menu.page)
+            slots[0].performClick()
+            assertEquals(ReadMenuWorkbench.Page.TOC, menu.page)
+            slots[0].performClick()
+            assertEquals(ReadMenuWorkbench.Page.MAIN, menu.page)
+            assertSame(dock, menu.getChildAt(menu.childCount - 1))
+        }
+    }
+
+    @Test
+    fun settingsGroupVisibleActionsDirectlyAndKeepTheDock() {
+        instrumentation.runOnMainSync {
+            val context = ContextThemeWrapper(instrumentation.targetContext, androidx.appcompat.R.style.Theme_AppCompat)
+            val selected = mutableListOf<Int>()
+            val actions = PopupMenu(context, View(context)).apply {
+                inflate(R.menu.book_read)
+                menu.setGroupVisible(R.id.menu_group_on_line, false)
+                menu.setGroupVisible(R.id.menu_group_epub, false)
+                menu.setGroupVisible(R.id.menu_group_text, true)
+                menu.findItem(R.id.menu_reverse_content).isVisible = false
+                setOnMenuItemClickListener { selected.add(it.itemId) }
+            }
+            val callback = Proxy.newProxyInstance(
+                ReadMenu.CallBack::class.java.classLoader, arrayOf(ReadMenu.CallBack::class.java)
+            ) { _, method, _ -> if (method.name == "prepareReaderActions") actions.menu else null } as ReadMenu.CallBack
+            val menu = ReadMenuWorkbench(context, callback, {}, {}, {})
+            val dock = menu.getChildAt(menu.childCount - 1) as ViewGroup
+            val settings = (dock.getChildAt(4) as ViewGroup).getChildAt(0)
+            settings.performClick()
+            fun labels() = menu.descendants.filterIsInstance<TextView>().map { it.text.toString() }.toList()
+            val local = labels()
+            assertFalse("更多操作" in local)
+            assertFalse("显示与内容" in local)
+            assertEquals(ReadMenuWorkbench.Page.SETTINGS, menu.page)
+            assertSame(dock, menu.getChildAt(menu.childCount - 1))
+            assertTrue(settings.isSelected)
+            fun label(id: Int) = actions.menu.findItem(id).title.toString()
+            assertFalse(label(R.id.menu_download) in local)
+            assertFalse(context.getString(R.string.reader_settings_source) in local)
+            assertFalse(context.getString(R.string.reader_settings_sync) in local)
+            fun checkGroup(title: Int, vararg rows: String) {
+                val start = local.indexOf(context.getString(title))
+                assertTrue(start >= 0)
+                rows.forEach { assertTrue(it, local.indexOf(it) > start) }
+            }
+            checkGroup(R.string.reader_settings_book, label(R.id.menu_toc_regex), label(R.id.menu_set_charset))
+            checkGroup(R.string.reader_settings_screen, context.getString(R.string.screen_direction),
+                context.getString(R.string.pt_hide_status_bar), context.getString(R.string.settings_area),
+                context.getString(R.string.settings_reader_display))
+            checkGroup(R.string.reader_settings_content, label(R.id.menu_enable_replace))
+            checkGroup(R.string.reader_settings_support, context.getString(R.string.settings_reader), label(R.id.menu_help))
+            assertFalse("长按选中文字" in local)
+            assertFalse("高级设置" in local)
+            menu.descendants.first { it.contentDescription == label(R.id.menu_edit_content) }.performClick()
+            menu.descendants.first { it.contentDescription == label(R.id.menu_enable_replace) }.performClick()
+            assertEquals(listOf(R.id.menu_edit_content, R.id.menu_enable_replace), selected)
+            actions.menu.apply {
+                setGroupVisible(R.id.menu_group_text, false)
+                setGroupVisible(R.id.menu_group_local, false)
+                setGroupVisible(R.id.menu_group_on_line, true)
+                findItem(R.id.menu_get_progress).isVisible = true
+                findItem(R.id.menu_cover_progress).isVisible = true
+            }
+            menu.refresh()
+            val online = labels()
+            assertFalse(label(R.id.menu_toc_regex) in online)
+            assertFalse(label(R.id.menu_set_charset) in online)
+            assertTrue(context.getString(R.string.reader_settings_source) in online)
+            assertTrue(context.getString(R.string.reader_settings_sync) in online)
+            for (i in 0 until actions.menu.size()) {
+                val item = actions.menu.getItem(i)
+                if (!item.isVisible || item.itemId in listOf(R.id.menu_read_ai, R.id.menu_read_search)) continue
+                assertEquals(item.title.toString(), 1, online.count { it == item.title.toString() })
+            }
+            val restore = menu.descendants.filterIsInstance<TextView>().single { it.text == context.getString(R.string.settings_reader_scope) }
+            (restore.parent as View).performClick()
+            assertEquals(ReadMenuWorkbench.Page.SCOPE, menu.page)
+            assertTrue(settings.isSelected)
+            menu.goBack()
+            assertEquals(ReadMenuWorkbench.Page.SETTINGS, menu.page)
+            assertTrue(settings.isSelected)
+            menu.goBack()
+            assertEquals(ReadMenuWorkbench.Page.MAIN, menu.page)
+        }
+    }
+
+    @Test
+    fun displayControlsStayInTheDockAndAppPreferencesUseTheSharedDestination() {
         instrumentation.runOnMainSync {
             val context = ContextThemeWrapper(instrumentation.targetContext, androidx.appcompat.R.style.Theme_AppCompat)
             val expandedStates = mutableListOf<Boolean>()
+            var preferencesOpened = false
             val callback = Proxy.newProxyInstance(ReadMenu.CallBack::class.java.classLoader, arrayOf(ReadMenu.CallBack::class.java)) { _, method, args ->
                 if (method.name == "onReadMenuExpandedPanelVisibilityChanged") expandedStates.add(args!![0] as Boolean)
+                if (method.name == "openReadingPreferences") preferencesOpened = true
                 null
             } as ReadMenu.CallBack
             val menu = ReadMenuWorkbench(context, callback, {}, { fail("Advanced settings must stay in the dock") }, {})
@@ -37,7 +154,11 @@ class TestReaderWorkbench {
                 return null
             }
             val navigation = menu.getChildAt(menu.childCount - 1) as ViewGroup
-            val label = requireNotNull(findLabel(menu, "高级设置"))
+            val preferences = requireNotNull(findLabel(menu, context.getString(R.string.settings_reader)))
+            (preferences.parent as View).performClick()
+            assertTrue(preferencesOpened)
+            assertEquals(ReadMenuWorkbench.Page.SETTINGS, menu.page)
+            val label = requireNotNull(findLabel(menu, context.getString(R.string.settings_reader_display)))
             (label.parent as View).performClick()
             assertEquals(ReadMenuWorkbench.Page.ADVANCED_SETTINGS, menu.page)
             assertEquals(View.VISIBLE, menu.findViewById<View>(R.id.reader_advanced_settings_host).visibility)

@@ -13,7 +13,6 @@ import io.wanjuan.app.constant.PreferKey
 import io.wanjuan.app.help.config.CoverCollectionManager
 import io.wanjuan.app.lib.dialogs.selector
 import io.wanjuan.app.lib.prefs.SwitchPreference
-import io.wanjuan.app.lib.prefs.fragment.PreferenceFragment
 import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.model.BookCover
 import io.wanjuan.app.ui.file.HandleFileContract
@@ -36,7 +35,7 @@ import splitties.init.appCtx
 import java.io.FileOutputStream
 import java.util.UUID
 
-class CoverConfigFragment : PreferenceFragment(),
+class CoverConfigFragment : SettingsPreferenceFragment(),
     SharedPreferences.OnSharedPreferenceChangeListener {
 
     private val requestCodeCover = 111

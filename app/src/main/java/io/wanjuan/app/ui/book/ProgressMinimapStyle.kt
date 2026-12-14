@@ -11,7 +11,7 @@ import io.wanjuan.app.ui.book.read.config.ReaderSheetStyle
 import io.wanjuan.app.utils.dpToPx
 
 /** Shared chrome for text and image chapter previews; each view owns its progress mapping. */
-class ProgressMinimapStyle(private val context: Context) {
+class ProgressMinimapStyle(private val context: Context, private val textReader: Boolean = false) {
     companion object {
         private val surfaceRadius = 8f.dpToPx()
 
@@ -22,7 +22,9 @@ class ProgressMinimapStyle(private val context: Context) {
         }
     }
 
-    var palette = ReaderSheetStyle.resolve(context)
+    private fun colors() = if (textReader) ReaderSheetStyle.textReader(context) else ReaderSheetStyle.resolve(context)
+
+    var palette = colors()
         private set
     val horizontalInset = .5f.dpToPx()
     fun thumbHeight(trackHeight: Float, pageCount: Int): Float {
@@ -35,22 +37,26 @@ class ProgressMinimapStyle(private val context: Context) {
     private val outline = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
 
     fun refreshPalette() {
-        palette = ReaderSheetStyle.resolve(context)
+        palette = colors()
     }
 
     fun drawTrack(canvas: Canvas, bounds: RectF) {
         fill.color = palette.surface
         outline.color = palette.stroke
         outline.strokeWidth = 1f.dpToPx()
-        canvas.drawRoundRect(bounds, surfaceRadius, surfaceRadius, fill)
-        canvas.drawRoundRect(bounds, surfaceRadius, surfaceRadius, outline)
+        val radius = if (textReader) 9f.dpToPx() else surfaceRadius
+        canvas.drawRoundRect(bounds, radius, radius, fill)
+        canvas.drawRoundRect(bounds, radius, radius, outline)
     }
 
     fun drawThumb(canvas: Canvas, bounds: RectF, pressed: Boolean) {
-        fill.color = ColorUtils.setAlphaComponent(palette.accentColor, if (pressed) 48 else 24)
-        outline.color = palette.accentColor
-        outline.strokeWidth = 1.4f.dpToPx()
-        canvas.drawRoundRect(bounds, 4f.dpToPx(), 4f.dpToPx(), fill)
-        canvas.drawRoundRect(bounds, 4f.dpToPx(), 4f.dpToPx(), outline)
+        val accent = if (textReader) palette.accentTextColor else palette.accentColor
+        val alpha = if (textReader) (if (pressed) 54 else 30) else (if (pressed) 48 else 24)
+        fill.color = ColorUtils.setAlphaComponent(accent, alpha)
+        outline.color = accent
+        outline.strokeWidth = (if (textReader) 1f else 1.4f).dpToPx()
+        val radius = (if (textReader) 6f else 4f).dpToPx()
+        canvas.drawRoundRect(bounds, radius, radius, fill)
+        canvas.drawRoundRect(bounds, radius, radius, outline)
     }
 }

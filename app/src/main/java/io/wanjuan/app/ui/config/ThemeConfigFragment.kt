@@ -27,7 +27,6 @@ import io.wanjuan.app.help.http.okHttpClient
 import io.wanjuan.app.lib.dialogs.alert
 import io.wanjuan.app.lib.dialogs.selector
 import io.wanjuan.app.lib.prefs.ColorPreference
-import io.wanjuan.app.lib.prefs.fragment.PreferenceFragment
 import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.model.analyzeRule.AnalyzeUrl
 import io.wanjuan.app.ui.file.HandleFileContract
@@ -56,7 +55,7 @@ import java.io.FileOutputStream
 
 
 @Suppress("SameParameterValue")
-class ThemeConfigFragment : PreferenceFragment(),
+class ThemeConfigFragment : SettingsPreferenceFragment(),
     SharedPreferences.OnSharedPreferenceChangeListener,
     MenuProvider {
 

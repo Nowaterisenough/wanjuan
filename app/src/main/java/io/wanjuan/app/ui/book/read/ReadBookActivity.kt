@@ -118,11 +118,12 @@ import io.wanjuan.app.utils.StartActivityContract
 import io.wanjuan.app.utils.buildMainHandler
 import io.wanjuan.app.utils.dismissDialogFragment
 import io.wanjuan.app.utils.dpToPx
+import io.wanjuan.app.utils.setLightStatusBar
+import io.wanjuan.app.utils.ColorUtils
 import io.wanjuan.app.utils.getPrefBoolean
 import io.wanjuan.app.utils.getPrefString
 import io.wanjuan.app.utils.gone
 import io.wanjuan.app.utils.hexString
-import io.wanjuan.app.utils.iconItemOnLongClick
 import io.wanjuan.app.utils.invisible
 import io.wanjuan.app.utils.isAbsUrl
 import io.wanjuan.app.utils.isTrue
@@ -133,6 +134,8 @@ import io.wanjuan.app.utils.observeEventSticky
 import io.wanjuan.app.utils.postEvent
 import io.wanjuan.app.utils.showDialogFragment
 import io.wanjuan.app.utils.showHelp
+import io.wanjuan.app.ui.config.ConfigActivity
+import io.wanjuan.app.ui.config.ConfigTag
 import io.wanjuan.app.utils.startActivity
 import io.wanjuan.app.utils.startActivityForBook
 import io.wanjuan.app.utils.sysScreenOffTime
@@ -211,6 +214,13 @@ class ReadBookActivity : BaseReadBookActivity(),
                 }
             }
         }
+    private val readingPreferences =
+        registerForActivityResult(StartActivityContract(ConfigActivity::class.java)) {
+            binding.readView.curPage.upSelectAble(AppConfig.textSelectAble)
+            textActionMenu.upMenu()
+            binding.readMenu.reset()
+        }
+
     private val replaceActivity =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
             if (it.resultCode == RESULT_OK) {
@@ -322,6 +332,7 @@ class ReadBookActivity : BaseReadBookActivity(),
                 binding.readAiPanel.close()
                 return@addCallback
             }
+            if (binding.readMenu.handleExpandedBack()) return@addCallback
             if (isShowingSearchResult) {
                 exitSearchMenu()
                 restoreSearchOriginProgress()
@@ -419,37 +430,36 @@ class ReadBookActivity : BaseReadBookActivity(),
     }
 
     override fun onCompatCreateOptionsMenu(menu: Menu): Boolean {
-        menuInflater.inflate(R.menu.book_read, menu)
-        menu.iconItemOnLongClick(R.id.menu_change_source) {
-            modernMenuPopup = ModernActionPopup.showFromMenu(
-                it,
-                R.menu.book_read_change_source,
-                modernMenuPopup,
-                onClick = ::onMenuItemClick
-            )
-        }
-        menu.iconItemOnLongClick(R.id.menu_refresh) {
-            modernMenuPopup = ModernActionPopup.showFromMenu(
-                it,
-                R.menu.book_read_refresh,
-                modernMenuPopup,
-                onClick = ::onMenuItemClick
-            )
+        // Keep the complete action menu separate from the always-visible toolbar shortcuts.
+        val actions = androidx.appcompat.widget.PopupMenu(this, binding.readMenu).apply {
+            inflate(R.menu.book_read)
+            setOnMenuItemClickListener { item -> this@ReadBookActivity.onMenuItemClick(item) }
+        }.menu
+        this.menu = actions
+        listOf(R.id.menu_read_ai, R.id.menu_read_search, R.id.menu_add_bookmark).forEach { id ->
+            val source = actions.findItem(id)
+            menu.add(Menu.NONE, id, Menu.NONE, source.title)
+                .setIcon(source.icon?.constantState?.newDrawable()?.mutate() ?: source.icon)
+                .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
         }
         binding.readMenu.refreshMenuColorFilter()
-        return super.onCompatCreateOptionsMenu(menu)
+        return true
+    }
+
+    internal fun showSourceToolChoices(anchor: View, choices: Int) {
+        modernMenuPopup = ModernActionPopup.showFromMenu(
+            anchor, choices, modernMenuPopup, onClick = ::onMenuItemClick
+        )
     }
 
     override fun onPrepareOptionsMenu(menu: Menu): Boolean {
-        this.menu = menu
         upMenu()
         return super.onPrepareOptionsMenu(menu)
     }
 
-    override fun onMenuOpened(featureId: Int, menu: Menu): Boolean {
-        menu.findItem(R.id.menu_same_title_removed)?.isChecked =
-            ReadBook.curTextChapter?.sameTitleRemoved == true
-        return super.onMenuOpened(featureId, menu)
+    override fun prepareReaderActions(): Menu? {
+        upMenu()
+        return menu
     }
 
     /**
@@ -465,7 +475,10 @@ class ReadBookActivity : BaseReadBookActivity(),
                 R.id.menu_group_on_line -> item.isVisible = onLine
                 R.id.menu_group_local -> item.isVisible = !onLine
                 R.id.menu_group_text -> item.isVisible = book.isLocalTxt
-                R.id.menu_group_epub -> item.isVisible = book.isEpub
+                R.id.menu_group_epub -> {
+                    item.isVisible = book.isEpub
+                    item.isChecked = book.getDelTag(if (item.itemId == R.id.menu_del_ruby_tag) Book.rubyTag else Book.hTag)
+                }
                 else -> when (item.itemId) {
                     R.id.menu_enable_replace -> item.isChecked = book.getUseReplaceRule()
                     R.id.menu_re_segment -> item.isChecked = book.getReSegment()
@@ -476,20 +489,23 @@ class ReadBookActivity : BaseReadBookActivity(),
 
                     R.id.menu_reverse_content -> item.isVisible = onLine
                     R.id.menu_paragraph_rule_manage -> item.isVisible = !book.isEpub
-                    R.id.menu_del_ruby_tag -> item.isChecked = book.getDelTag(Book.rubyTag)
-                    R.id.menu_del_h_tag -> item.isChecked = book.getDelTag(Book.hTag)
+                    R.id.menu_same_title_removed -> item.isChecked = ReadBook.curTextChapter?.sameTitleRemoved == true
                 }
             }
         }
         menu.findItem(R.id.menu_login)?.isVisible =
             onLine && ReadBook.bookSource != null
         updateSourceActionMenuItem(menu.findItem(R.id.menu_login), ReadBook.bookSource)
+        binding.readMenu.bindReaderActions(menu, ::showSourceToolChoices)
         lifecycleScope.launch {
             val show = ReadBook.inBookshelf && withContext(IO) {
                 SyncManager.isEnabled
             }
+            if (this@ReadBookActivity.menu !== menu || ReadBook.book?.bookUrl != book.bookUrl) return@launch
+            val changed = menu.findItem(R.id.menu_get_progress)?.isVisible != show
             menu.findItem(R.id.menu_get_progress)?.isVisible = show
             menu.findItem(R.id.menu_cover_progress)?.isVisible = show
+            if (changed) binding.readMenu.refreshReaderSettings()
         }
     }
 
@@ -508,6 +524,11 @@ class ReadBookActivity : BaseReadBookActivity(),
      */
     override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
+            R.id.menu_read_search -> {
+                binding.readMenu.showWorkbenchPage(ReadMenuWorkbench.Page.SEARCH)
+                return true
+            }
+
             R.id.menu_read_ai -> {
                 binding.readMenu.runMenuOut()
                 ReadAiActions.show(this) { question, webSearch, _ -> openReadingAi(question, webSearch) }
@@ -1201,9 +1222,9 @@ class ReadBookActivity : BaseReadBookActivity(),
 
     private fun setupChapterMinimapAppearance() = binding.run {
         chapterProgressMinimap.refreshPalette()
-        btnChapterMinimapPrevious.applyMinimapChapterNavigationStyle(tvChapterMinimapPrevious)
-        btnChapterMinimapCurrent.applyMinimapChapterNavigationStyle(tvChapterMinimapCurrent)
-        btnChapterMinimapNext.applyMinimapChapterNavigationStyle(tvChapterMinimapNext)
+        btnChapterMinimapPrevious.applyMinimapChapterNavigationStyle(tvChapterMinimapPrevious, textReader = true)
+        btnChapterMinimapCurrent.applyMinimapChapterNavigationStyle(tvChapterMinimapCurrent, textReader = true, current = true)
+        btnChapterMinimapNext.applyMinimapChapterNavigationStyle(tvChapterMinimapNext, textReader = true)
         val chapterNumber = getString(R.string.reader_chapter_number, ReadBook.durChapterIndex + 1)
         tvChapterMinimapCurrent.text = chapterNumber
         btnChapterMinimapCurrent.contentDescription = chapterNumber
@@ -1523,6 +1544,13 @@ class ReadBookActivity : BaseReadBookActivity(),
     /**
      * 鏇挎崲
      */
+    override fun openReadingPreferences(focusKey: String?) {
+        readingPreferences.launch {
+            putExtra("configTag", ConfigTag.READ_CONFIG)
+            if (focusKey != null) putExtra(ConfigActivity.EXTRA_FOCUS_PREFERENCE, focusKey)
+        }
+    }
+
     override fun openReplaceRule() {
         replaceActivity.launch(Intent(this, ReplaceRuleActivity::class.java))
     }
@@ -1611,7 +1639,14 @@ class ReadBookActivity : BaseReadBookActivity(),
      */
     override fun upSystemUiVisibility() {
         upSystemUiVisibility(isInMultiWindow, !menuLayoutIsVisible, bottomDialog > 0)
+        syncReaderStatusIcons()
         upNavigationBarColor()
+    }
+
+    private fun syncReaderStatusIcons() {
+        val menu = binding.readMenu
+        if (!menu.isVisible) return
+        setLightStatusBar(ColorUtils.isColorLight(menu.toolbarSurfaceColor))
     }
 
     // 退出全文搜索
@@ -2076,6 +2111,7 @@ class ReadBookActivity : BaseReadBookActivity(),
     }
 
     override fun onReadMenuExpandedPanelVisibilityChanged(isVisible: Boolean) {
+        syncReaderStatusIcons()
         binding.chapterProgressMinimap.clearPinnedProgressRatio()
         updateChapterProgressMinimap(show = binding.readMenu.isVisible)
     }

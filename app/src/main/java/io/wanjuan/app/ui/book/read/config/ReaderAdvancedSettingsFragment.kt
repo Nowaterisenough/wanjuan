@@ -5,9 +5,11 @@ import android.content.SharedPreferences
 import android.os.Bundle
 import android.view.View
 import android.view.ViewConfiguration
-import androidx.preference.Preference
 import androidx.preference.DialogPreference
+import androidx.preference.Preference
+import androidx.preference.PreferenceScreen
 import androidx.preference.TwoStatePreference
+import androidx.recyclerview.widget.RecyclerView
 import io.wanjuan.app.R
 import io.wanjuan.app.constant.EventBus
 import io.wanjuan.app.constant.PreferKey
@@ -16,6 +18,9 @@ import io.wanjuan.app.help.config.ReadBookConfig
 import io.wanjuan.app.model.ReadBook
 import io.wanjuan.app.ui.book.read.ReadBookActivity
 import io.wanjuan.app.ui.book.read.page.provider.ChapterProvider
+import io.wanjuan.app.ui.config.AppSettingsAdapter
+import io.wanjuan.app.ui.config.ConfigActivity
+import io.wanjuan.app.ui.config.prepareSettingsLayout
 import io.wanjuan.app.ui.widget.number.NumberPickerDialog
 import io.wanjuan.app.utils.canvasrecorder.CanvasRecorderFactory
 import io.wanjuan.app.utils.getPrefBoolean
@@ -31,13 +36,23 @@ class ReaderAdvancedSettingsFragment : ReaderPreferenceFragment(),
 
     @SuppressLint("RestrictedApi")
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
-        addPreferencesFromResource(R.xml.pref_config_read)
-        upPreferenceSummary(PreferKey.pageTouchSlop, slopSquare.toString())
-        upPreferenceSummary(PreferKey.readMenuAlpha, AppConfig.readMenuAlpha.toString())
-        if (!CanvasRecorderFactory.isSupport) {
-            removePref(PreferKey.optimizeRender)
-            preferenceScreen.removePreferenceRecursively(PreferKey.optimizeRender)
+        if (activity is ConfigActivity) {
+            addPreferencesFromResource(R.xml.pref_config_read)
+            upPreferenceSummary(PreferKey.pageTouchSlop, slopSquare.toString())
+            upPreferenceSummary(PreferKey.readMenuAlpha, AppConfig.readMenuAlpha.toString())
+        } else {
+            addPreferencesFromResource(R.xml.pref_reader_display)
+            if (!CanvasRecorderFactory.isSupport) {
+                removePref(PreferKey.optimizeRender)
+                preferenceScreen.removePreferenceRecursively(PreferKey.optimizeRender)
+            }
         }
+    }
+
+    override fun onCreateAdapter(preferenceScreen: PreferenceScreen): RecyclerView.Adapter<*> {
+        if (activity !is ConfigActivity) return super.onCreateAdapter(preferenceScreen)
+        preferenceScreen.prepareSettingsLayout()
+        return AppSettingsAdapter(preferenceScreen)
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -150,9 +165,6 @@ class ReaderAdvancedSettingsFragment : ReaderPreferenceFragment(),
     override fun onPreferenceTreeClick(preference: Preference): Boolean {
         when (preference.key) {
             "customPageKey" -> PageKeyDialog(requireContext()).show()
-            "clickRegionalConfig" -> {
-                showDialogFragment<ClickActionConfigDialog>()
-            }
             PreferKey.contentSelectMenuConfig -> {
                 ContentSelectMenuConfigDialog().show(parentFragmentManager, "contentSelectMenuConfig")
             }

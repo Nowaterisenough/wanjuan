@@ -1,6 +1,7 @@
 package io.wanjuan.app.ui.book.read.config
 
 import android.content.Context
+import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import io.wanjuan.app.lib.theme.bottomBackground
 import io.wanjuan.app.help.config.AppConfig
@@ -8,6 +9,10 @@ import io.wanjuan.app.lib.theme.UiCorner
 import io.wanjuan.app.utils.dpToPx
 
 object ReaderSheetStyle {
+
+    /** Apply opacity to backgrounds only, keeping controls and labels at full contrast. */
+    val menuOpacity: Float
+        get() = if (AppConfig.isEInkMode) 1f else AppConfig.readMenuAlpha / 100f
 
     data class Palette(
         val surface: Int,
@@ -38,6 +43,20 @@ object ReaderSheetStyle {
             secondaryTextColor = if (dark) 0xffa0abb0.toInt() else 0xff77817e.toInt(),
             primaryColor = 0xff006eff.toInt(),
             accentColor = 0xff006eff.toInt()
+        )
+    }
+
+    /** Neutral text-reader surfaces. Comic controls keep the shared palette. */
+    fun textReader(context: Context): Palette {
+        if (AppConfig.isEInkMode) return resolve(context)
+        return if (AppConfig.isNightTheme) Palette(
+            0xff25282e.toInt(), 0xff30343b.toInt(), 0xff293e58.toInt(),
+            0xff3b414b.toInt(), 0xffe6e8ed.toInt(), 0xffb0b7c2.toInt(),
+            0xff3786ee.toInt(), 0xff93bdff.toInt()
+        ) else Palette(
+            Color.WHITE, 0xfff2f3f5.toInt(), 0xffeaf2ff.toInt(),
+            0xffe2e6ed.toInt(), 0xff202226.toInt(), 0xff666e7a.toInt(),
+            0xff296ee7.toInt(), 0xff1e64d9.toInt()
         )
     }
 

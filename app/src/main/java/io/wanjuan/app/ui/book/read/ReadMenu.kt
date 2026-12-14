@@ -26,6 +26,7 @@ import android.text.TextUtils
 import android.util.AttributeSet
 import android.view.Gravity
 import android.view.LayoutInflater
+import android.view.Menu
 import android.view.MenuItem
 import android.view.MotionEvent
 import android.view.View
@@ -50,6 +51,7 @@ import androidx.constraintlayout.widget.ConstraintSet
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import androidx.core.view.doOnPreDraw
+import androidx.core.view.doOnNextLayout
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -107,7 +109,7 @@ import io.wanjuan.app.ui.widget.recycler.scroller.FastScrollRecyclerView
 import io.wanjuan.app.ui.widget.seekbar.SeekBarChangeListener
 import io.wanjuan.app.utils.ChineseUtils
 import io.wanjuan.app.utils.ColorUtils
-import io.wanjuan.app.utils.applyTopBarIconMetrics
+import io.wanjuan.app.ui.book.read.config.ReaderSheetStyle
 import io.wanjuan.app.utils.canvasrecorder.CanvasRecorderFactory
 import io.wanjuan.app.utils.activity
 import io.wanjuan.app.utils.applyNavigationBarPadding
@@ -152,6 +154,8 @@ class ReadMenu @JvmOverloads constructor(
         get() = workbench?.expanded == true || binding.layoutMarginAdjustOverlay.isVisible
     val menuSurfaceColor: Int
         get() = workbench?.surfaceColor ?: bgColor
+    val toolbarSurfaceColor: Int
+        get() = if (immersiveMenu) bgColor else ReaderSheetStyle.textReader(context).surface
     private val callBack: CallBack get() = activity as CallBack
     private val binding = ViewReadMenuBinding.inflate(LayoutInflater.from(context), this, true)
     private var workbench: ReadMenuWorkbench? = null
@@ -434,7 +438,7 @@ class ReadMenu @JvmOverloads constructor(
         .create()
     private var onMenuOutEnd: (() -> Unit)? = null
     private val sourceMenu by lazy {
-        PopupMenu(context, binding.tvSourceAction).apply {
+        PopupMenu(context, binding.titleBarAddition.tvSourceAction).apply {
             inflate(R.menu.book_read_source)
             setOnMenuItemClickListener {
                 when (it.itemId) {
@@ -505,6 +509,13 @@ class ReadMenu @JvmOverloads constructor(
             setBrightness = { setScreenBrightness(it.toFloat()) }
         ).also {
             binding.bottomMenu.addView(it, LayoutParams(-1, -2, Gravity.BOTTOM))
+            it.onPanelChange = {
+                if (binding.layoutMarginAdjustOverlay.isVisible) {
+                    binding.layoutMarginAdjustOverlay.gone()
+                    clearLayoutAdjustBackdrop()
+                }
+                workbench?.setLayoutEditorVisible(false)
+            }
         }
         binding.bottomTabBar.gone()
     }
@@ -512,6 +523,10 @@ class ReadMenu @JvmOverloads constructor(
     fun showWorkbenchPage(page: ReadMenuWorkbench.Page) {
         if (!isVisible) runMenuIn()
         workbench?.show(page)
+    }
+
+    fun refreshReaderSettings() {
+        workbench?.takeIf { it.page == ReadMenuWorkbench.Page.SETTINGS }?.refresh()
     }
 
     override fun onAttachedToWindow() {
@@ -560,19 +575,18 @@ class ReadMenu @JvmOverloads constructor(
         setupTocPanel()
         setupAloudPanel()
         setupTopBarLoginAction()
-        val topBarTextColor = if (AppConfig.isEInkMode) Color.BLACK else Color.WHITE
+        val topBarTextColor = readerToolbarTint()
         configureCompactReadToolbar()
-        val additionTextColor = if (immersiveMenu) {
-            ColorUtils.withAlpha(ColorUtils.lightenColor(topBarTextColor), 0.75f)
-        } else {
-            topBarTextColor
-        }
+        val additionTextColor = ColorUtils.withAlpha(topBarTextColor, 0.78f)
         titleBar.setTextColor(topBarTextColor)
         titleBar.setBackgroundColor(Color.TRANSPARENT)
         applyTopBarIconColor()
-        tvChapterName.setTextColor(additionTextColor)
-        tvChapterUrl.setTextColor(additionTextColor)
-        tvSourceAction.gone()
+        titleBarAddition.tvChapterName.setTextColor(additionTextColor)
+        titleBarAddition.tvChapterUrl.setTextColor(additionTextColor)
+        titleBarAddition.tvSourceAction.background = null
+        titleBarAddition.tvSourceAction.setTextColor(if (immersiveMenu) topBarTextColor else ReaderSheetStyle.textReader(context).accentTextColor)
+        titleBarAddition.tvSourceAction.setPadding(6.dpToPx(), 0, 6.dpToPx(), 0)
+        titleBarAddition.tvSourceAction.gone()
         if (AppConfig.isEInkMode) {
             titleBarGlassView.gone()
             titleBarShellOverlay.gone()
@@ -642,9 +656,9 @@ class ReadMenu @JvmOverloads constructor(
             updateBrightnessValue()
         }
         if (AppConfig.showReadTitleBarAddition) {
-            titleBarAddition.visible()
+            titleBarAddition.root.visible()
         } else {
-            titleBarAddition.gone()
+            titleBarAddition.root.gone()
         }
         if (!AppConfig.isEInkMode) {
             configureTopBarFrostedGlass()
@@ -659,7 +673,7 @@ class ReadMenu @JvmOverloads constructor(
         titleBar.toolbar.updateLayoutParams<ViewGroup.LayoutParams> {
             height = topBarButtonSize()
         }
-        titleBarAddition.updateLayoutParams<ViewGroup.LayoutParams> {
+        titleBarAddition.root.updateLayoutParams<ViewGroup.LayoutParams> {
             height = topBarButtonSize()
         }
         titleBar.toolbar.minimumHeight = topBarButtonSize()
@@ -673,14 +687,51 @@ class ReadMenu @JvmOverloads constructor(
     }
 
     private fun applyTopBarIconColor() {
-        binding.titleBar.setColorFilter(Color.WHITE)
-        binding.titleBar.toolbar.applyTopBarIconMetrics(Color.WHITE)
+        val tint = readerToolbarTint()
+        binding.titleBar.setTextColor(tint)
+        binding.titleBar.setColorFilter(tint)
+        binding.titleBarAddition.readerSourcePrimary.setColorFilter(tint)
+        binding.titleBarAddition.readerSourceSecondary.setColorFilter(tint)
+    }
+
+    private fun readerToolbarTint(): Int = when {
+        AppConfig.isEInkMode -> Color.BLACK
+        immersiveMenu -> textColor
+        else -> ReaderSheetStyle.textReader(context).textColor
+    }
+
+    fun bindReaderActions(menu: Menu, showChoices: (View, Int) -> Unit) = binding.run {
+        val local = ReadBook.isLocalBook
+        fun bind(view: AppCompatImageButton, itemId: Int, choicesId: Int? = null) {
+            val item = menu.findItem(itemId)
+            view.isVisible = item?.isVisible == true
+            if (item == null) return
+            view.contentDescription = item.title
+            view.setImageDrawable(item.icon?.constantState?.newDrawable()?.mutate() ?: item.icon)
+            view.setColorFilter(readerToolbarTint())
+            view.setOnClickListener { menu.performIdentifierAction(itemId, 0) }
+            view.setOnLongClickListener(null)
+            view.isLongClickable = choicesId != null
+            if (choicesId != null) view.setOnLongClickListener {
+                showChoices(it, choicesId)
+                true
+            }
+        }
+        if (local) {
+            bind(titleBarAddition.readerSourceSecondary, R.id.menu_toc_regex)
+            bind(titleBarAddition.readerSourcePrimary, R.id.menu_set_charset)
+        } else {
+            bind(titleBarAddition.readerSourceSecondary, R.id.menu_change_source, R.menu.book_read_change_source)
+            bind(titleBarAddition.readerSourcePrimary, R.id.menu_refresh, R.menu.book_read_refresh)
+        }
     }
 
     fun reset() {
         upColorConfig()
         initView()
         binding.bottomTabBar.gone()
+        upBookView()
+        activity?.invalidateOptionsMenu()
         workbench?.refresh()
         if (isVisible) callBack.upSystemUiVisibility()
     }
@@ -1207,7 +1258,7 @@ class ReadMenu @JvmOverloads constructor(
                 callBack.showLogin()
                 true
             } else {
-                false
+                activity?.onOptionsItemSelected(item) ?: false
             }
         }
         updateTopBarLoginAction()
@@ -1228,12 +1279,12 @@ class ReadMenu @JvmOverloads constructor(
 
     private fun updateTopBarSourceAction() = binding.run {
         if (ReadBook.isLocalBook) {
-            tvSourceAction.gone()
+            titleBarAddition.tvSourceAction.gone()
             return@run
         }
-        tvSourceAction.text =
+        titleBarAddition.tvSourceAction.text =
             ReadBook.bookSource?.bookSourceName ?: context.getString(R.string.book_source)
-        tvSourceAction.visible()
+        titleBarAddition.tvSourceAction.visible()
     }
 
     private fun updateAloudControls() = binding.run {
@@ -1778,6 +1829,12 @@ class ReadMenu @JvmOverloads constructor(
             bottomTabSelectionAnchor = null
             renderBottomTabState()
         }
+    }
+
+    fun handleExpandedBack(): Boolean {
+        if (!isVisible || !isExpandedPanelVisible) return false
+        handleBackgroundDismiss()
+        return true
     }
 
     private fun handleBackgroundDismiss() {
@@ -3417,15 +3474,16 @@ class ReadMenu @JvmOverloads constructor(
         )
         updateLayoutControlsFromConfig()
         hideExpandedPanel(anim = false)
-        bottomMenu.gone()
+        workbench?.setLayoutEditorVisible(true)
         captureLayoutAdjustBackdrop()
+        layoutMarginAdjustOverlay.doOnNextLayout { syncLayoutAdjustPopupMetrics() }
         layoutMarginAdjustOverlay.visible()
         layoutMarginAdjustOverlay.bringToFront()
         layoutMarginAdjustPanel.post {
             configureLayoutAdjustFrostedGlass()
-            val colors = io.wanjuan.app.ui.book.read.config.ReaderSheetStyle.resolve(context)
+            val colors = ReaderSheetStyle.textReader(context)
             layoutMarginAdjustContent.background = io.wanjuan.app.ui.book.read.config.ReaderUiStyle.rounded(
-                context, colors.surface, io.wanjuan.app.ui.book.read.config.ReaderUiStyle.RADIUS_SHEET, colors.stroke
+                context, colors.surface, 16, colors.stroke
             )
             btnLayoutMarginAdjustClose.setColorFilter(colors.secondaryTextColor)
         }
@@ -3434,9 +3492,8 @@ class ReadMenu @JvmOverloads constructor(
     private fun hideLayoutMarginAdjustOverlay() = binding.run {
         layoutMarginAdjustOverlay.gone()
         clearLayoutAdjustBackdrop()
-        bottomMenu.visible()
-        switchBottomTabMode(BottomTabMode.Interface, animate = false)
-        showBottomPanel(BottomTab.Layout)
+        workbench?.setLayoutEditorVisible(false)
+        workbench?.refresh()
     }
 
     private fun updateTitleModeButtons() = binding.run {
@@ -4556,9 +4613,12 @@ class ReadMenu @JvmOverloads constructor(
 
     private fun configureTopBarFrostedGlass() = binding.run {
         titleBarShell.clipToOutline = true
-        if (AppConfig.isEInkMode) {
+        val opacity = ReaderSheetStyle.menuOpacity
+        if (AppConfig.isEInkMode || !immersiveMenu) {
+            topBarGlassStyleKey = null
             titleBarGlassView.gone()
             titleBarShellOverlay.gone()
+            titleBarShell.setBackgroundColor(ColorUtils.withAlpha(ReaderSheetStyle.textReader(context).surface, opacity))
             return@run
         }
 
@@ -4581,6 +4641,9 @@ class ReadMenu @JvmOverloads constructor(
             }
         }
 
+        titleBarShell.background?.alpha = (opacity * 255).roundToInt()
+        titleBarGlassView.alpha = opacity
+        titleBarShellOverlay.alpha = opacity
         syncTopBarGlassLayerHeight()
         scheduleLiquidGlassSetup(titleBarShell) {
             syncTopBarGlassLayerHeight()
@@ -5157,14 +5220,14 @@ class ReadMenu @JvmOverloads constructor(
             if (ReadBook.isLocalBook) {
                 return@OnClickListener
             }
-            val url = tvChapterUrl.tag as? String ?: return@OnClickListener
+            val url = titleBarAddition.tvChapterUrl.tag as? String ?: return@OnClickListener
             if (AppConfig.readUrlInBrowser) {
                 context.openUrl(url.substringBefore(",{"))
             } else {
                 Coroutine.async {
                     context.startActivity<WebViewActivity> {
                         val bookSource = ReadBook.bookSource
-                        putExtra("title", tvChapterUrl.text)
+                        putExtra("title", titleBarAddition.tvChapterUrl.text)
                         putExtra("url", url)
                         putExtra("sourceOrigin", bookSource?.bookSourceUrl)
                         putExtra("sourceName", bookSource?.bookSourceName)
@@ -5188,12 +5251,12 @@ class ReadMenu @JvmOverloads constructor(
             }
             true
         }
-        tvChapterName.setOnClickListener(chapterViewClickListener)
-        tvChapterName.setOnLongClickListener(chapterViewLongClickListener)
-        tvChapterUrl.setOnClickListener(chapterViewClickListener)
-        tvChapterUrl.setOnLongClickListener(chapterViewLongClickListener)
+        titleBarAddition.tvChapterName.setOnClickListener(chapterViewClickListener)
+        titleBarAddition.tvChapterName.setOnLongClickListener(chapterViewLongClickListener)
+        titleBarAddition.tvChapterUrl.setOnClickListener(chapterViewClickListener)
+        titleBarAddition.tvChapterUrl.setOnLongClickListener(chapterViewLongClickListener)
         //书源操作
-        tvSourceAction.onClick {
+        titleBarAddition.tvSourceAction.onClick {
             val source = ReadBook.bookSource
             val hasLoginUrl = !source?.loginUrl.isNullOrEmpty()
             sourceMenu.menu.findItem(R.id.menu_login).apply {
@@ -5531,23 +5594,28 @@ class ReadMenu @JvmOverloads constructor(
 
     fun upBookView() {
         workbench?.refreshBookInfo()
-        binding.titleBar.title = null
+        val hasChapter = ReadBook.curTextChapter != null
+        if (!hasChapter && AppConfig.showReadTitleBarAddition) {
+            binding.titleBar.title = null
+        } else {
+            binding.titleBar.title = ReadBook.book?.name
+        }
         binding.titleBar.subtitle = null
-        binding.tvChapterName.text = ReadBook.book?.name.orEmpty()
-        binding.tvChapterName.visible()
+        binding.titleBarAddition.tvChapterName.text = ReadBook.book?.name.orEmpty()
+        binding.titleBarAddition.tvChapterName.isVisible = !hasChapter
         updateTopBarSourceAction()
         updateTopBarLoginAction()
         ReadBook.curTextChapter?.let {
-            binding.tvChapterUrl.text = it.title
+            binding.titleBarAddition.tvChapterUrl.text = it.title
             if (!ReadBook.isLocalBook) {
-                binding.tvChapterUrl.tag = it.chapter.getAbsoluteURL()
+                binding.titleBarAddition.tvChapterUrl.tag = it.chapter.getAbsoluteURL()
             } else {
-                binding.tvChapterUrl.tag = null
+                binding.titleBarAddition.tvChapterUrl.tag = null
             }
-            binding.tvChapterUrl.visible()
+            binding.titleBarAddition.tvChapterUrl.visible()
         } ?: let {
-            binding.tvChapterUrl.tag = null
-            binding.tvChapterUrl.gone()
+            binding.titleBarAddition.tvChapterUrl.tag = null
+            binding.titleBarAddition.tvChapterUrl.gone()
         }
     }
 
@@ -5571,6 +5639,7 @@ class ReadMenu @JvmOverloads constructor(
     interface CallBack {
         fun autoPage()
         fun updateAutoPageConfig(resetTimer: Boolean)
+        fun openReadingPreferences(focusKey: String?)
         fun openReplaceRule()
         fun openChapterList()
         fun openSearchActivity(searchWord: String?)
@@ -5578,6 +5647,7 @@ class ReadMenu @JvmOverloads constructor(
         fun returnFromInlineSearch(chapter: Int, position: Int)
         fun openSourceEditActivity()
         fun openBookInfoActivity()
+        fun prepareReaderActions(): Menu?
         fun showMoreSetting()
         fun showReadAloudDialog()
         fun upSystemUiVisibility()

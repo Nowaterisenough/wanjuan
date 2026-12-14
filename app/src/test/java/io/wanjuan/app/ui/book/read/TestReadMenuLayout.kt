@@ -11,6 +11,21 @@ import javax.xml.parsers.DocumentBuilderFactory
 class TestReadMenuLayout {
 
     @Test
+    fun readerPanelsStayBetweenTheToolbarAndBottomNavigation() {
+        val layout = readMenuLayout()
+        val bottom = layout.elementById("bottom_menu")
+        val editor = layout.elementById("layout_margin_adjust_overlay")
+        assertEquals("@id/title_bar_shell", bottom.appAttr("layout_constraintTop_toBottomOf"))
+        assertEquals("true", bottom.appAttr("layout_constrainedHeight"))
+        assertEquals("1", bottom.appAttr("layout_constraintVertical_bias"))
+        assertEquals("@id/title_bar_shell", editor.appAttr("layout_constraintTop_toBottomOf"))
+        assertEquals("@id/bottom_menu", editor.appAttr("layout_constraintBottom_toTopOf"))
+        val source = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenu.kt").readText()
+        val onPanelChange = source.substringAfter("it.onPanelChange = {").substringBefore("binding.bottomTabBar.gone()")
+        assertFalse(onPanelChange.contains("titleBarShell"))
+    }
+
+    @Test
     fun mainBottomNavigationMatchesReaderIslandStyleAndKeepsSearchSeparate() {
         val mainLayout = parseXml(repoFile("app/src/main/res/layout/activity_main.xml"))
         val dimens = repoFile("app/src/main/res/values/dimens.xml").readText()
@@ -312,8 +327,10 @@ class TestReadMenuLayout {
         assertTrue(titleBar.contains("R.drawable.ic_lucide_more_vertical"))
         assertTrue(toolbarExtensions.contains("fun Toolbar.applyTopBarIconMetrics"))
         assertTrue(readMenu.contains("private fun applyTopBarIconColor()"))
-        assertTrue(readMenu.contains("binding.titleBar.setColorFilter(Color.WHITE)"))
-        assertTrue(readMenu.contains("binding.titleBar.toolbar.applyTopBarIconMetrics(Color.WHITE)"))
+        assertTrue(readMenu.contains("val tint = readerToolbarTint()"))
+        assertTrue(readMenu.contains("binding.titleBar.setColorFilter(tint)"))
+        assertTrue(readMenu.contains("binding.titleBarAddition.readerSourcePrimary.setColorFilter(tint)"))
+        assertTrue(readMenu.contains("binding.titleBarAddition.readerSourceSecondary.setColorFilter(tint)"))
         assertTrue(readMenu.contains("fun refreshMenuColorFilter()"))
         assertTrue(readActivity.contains("menu.findItem(R.id.menu_login)?.isVisible =\n            onLine && ReadBook.bookSource != null"))
         assertTrue(readActivity.contains("R.drawable.ic_lucide_user"))
@@ -1047,11 +1064,13 @@ class TestReadMenuLayout {
         val mangaActivity = repoFile("app/src/main/java/io/wanjuan/app/ui/book/manga/ReadMangaActivity.kt").readText()
         val shell = layout.elementById("title_bar_shell")
         val mangaShell = mangaLayout.elementById("title_bar_shell")
-        val titleAddition = layout.elementById("title_bar_addition")
+        val addition = parseXml(repoFile("app/src/main/res/layout/view_reader_title_addition.xml"))
+        assertEquals("@layout/view_reader_title_addition", layout.elementById("title_bar_addition").getAttribute("layout"))
+        val titleAddition = addition
         val mangaTitleAddition = mangaLayout.elementById("title_bar_addition")
-        val titleInfo = layout.elementById("ll_title_info")
+        val titleInfo = addition.elementById("ll_title_info")
         val mangaTitleInfo = mangaLayout.elementById("ll_title_info")
-        val sourceAction = layout.elementById("tv_source_action")
+        val sourceAction = addition.elementById("tv_source_action")
         val mangaSourceAction = mangaLayout.elementById("tv_source_action")
 
         assertTrue(repoFile("app/src/main/res/drawable/ic_lucide_link_2.xml").exists())
@@ -1067,8 +1086,8 @@ class TestReadMenuLayout {
         assertEquals(mangaTitleAddition.androidAttr("paddingBottom"), titleAddition.androidAttr("paddingBottom"))
         assertEquals(mangaTitleInfo.androidAttr("minHeight"), titleInfo.androidAttr("minHeight"))
         assertEquals(mangaTitleInfo.appAttr("layout_constraintVertical_bias"), titleInfo.appAttr("layout_constraintVertical_bias"))
-        assertEquals("16sp", layout.elementById("tv_chapter_name").androidAttr("textSize"))
-        assertEquals("12sp", layout.elementById("tv_chapter_url").androidAttr("textSize"))
+        assertEquals("16sp", addition.elementById("tv_chapter_name").androidAttr("textSize"))
+        assertEquals("12sp", addition.elementById("tv_chapter_url").androidAttr("textSize"))
         assertEquals("36dp", sourceAction.androidAttr("layout_height"))
         assertEquals(mangaSourceAction.androidAttr("minWidth"), sourceAction.androidAttr("minWidth"))
         assertEquals(mangaSourceAction.appAttr("radius"), sourceAction.appAttr("radius"))
@@ -1086,7 +1105,7 @@ class TestReadMenuLayout {
         assertTrue(mangaMenu.contains("callBack.showLogin()"))
         assertTrue(mangaMenu.contains("val source = ReadManga.bookSource"))
         assertTrue(mangaMenu.contains("isVisible = source != null"))
-        assertTrue(readMenu.contains("binding.tvChapterUrl.tag = it.chapter.getAbsoluteURL()"))
+        assertTrue(readMenu.contains("binding.titleBarAddition.tvChapterUrl.tag = it.chapter.getAbsoluteURL()"))
         assertTrue(readMenu.contains("context.startActivity<WebViewActivity>"))
         assertTrue(readMenu.contains("putExtra(\"url\", url)"))
         assertTrue(mangaActivity.contains("override fun showLogin()"))
@@ -1095,13 +1114,13 @@ class TestReadMenuLayout {
         assertTrue(mangaActivity.contains("putExtra(\"url\", url)"))
         assertTrue(readMenu.contains("private fun updateTopBarSourceAction()"))
         assertTrue(readMenu.contains("ReadBook.bookSource?.bookSourceName ?: context.getString(R.string.book_source)"))
-        assertTrue(readMenu.contains("tvSourceAction.visible()"))
+        assertTrue(readMenu.contains("titleBarAddition.tvSourceAction.visible()"))
         assertTrue(readMenu.contains("updateTopBarSourceAction()"))
         assertTrue(readMenu.contains("binding.titleBar.title = null"))
-        assertTrue(readMenu.contains("binding.tvChapterName.text = ReadBook.book?.name.orEmpty()"))
-        assertTrue(readMenu.contains("binding.tvChapterUrl.text = it.title"))
-        assertTrue(readMenu.contains("binding.tvChapterUrl.tag = it.chapter.getAbsoluteURL()"))
-        assertTrue(readMenu.contains("val url = tvChapterUrl.tag as? String ?: return@OnClickListener"))
+        assertTrue(readMenu.contains("binding.titleBarAddition.tvChapterName.text = ReadBook.book?.name.orEmpty()"))
+        assertTrue(readMenu.contains("binding.titleBarAddition.tvChapterUrl.text = it.title"))
+        assertTrue(readMenu.contains("binding.titleBarAddition.tvChapterUrl.tag = it.chapter.getAbsoluteURL()"))
+        assertTrue(readMenu.contains("val url = titleBarAddition.tvChapterUrl.tag as? String ?: return@OnClickListener"))
         assertFalse(readMenu.contains("binding.titleBar.title = ReadBook.curTextChapter?.title"))
     }
 

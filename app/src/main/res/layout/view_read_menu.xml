@@ -46,78 +46,9 @@
             android:theme="?attr/actionBarStyle"
             app:opaque="false">
 
-            <androidx.constraintlayout.widget.ConstraintLayout
+            <include
                 android:id="@+id/title_bar_addition"
-                android:layout_width="match_parent"
-                android:layout_height="@dimen/read_top_bar_button_size"
-                android:paddingStart="16dp"
-                android:paddingTop="0dp"
-                android:paddingEnd="16dp"
-                android:paddingBottom="0dp">
-
-                <LinearLayout
-                    android:id="@+id/ll_title_info"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginEnd="12dp"
-                    android:gravity="center_vertical"
-                    android:minHeight="34dp"
-                    android:orientation="vertical"
-                    app:layout_constraintBottom_toBottomOf="parent"
-                    app:layout_constraintEnd_toStartOf="@+id/tv_source_action"
-                    app:layout_constraintStart_toStartOf="parent"
-                    app:layout_constraintTop_toTopOf="parent"
-                    app:layout_constraintVertical_bias="0.05">
-
-                    <TextView
-                        android:id="@+id/tv_chapter_name"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:ellipsize="middle"
-                        android:includeFontPadding="false"
-                        android:maxLines="1"
-                        android:singleLine="true"
-                        android:textSize="16sp"
-                        android:textStyle="bold"
-                        android:visibility="gone"
-                        tools:visibility="visible" />
-
-                    <TextView
-                        android:id="@+id/tv_chapter_url"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:ellipsize="end"
-                        android:includeFontPadding="false"
-                        android:maxLines="1"
-                        android:singleLine="true"
-                        android:textSize="12sp"
-                        android:visibility="gone"
-                        tools:visibility="visible" />
-
-                </LinearLayout>
-
-                <io.wanjuan.app.ui.widget.text.AccentBgTextView
-                    android:id="@+id/tv_source_action"
-                    android:layout_width="wrap_content"
-                    android:layout_height="36dp"
-                    android:ellipsize="end"
-                    android:gravity="center"
-                    android:includeFontPadding="false"
-                    android:maxLines="1"
-                    android:maxWidth="120dp"
-                    android:minWidth="64dp"
-                    android:paddingStart="14dp"
-                    android:paddingEnd="14dp"
-                    android:text="@string/book_source"
-                    android:textSize="12sp"
-                    app:layout_constraintBottom_toBottomOf="@+id/ll_title_info"
-                    app:layout_constraintEnd_toEndOf="parent"
-                    app:layout_constraintTop_toTopOf="@+id/ll_title_info"
-                    app:radius="4dp"
-                    tools:visibility="visible" />
-
-            </androidx.constraintlayout.widget.ConstraintLayout>
+                layout="@layout/view_reader_title_addition" />
 
         </io.wanjuan.app.ui.widget.TitleBar>
 
@@ -126,22 +57,22 @@
     <FrameLayout
         android:id="@+id/layout_margin_adjust_overlay"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
+        android:layout_height="0dp"
         android:clickable="true"
         android:focusable="true"
-        android:paddingStart="8dp"
-        android:paddingTop="72dp"
-        android:paddingEnd="8dp"
-        android:paddingBottom="16dp"
+        android:paddingStart="10dp"
+        android:paddingTop="8dp"
+        android:paddingEnd="10dp"
+        android:paddingBottom="8dp"
         android:visibility="gone"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintTop_toTopOf="parent">
+        app:layout_constraintBottom_toTopOf="@id/bottom_menu"
+        app:layout_constraintTop_toBottomOf="@id/title_bar_shell">
 
         <FrameLayout
             android:id="@+id/layout_margin_adjust_panel"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_gravity="center"
+            android:layout_gravity="bottom"
             android:background="@drawable/bg_read_menu_panel"
             android:clipChildren="true"
             android:clipToOutline="true"
@@ -168,6 +99,11 @@
                 android:layout_height="0dp"
                 android:clickable="false"
                 android:focusable="false" />
+
+            <ScrollView
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:overScrollMode="ifContentScrolls">
 
             <LinearLayout
                 android:id="@+id/layout_margin_adjust_content"
@@ -1946,6 +1882,7 @@
                 </LinearLayout>
             </androidx.constraintlayout.widget.ConstraintLayout>
             </LinearLayout>
+            </ScrollView>
         </FrameLayout>
     </FrameLayout>
 
@@ -1953,11 +1890,15 @@
         android:id="@+id/bottom_menu"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
         android:clipChildren="false"
         android:clipToPadding="false"
         android:paddingStart="16dp"
         android:paddingEnd="16dp"
         android:paddingBottom="16dp"
+        app:layout_constrainedHeight="true"
+        app:layout_constraintTop_toBottomOf="@id/title_bar_shell"
+        app:layout_constraintVertical_bias="1"
         app:layout_constraintBottom_toBottomOf="parent">
 
         <FrameLayout

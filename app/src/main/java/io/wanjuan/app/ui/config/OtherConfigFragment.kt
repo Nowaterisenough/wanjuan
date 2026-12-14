@@ -2,7 +2,6 @@ package io.wanjuan.app.ui.config
 
 import android.annotation.SuppressLint
 import android.content.ComponentName
-import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -11,7 +10,6 @@ import androidx.core.view.postDelayed
 import androidx.fragment.app.activityViewModels
 import androidx.preference.ListPreference
 import androidx.preference.Preference
-import androidx.preference.SwitchPreferenceCompat
 import com.jeremyliao.liveeventbus.LiveEventBus
 import io.wanjuan.app.R
 import io.wanjuan.app.base.BaseActivity
@@ -25,14 +23,12 @@ import io.wanjuan.app.help.http.Cronet
 import io.wanjuan.app.help.config.AppConfig
 import io.wanjuan.app.help.config.LocalConfig
 import io.wanjuan.app.lib.dialogs.alert
-import io.wanjuan.app.lib.prefs.fragment.PreferenceFragment
 import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.model.CheckSource
 import io.wanjuan.app.model.ImageProvider
 import io.wanjuan.app.receiver.SharedReceiverActivity
 import io.wanjuan.app.service.WebService
 import io.wanjuan.app.ui.file.HandleFileContract
-import io.wanjuan.app.ui.book.read.config.ContentSelectMenuConfigDialog
 import io.wanjuan.app.ui.video.config.SettingsDialog
 import io.wanjuan.app.ui.widget.code.addJsonPattern
 import io.wanjuan.app.ui.widget.number.NumberPickerDialog
@@ -49,9 +45,9 @@ import io.wanjuan.app.utils.showDialogFragment
 import splitties.init.appCtx
 
 /**
- * 其它设置
+ * The section pages share the original preference handlers and storage keys.
  */
-class OtherConfigFragment : PreferenceFragment(),
+class OtherConfigFragment : SettingsPreferenceFragment(),
     SharedPreferences.OnSharedPreferenceChangeListener {
 
     private val viewModel by activityViewModels<ConfigViewModel>()
@@ -67,11 +63,13 @@ class OtherConfigFragment : PreferenceFragment(),
     }
 
     private var onlyUpdateReadPref: Preference? = null
-    private var targetKeyHandled = false
+    private val page by lazy {
+        AppSettingsPage.entries.firstOrNull { it.configTag == tag } ?: AppSettingsPage.GENERAL
+    }
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
-        putPrefBoolean(PreferKey.processText, isProcessTextEnabled())
-        addPreferencesFromResource(R.xml.pref_config_other)
+        if (page == AppSettingsPage.GENERAL) putPrefBoolean(PreferKey.processText, isProcessTextEnabled())
+        addPreferencesFromResource(page.resource)
         upPreferenceSummary(PreferKey.userAgent, AppConfig.userAgent)
         upPreferenceSummary(PreferKey.preDownloadNum, AppConfig.preDownloadNum.toString())
         upPreferenceSummary(PreferKey.threadCount, AppConfig.threadCount.toString())
@@ -90,15 +88,9 @@ class OtherConfigFragment : PreferenceFragment(),
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        activity?.setTitle(R.string.other_setting)
+        activity?.setTitle(page.title)
         preferenceManager.sharedPreferences?.registerOnSharedPreferenceChangeListener(this)
         listView.setEdgeEffectColor(primaryColor)
-        consumeTargetKey()
-    }
-
-    override fun onResume() {
-        super.onResume()
-        consumeTargetKey()
     }
 
     override fun onDestroy() {
@@ -144,14 +136,7 @@ class OtherConfigFragment : PreferenceFragment(),
                 }
 
             PreferKey.cleanCache -> clearCache()
-            PreferKey.contentSelectMenuConfig -> ContentSelectMenuConfigDialog()
-                .show(parentFragmentManager, "contentSelectMenuConfig")
             PreferKey.uploadRule -> showDialogFragment<DirectLinkUploadConfig>()
-            "discoverySubscriptionSettings" -> {
-                startActivity(Intent(requireContext(), ConfigActivity::class.java).apply {
-                    putExtra("configTag", ConfigTag.DISCOVERY_SUBSCRIPTION_CONFIG)
-                })
-            }
             PreferKey.checkSource -> showDialogFragment<CheckSourceConfig>()
             PreferKey.bitmapCacheSize -> {
                 NumberPickerDialog(requireContext())
@@ -391,23 +376,6 @@ class OtherConfigFragment : PreferenceFragment(),
                 LocalConfig.password = editTextBinding.editView.text.toString()
             }
             cancelButton()
-        }
-    }
-
-    private fun consumeTargetKey() {
-        if (targetKeyHandled) return
-        val targetKey = activity?.intent?.getStringExtra("targetKey")?.trim().orEmpty()
-        if (targetKey.isBlank()) return
-        val preference = findPreference<Preference>(targetKey) ?: return
-        targetKeyHandled = true
-        listView.post {
-            scrollToPreference(preference)
-            if (preference is SwitchPreferenceCompat) {
-                preference.isChecked = !preference.isChecked
-            } else {
-                onPreferenceTreeClick(preference)
-            }
-            activity?.intent?.removeExtra("targetKey")
         }
     }
 

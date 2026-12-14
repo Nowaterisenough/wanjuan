@@ -1,150 +1,210 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.preference.PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:divider="@color/transparent"
-    app:allowDividerBelow="false">
+    xmlns:app="http://schemas.android.com/apk/res-auto">
 
-    <io.wanjuan.app.lib.prefs.PreferenceCategory
-        android:title="@string/config_category_content"
+    <androidx.preference.Preference
+        app:layout="@layout/item_settings_shortcut"
+        android:icon="@drawable/ic_lucide_books"
+        android:key="bookSourceManage"
+        android:summary="@string/book_source_manage_desc"
+        android:title="@string/book_source_manage"
+        app:iconSpaceReserved="false" />
+
+    <androidx.preference.Preference
+        app:layout="@layout/item_settings_shortcut"
+        android:icon="@drawable/ic_lucide_rss"
+        android:key="rssSourceManage"
+        android:summary="@string/rss_source_manage_summary"
+        android:title="@string/rss_source_manage"
+        app:iconSpaceReserved="false" />
+
+    <androidx.preference.Preference
+        app:layout="@layout/item_settings_shortcut"
+        android:icon="@drawable/ic_bookmark"
+        android:key="bookmark"
+        android:summary="@string/all_bookmark"
+        android:title="@string/bookmark"
+        app:iconSpaceReserved="false" />
+
+    <androidx.preference.Preference
+        app:layout="@layout/item_settings_shortcut"
+        android:icon="@drawable/ic_lucide_chart_bar"
+        android:key="readRecord"
+        android:summary="@string/read_record_summary"
+        android:title="@string/read_record"
+        app:iconSpaceReserved="false" />
+
+    <androidx.preference.PreferenceCategory
+        android:title="@string/settings_reading_look"
+        app:layout="@layout/item_settings_heading"
         app:allowDividerAbove="false"
-        app:allowDividerBelow="false"
-        app:iconSpaceReserved="false"
-        app:layout="@layout/view_preference_category">
+        app:allowDividerBelow="false">
 
         <io.wanjuan.app.lib.prefs.Preference
-            android:key="bookSourceManage"
-            android:summary="@string/book_source_manage_desc"
-            android:title="@string/book_source_manage"
+            android:icon="@drawable/ic_lucide_book_open_text"
+            android:key="read_setting"
+            android:title="@string/settings_reader"
             app:iconSpaceReserved="false" />
-
-        <io.wanjuan.app.lib.prefs.Preference
-            android:key="rssSourceManage"
-            android:summary="@string/rss_source_manage_summary"
-            android:title="@string/rss_source_manage"
-            app:iconSpaceReserved="false" />
-
-        <io.wanjuan.app.lib.prefs.Preference
-            android:key="txtTocRuleManage"
-            android:summary="@string/config_txt_toc_rule"
-            android:title="@string/txt_toc_rule"
-            app:iconSpaceReserved="false" />
-
-        <io.wanjuan.app.lib.prefs.Preference
-            android:key="replaceManage"
-            android:summary="@string/replace_purify_desc"
-            android:title="@string/replace_purify"
-            app:iconSpaceReserved="false" />
-
-        <io.wanjuan.app.lib.prefs.Preference
-            android:key="dictRuleManage"
-            android:summary="@string/config_dict_rule"
-            android:title="@string/dict_rule"
-            app:iconSpaceReserved="false" />
-
-    </io.wanjuan.app.lib.prefs.PreferenceCategory>
-
-    <io.wanjuan.app.lib.prefs.PreferenceCategory
-        android:title="@string/config_category_appearance"
-        app:allowDividerAbove="false"
-        app:allowDividerBelow="false"
-        app:iconSpaceReserved="false"
-        app:layout="@layout/view_preference_category">
 
         <io.wanjuan.app.lib.prefs.NameListPreference
             android:defaultValue="0"
             android:entries="@array/theme_mode"
             android:entryValues="@array/theme_mode_v"
+            android:icon="@drawable/ic_lucide_contrast"
             android:key="themeMode"
             android:summary="@string/theme_mode_desc"
-            android:title="@string/theme_mode"
+            android:title="@string/settings_app_theme"
             app:iconSpaceReserved="false" />
 
         <io.wanjuan.app.lib.prefs.Preference
+            android:icon="@drawable/ic_lucide_palette"
             android:key="theme_setting"
             android:summary="@string/theme_setting_s"
             android:title="@string/theme_setting"
             app:iconSpaceReserved="false" />
 
         <io.wanjuan.app.lib.prefs.Preference
-            android:key="ai_setting"
-            android:summary="@string/ai_setting_summary"
-            android:title="@string/ai_setting"
+            android:icon="@drawable/ic_lucide_image"
+            android:key="coverConfig"
+            android:title="@string/cover_config"
             app:iconSpaceReserved="false" />
 
-    </io.wanjuan.app.lib.prefs.PreferenceCategory>
+    </androidx.preference.PreferenceCategory>
 
-    <io.wanjuan.app.lib.prefs.PreferenceCategory
-        android:title="@string/config_category_sync"
+    <androidx.preference.PreferenceCategory
+        android:title="@string/settings_library_media"
+        app:layout="@layout/item_settings_heading"
         app:allowDividerAbove="false"
-        app:allowDividerBelow="false"
-        app:iconSpaceReserved="false"
-        app:layout="@layout/view_preference_category">
+        app:allowDividerBelow="false">
 
         <io.wanjuan.app.lib.prefs.Preference
+            android:icon="@drawable/ic_lucide_layout_grid"
+            android:key="library_setting"
+            android:title="@string/settings_library"
+            app:iconSpaceReserved="false" />
+
+        <io.wanjuan.app.lib.prefs.Preference
+            android:icon="@drawable/ic_lucide_compass"
+            android:key="discoverySubscriptionSettings"
+            android:summary="@string/discovery_subscription_settings_summary"
+            android:title="@string/discovery_subscription_settings_title"
+            app:iconSpaceReserved="false" />
+
+        <io.wanjuan.app.lib.prefs.Preference
+            android:icon="@drawable/ic_lucide_headphones"
+            android:key="media_setting"
+            android:title="@string/settings_media"
+            app:iconSpaceReserved="false" />
+
+    </androidx.preference.PreferenceCategory>
+
+    <androidx.preference.PreferenceCategory
+        android:title="@string/settings_rules"
+        app:layout="@layout/item_settings_heading"
+        app:allowDividerAbove="false"
+        app:allowDividerBelow="false">
+
+        <io.wanjuan.app.lib.prefs.Preference
+            android:icon="@drawable/ic_lucide_list"
+            android:key="txtTocRuleManage"
+            android:summary="@string/config_txt_toc_rule"
+            android:title="@string/txt_toc_rule"
+            app:iconSpaceReserved="false" />
+
+        <io.wanjuan.app.lib.prefs.Preference
+            android:icon="@drawable/ic_cfg_replace"
+            android:key="replaceManage"
+            android:summary="@string/replace_purify_desc"
+            android:title="@string/settings_manage_replace"
+            app:iconSpaceReserved="false" />
+
+        <io.wanjuan.app.lib.prefs.Preference
+            android:icon="@drawable/ic_lucide_languages"
+            android:key="dictRuleManage"
+            android:summary="@string/config_dict_rule"
+            android:title="@string/dict_rule"
+            app:iconSpaceReserved="false" />
+
+    </androidx.preference.PreferenceCategory>
+
+    <androidx.preference.PreferenceCategory
+        android:title="@string/settings_data_services"
+        app:layout="@layout/item_settings_heading"
+        app:allowDividerAbove="false"
+        app:allowDividerBelow="false">
+
+        <io.wanjuan.app.lib.prefs.Preference
+            android:icon="@drawable/ic_lucide_refresh_cw"
             android:key="sync_setting"
             android:summary="@string/sync_settings_summary"
             android:title="@string/sync_settings_title"
             app:iconSpaceReserved="false" />
 
         <io.wanjuan.app.lib.prefs.Preference
+            android:icon="@drawable/ic_lucide_download"
             android:key="cacheManage"
             android:summary="@string/cache_manage_summary"
             android:title="@string/cache_manage_title"
             app:iconSpaceReserved="false" />
 
-        <io.wanjuan.app.lib.prefs.SwitchPreference
-            android:defaultValue="false"
-            android:key="webService"
-            android:summary="@string/web_service_desc"
-            android:title="@string/web_service"
-            app:allowDividerBelow="false"
-            app:iconSpaceReserved="false" />
-
-    </io.wanjuan.app.lib.prefs.PreferenceCategory>
-
-    <io.wanjuan.app.lib.prefs.PreferenceCategory
-        android:key="aboutCategory"
-        android:title="@string/config_category_tools"
-        app:allowDividerAbove="false"
-        app:allowDividerBelow="false"
-        app:iconSpaceReserved="false"
-        app:layout="@layout/view_preference_category">
-
         <io.wanjuan.app.lib.prefs.Preference
-            android:key="setting"
-            android:summary="@string/other_setting_s"
-            android:title="@string/other_setting"
-            app:allowDividerBelow="false"
-            app:iconSpaceReserved="false" />
-
-        <io.wanjuan.app.lib.prefs.Preference
-            android:key="bookmark"
-            android:summary="@string/all_bookmark"
-            android:title="@string/bookmark"
-            app:iconSpaceReserved="false" />
-
-        <io.wanjuan.app.lib.prefs.Preference
-            android:key="readRecord"
-            android:summary="@string/read_record_summary"
-            android:title="@string/read_record"
-            app:iconSpaceReserved="false" />
-
-        <io.wanjuan.app.lib.prefs.Preference
+            android:icon="@drawable/ic_folder_outline"
             android:key="fileManage"
             android:summary="@string/file_manage_summary"
             android:title="@string/file_manage"
             app:iconSpaceReserved="false" />
 
         <io.wanjuan.app.lib.prefs.Preference
+            android:icon="@drawable/ic_bottom_ai_assistant"
+            android:key="ai_setting"
+            android:summary="@string/ai_setting_summary"
+            android:title="@string/ai_setting"
+            app:iconSpaceReserved="false" />
+
+        <io.wanjuan.app.lib.prefs.SwitchPreference
+            android:defaultValue="false"
+            android:icon="@drawable/ic_cfg_web"
+            android:key="webService"
+            android:summary="@string/web_service_desc"
+            android:title="@string/web_service"
+            app:allowDividerBelow="false"
+            app:iconSpaceReserved="false" />
+
+    </androidx.preference.PreferenceCategory>
+
+    <androidx.preference.PreferenceCategory
+        android:title="@string/settings_app"
+        app:layout="@layout/item_settings_heading"
+        android:key="aboutCategory"
+        app:allowDividerAbove="false"
+        app:allowDividerBelow="false">
+
+        <io.wanjuan.app.lib.prefs.Preference
+            android:icon="@drawable/ic_lucide_sliders_horizontal"
+            android:key="setting"
+            android:summary="@string/other_setting_s"
+            android:title="@string/settings_general"
+            app:allowDividerBelow="false"
+            app:iconSpaceReserved="false" />
+
+        <io.wanjuan.app.lib.prefs.Preference
+            android:icon="@drawable/ic_lucide_link_2"
+            android:key="network_setting"
+            android:title="@string/settings_network"
+            app:iconSpaceReserved="false" />
+
+        <io.wanjuan.app.lib.prefs.Preference
+            android:icon="@drawable/ic_cfg_about"
             android:key="about"
             android:title="@string/about"
             app:iconSpaceReserved="false" />
 
         <io.wanjuan.app.lib.prefs.Preference
+            android:icon="@drawable/ic_exit"
             android:key="exit"
             android:title="@string/exit"
             app:iconSpaceReserved="false" />
 
-    </io.wanjuan.app.lib.prefs.PreferenceCategory>
+    </androidx.preference.PreferenceCategory>
 
 </androidx.preference.PreferenceScreen>

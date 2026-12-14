@@ -4,17 +4,15 @@ import android.content.SharedPreferences
 import android.os.Bundle
 import android.view.View
 import androidx.preference.Preference
-import androidx.preference.SwitchPreferenceCompat
 import io.wanjuan.app.R
 import io.wanjuan.app.constant.EventBus
 import io.wanjuan.app.constant.PreferKey
 import io.wanjuan.app.lib.prefs.NameListPreference
-import io.wanjuan.app.lib.prefs.fragment.PreferenceFragment
 import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.utils.postEvent
 import io.wanjuan.app.utils.setEdgeEffectColor
 
-class DiscoverySubscriptionConfigFragment : PreferenceFragment(),
+class DiscoverySubscriptionConfigFragment : SettingsPreferenceFragment(),
     SharedPreferences.OnSharedPreferenceChangeListener {
 
     private var targetKeyHandled = false
@@ -107,11 +105,6 @@ class DiscoverySubscriptionConfigFragment : PreferenceFragment(),
         targetKeyHandled = true
         listView.post {
             scrollToPreference(preference)
-            if (preference is SwitchPreferenceCompat) {
-                preference.isChecked = !preference.isChecked
-            } else if (preference is NameListPreference) {
-                onDisplayPreferenceDialog(preference)
-            }
             activity?.intent?.removeExtra("targetKey")
         }
     }

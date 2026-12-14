@@ -1,0 +1,65 @@
+<resources>
+    <string name="settings_search">搜索设置</string>
+    <string name="settings_none">没有找到相关设置</string>
+    <string name="settings_reset_search">清空搜索</string>
+    <string name="settings_reading_look">阅读与外观</string>
+    <string name="settings_library_media">书架与媒体</string>
+    <string name="settings_rules">内容规则</string>
+    <string name="settings_data_services">数据与服务</string>
+    <string name="settings_app">应用</string>
+    <string name="settings_reader">阅读偏好</string>
+    <string name="settings_reader_display">显示与排版</string>
+    <string name="settings_reader_turn">翻页与按键</string>
+    <string name="settings_reader_toolbar">菜单与进度</string>
+    <string name="settings_library">书架与启动</string>
+    <string name="settings_network">网络与书源</string>
+    <string name="settings_general">通用设置</string>
+    <string name="settings_media">朗读与多媒体</string>
+    <string name="settings_startup">启动与书架</string>
+    <string name="settings_updates">更新与下载</string>
+    <string name="settings_audio">朗读与耳机</string>
+    <string name="settings_manga_video">漫画与视频</string>
+    <string name="settings_network_requests">网络连接</string>
+    <string name="settings_source_tools">书源工具</string>
+    <string name="settings_language_security">语言与安全</string>
+    <string name="settings_performance">显示与性能</string>
+    <string name="settings_maintenance">存储与清理</string>
+    <string name="settings_diagnostics">日志与诊断</string>
+    <string name="settings_read_hint">按键、选文与菜单</string>
+    <string name="settings_look_hint">主题、图标与底栏</string>
+    <string name="settings_preferences_hint">语言、性能与清理</string>
+    <string name="settings_legacy">其他设置 其它设置</string>
+    <string name="settings_result">搜索结果</string>
+    <string name="settings_reader_selection">选文与图片</string>
+    <string name="settings_selection_menu">长按选文菜单</string>
+    <string name="settings_progress_scope">进度条默认范围</string>
+    <string-array name="settings_progress_scope_labels">
+        <item>本章</item>
+        <item>全书</item>
+    </string-array>
+    <string name="settings_brightness_bar">阅读主菜单显示亮度条</string>
+    <string name="settings_chapter_tools">顶栏显示章节与工具</string>
+    <string name="settings_reader_defaults">书源与净化</string>
+    <string name="settings_replace_scope">未单独设置的书籍沿用此开关。图片类书籍和 EPUB 默认关闭。</string>
+    <string name="settings_shared_scope">适用于所有书籍</string>
+    <string name="settings_reader_guide">打开书后，点正文中间。字号、间距和背景在「外观」里，屏幕方向、点击区域和本书选项在「设置」里。</string>
+    <string name="settings_app_theme">应用主题模式</string>
+    <string name="settings_manage_replace">替换规则管理</string>
+    <string name="settings_path_display">书内 → 设置 → 显示与排版</string>
+    <string name="settings_path_screen">书内 → 设置 → 屏幕与操作</string>
+    <string name="settings_path_type">书内 → 外观 → 文字</string>
+    <string name="settings_path_layout">书内 → 外观 → 版式</string>
+    <string name="settings_path_background">书内 → 外观 → 背景</string>
+    <string name="settings_reader_font">字体、字号与行距</string>
+    <string name="settings_reader_background">阅读背景与主题</string>
+    <string name="settings_reader_spacing">页边距与段落间距</string>
+    <string name="settings_path_turn">书内 → 外观 → 版式 → 翻页设置</string>
+    <string name="settings_reader_turn_effect">翻页动画与自动翻页</string>
+    <string name="settings_screen_timeout">屏幕常亮时间</string>
+    <string name="settings_area">点击区域</string>
+    <string name="settings_app_link">前往 App 设置</string>
+    <string name="settings_display_hint">双页、分行与全屏</string>
+    <string name="settings_reader_scope">外观应用范围</string>
+    <string name="settings_reader_scope_book">仅本书</string>
+    <string name="settings_reader_scope_default">默认外观</string>
+</resources>

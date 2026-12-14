@@ -1,0 +1,65 @@
+<resources>
+    <string name="settings_search">Search settings</string>
+    <string name="settings_none">No matching settings</string>
+    <string name="settings_reset_search">Clear search</string>
+    <string name="settings_reading_look">Reading and appearance</string>
+    <string name="settings_library_media">Library and media</string>
+    <string name="settings_rules">Content rules</string>
+    <string name="settings_data_services">Data and services</string>
+    <string name="settings_app">Application</string>
+    <string name="settings_reader">Reading preferences</string>
+    <string name="settings_reader_display">Display and layout</string>
+    <string name="settings_reader_turn">Page turns and keys</string>
+    <string name="settings_reader_toolbar">Menu and progress</string>
+    <string name="settings_library">Library and startup</string>
+    <string name="settings_network">Network and sources</string>
+    <string name="settings_general">General</string>
+    <string name="settings_media">Audio and media</string>
+    <string name="settings_startup">Startup and library</string>
+    <string name="settings_updates">Updates and downloads</string>
+    <string name="settings_audio">Read aloud and headphones</string>
+    <string name="settings_manga_video">Comics and video</string>
+    <string name="settings_network_requests">Network</string>
+    <string name="settings_source_tools">Source tools</string>
+    <string name="settings_language_security">Language and security</string>
+    <string name="settings_performance">Display and performance</string>
+    <string name="settings_maintenance">Storage and cleanup</string>
+    <string name="settings_diagnostics">Logs and diagnostics</string>
+    <string name="settings_read_hint">Keys and selection</string>
+    <string name="settings_look_hint">Themes and navigation</string>
+    <string name="settings_preferences_hint">Language and storage</string>
+    <string name="settings_legacy">Other settings</string>
+    <string name="settings_result">Search results</string>
+    <string name="settings_reader_selection">Selection and images</string>
+    <string name="settings_selection_menu">Text selection menu</string>
+    <string name="settings_progress_scope">Default progress slider range</string>
+    <string-array name="settings_progress_scope_labels">
+        <item>Chapter</item>
+        <item>Book</item>
+    </string-array>
+    <string name="settings_brightness_bar">Show brightness slider in the reading menu</string>
+    <string name="settings_chapter_tools">Show chapter and tools in the top bar</string>
+    <string name="settings_reader_defaults">Sources and text replacement</string>
+    <string name="settings_replace_scope">Applies to books without an individual setting. Image books and EPUBs default to off.</string>
+    <string name="settings_shared_scope">Applies to all books</string>
+    <string name="settings_reader_guide">Tap the middle of a page. Use Appearance for fonts, spacing and backgrounds, or Settings for orientation, tap zones and book options.</string>
+    <string name="settings_app_theme">App theme mode</string>
+    <string name="settings_manage_replace">Replacement rules</string>
+    <string name="settings_path_display">In a book → Settings → Display and layout</string>
+    <string name="settings_path_screen">In a book → Settings → Screen and controls</string>
+    <string name="settings_path_type">In a book → Appearance → Text</string>
+    <string name="settings_path_layout">In a book → Appearance → Layout</string>
+    <string name="settings_path_background">In a book → Appearance → Background</string>
+    <string name="settings_reader_font">Fonts, font size and spacing</string>
+    <string name="settings_reader_background">Page background and reading themes</string>
+    <string name="settings_reader_spacing">Margins and paragraph spacing</string>
+    <string name="settings_path_turn">In a book → Appearance → Layout → Page turns</string>
+    <string name="settings_reader_turn_effect">Page animation and auto paging</string>
+    <string name="settings_screen_timeout">Keep screen on</string>
+    <string name="settings_area">Tap zones</string>
+    <string name="settings_app_link">Open app settings</string>
+    <string name="settings_display_hint">Columns and fullscreen</string>
+    <string name="settings_reader_scope">Appearance scope</string>
+    <string name="settings_reader_scope_book">This book only</string>
+    <string name="settings_reader_scope_default">Default appearance</string>
+</resources>

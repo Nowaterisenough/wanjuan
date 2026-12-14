@@ -1,4 +1,10 @@
 <resources>
+    <string name="reader_settings_book">本书设置</string>
+    <string name="reader_settings_screen">屏幕与操作 · 所有书籍</string>
+    <string name="reader_settings_content">本书内容处理</string>
+    <string name="reader_settings_source">本书书源</string>
+    <string name="reader_settings_sync">本书进度</string>
+    <string name="reader_settings_support">通用偏好与帮助</string>
     <string name="shelf_count">%1$d 本</string>
     <string name="discover_retry">点击重试</string>
 </resources>

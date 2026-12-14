@@ -16,7 +16,6 @@ import androidx.preference.EditTextPreference
 import androidx.preference.Preference
 import io.wanjuan.app.R
 import io.wanjuan.app.constant.PreferKey
-import io.wanjuan.app.lib.prefs.fragment.PreferenceFragment
 import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.sync.SyncManager
 import io.wanjuan.app.sync.remote.SyncSettings
@@ -31,7 +30,7 @@ import io.wanjuan.app.utils.showHelp
 import io.wanjuan.app.utils.toastOnUi
 import splitties.init.appCtx
 
-class SyncConfigFragment : PreferenceFragment(),
+class SyncConfigFragment : SettingsPreferenceFragment(),
     SharedPreferences.OnSharedPreferenceChangeListener, MenuProvider {
 
     private val viewModel by activityViewModels<ConfigViewModel>()

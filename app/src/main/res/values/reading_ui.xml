@@ -1,4 +1,10 @@
 <resources>
+    <string name="reader_settings_book">This book</string>
+    <string name="reader_settings_screen">Screen and controls · All books</string>
+    <string name="reader_settings_content">Text in this book</string>
+    <string name="reader_settings_source">Source for this book</string>
+    <string name="reader_settings_sync">Progress for this book</string>
+    <string name="reader_settings_support">Preferences and help</string>
     <string name="shelf_count">%1$d books</string>
     <string name="discover_retry">Tap to retry</string>
     <dimen name="main_nav_horizontal_label">13sp</dimen>
