@@ -49,7 +49,7 @@ import io.wanjuan.app.help.WebCacheManager
 import io.wanjuan.app.help.config.AppConfig
 import io.wanjuan.app.help.webView.PooledWebView
 import io.wanjuan.app.help.webView.WebJsExtensions
-import io.wanjuan.app.help.webView.WebJsExtensions.Companion.JS_INJECTION
+import io.wanjuan.app.help.webView.WebViewPreload
 import io.wanjuan.app.help.webView.WebJsExtensions.Companion.basicJs
 import io.wanjuan.app.help.webView.WebJsExtensions.Companion.nameBasic
 import io.wanjuan.app.help.webView.WebJsExtensions.Companion.nameCache
@@ -72,11 +72,8 @@ import androidx.core.view.size
 import io.wanjuan.app.constant.AppConst.imagePathKey
 import io.wanjuan.app.exception.NoStackTraceException
 import io.wanjuan.app.help.coroutine.Coroutine
-import io.wanjuan.app.help.http.newCallResponse
 import io.wanjuan.app.help.http.newCallResponseBody
 import io.wanjuan.app.help.http.okHttpClient
-import io.wanjuan.app.help.http.text
-import io.wanjuan.app.help.webView.WebJsExtensions.Companion.JS_URL
 import io.wanjuan.app.help.webView.WebJsExtensions.Companion.nameUrl
 import io.wanjuan.app.help.webView.WebViewPool.BLANK_HTML
 import io.wanjuan.app.help.webView.WebViewPool.DATA_HTML
@@ -93,7 +90,6 @@ import io.wanjuan.app.utils.writeBytes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.runBlocking
-import java.io.ByteArrayInputStream
 import java.lang.ref.WeakReference
 import java.net.URLDecoder
 import java.util.Date
@@ -551,18 +547,7 @@ class BottomWebViewDialog() : BottomSheetDialogFragment(R.layout.dialog_web_view
                 val spliceHtml = if (preloadJs.isNullOrEmpty()) {
                     html
                 } else {
-                    val headIndex = html.indexOf("<head", ignoreCase = true)
-                    if (headIndex >= 0) {
-                        val closingHeadIndex = html.indexOf('>', startIndex = headIndex)
-                        if (closingHeadIndex >= 0) {
-                            val insertPos = closingHeadIndex + 1
-                            StringBuilder(html).insert(insertPos, JS_URL).toString()
-                        } else {
-                            JS_URL + html
-                        }
-                    } else {
-                        JS_URL + html
-                    }
+                    WebViewPreload.insertScript(html, prependIfMissing = true)
                 }
                 currentWebView.post {
                     currentWebView.onResume() //缓存库拿的需要激活
@@ -689,7 +674,6 @@ class BottomWebViewDialog() : BottomSheetDialogFragment(R.layout.dialog_web_view
             remove("user-agent")
         }
     }
-
 
     private fun saveImage(webPic: String) {
         val path = ACache.get().getAsString(imagePathKey)
@@ -963,65 +947,16 @@ class BottomWebViewDialog() : BottomSheetDialogFragment(R.layout.dialog_web_view
                         return super.shouldInterceptRequest(view, request)
                     }
                     return runBlocking(IO) {
-                        getModifiedContentWithJs(url, request) ?: super.shouldInterceptRequest(view, request)
+                        WebViewPreload.fetch(request) ?: super.shouldInterceptRequest(view, request)
                     }
                 }
             } else if (!jsInjected && url == nameUrl) {
                 jsInjected = true
-                val preloadJs = preloadJs ?: ""
-                return WebResourceResponse(
-                    "text/javascript",
-                    "utf-8",
-                    ByteArrayInputStream("(() => {$JS_INJECTION\n$preloadJs\n})();".toByteArray())
-                )
+                return WebViewPreload.script(preloadJs)
             }
             return super.shouldInterceptRequest(view, request)
         }
-        private val webCookieManager by lazy { android.webkit.CookieManager.getInstance() }
-        private suspend fun getModifiedContentWithJs(url: String, request: WebResourceRequest): WebResourceResponse? {
-            try {
-                val cookie = webCookieManager.getCookie(url)
-                val res = okHttpClient.newCallResponse {
-                    url(url)
-                    method(request.method, null)
-                    if (!cookie.isNullOrEmpty()) {
-                        addHeader("Cookie", cookie)
-                    }
-                    request.requestHeaders?.forEach { (key, value) ->
-                        addHeader(key, value)
-                    }
-                }
-                res.headers("Set-Cookie").forEach { setCookie ->
-                    webCookieManager.setCookie(url, setCookie)
-                }
-                val body = res.body
-                val contentType = body.contentType()
-                val mimeType = contentType?.toString()?.substringBefore(";") ?: "text/html"
-                val charset = contentType?.charset() ?: Charsets.UTF_8
-                val charsetSre = charset.name()
-                val bodyText = body.text().let { originalText ->
-                    val headIndex = originalText.indexOf("<head", ignoreCase = true)
-                    if (headIndex >= 0) {
-                        val closingHeadIndex = originalText.indexOf('>', startIndex = headIndex)
-                        if (closingHeadIndex >= 0) {
-                            val insertPos = closingHeadIndex + 1
-                            StringBuilder(originalText).insert(insertPos, JS_URL).toString()
-                        } else {
-                            originalText
-                        }
-                    } else {
-                        originalText
-                    }
-                }
-                return WebResourceResponse(
-                    mimeType,
-                    charsetSre,
-                    ByteArrayInputStream(bodyText.toByteArray(charset))
-                )
-            } catch (_: Exception) {
-                return null
-            }
-        }
+
     }
 
 }

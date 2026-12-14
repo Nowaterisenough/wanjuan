@@ -106,6 +106,20 @@ object SourceHelp {
         AppCacheManager.clearSourceVariables()
     }
 
+    fun moveRssSources(sources: Array<out RssSource>, toTop: Boolean) {
+        if (sources.isEmpty()) return
+        val ordered = sources.sortedBy { it.customOrder }
+        appDb.runInTransaction {
+            val dao = appDb.rssSourceDao
+            val edge = if (toTop) dao.minOrder else dao.maxOrder
+            val step = if (toTop) -1 else 1
+            val moved = Array(ordered.size) { index ->
+                ordered[index].copy(customOrder = edge + step * (index + 1))
+            }
+            dao.update(*moved)
+        }
+    }
+
     fun deleteRssSources(sources: List<RssSource>) {
         appDb.runInTransaction {
             sources.forEach {

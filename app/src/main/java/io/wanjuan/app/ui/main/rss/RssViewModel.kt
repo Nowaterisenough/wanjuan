@@ -11,31 +11,15 @@ import io.wanjuan.app.utils.toastOnUi
 class RssViewModel(application: Application) : BaseViewModel(application) {
 
     fun topSource(vararg sources: RssSource) {
-        execute {
-            sources.sortBy { it.customOrder }
-            val minOrder = appDb.rssSourceDao.minOrder - 1
-            val array = Array(sources.size) {
-                sources[it].copy(customOrder = minOrder - it)
-            }
-            appDb.rssSourceDao.update(*array)
-        }
+        execute { SourceHelp.moveRssSources(sources, toTop = true) }
     }
 
     fun bottomSource(vararg sources: RssSource) {
-        execute {
-            sources.sortBy { it.customOrder }
-            val maxOrder = appDb.rssSourceDao.maxOrder + 1
-            val array = Array(sources.size) {
-                sources[it].copy(customOrder = maxOrder + it)
-            }
-            appDb.rssSourceDao.update(*array)
-        }
+        execute { SourceHelp.moveRssSources(sources, toTop = false) }
     }
 
     fun del(vararg rssSource: RssSource) {
-        execute {
-            SourceHelp.deleteRssSources(rssSource.toList())
-        }
+        execute { SourceHelp.deleteRssSources(rssSource.toList()) }
     }
 
     fun disable(rssSource: RssSource) {

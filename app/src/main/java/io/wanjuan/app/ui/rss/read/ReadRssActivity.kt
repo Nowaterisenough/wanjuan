@@ -41,8 +41,6 @@ import io.wanjuan.app.help.WebCacheManager
 import io.wanjuan.app.help.webView.WebJsExtensions
 import io.wanjuan.app.help.config.AppConfig
 import io.wanjuan.app.help.http.CookieManager
-import io.wanjuan.app.help.http.okHttpClient
-import io.wanjuan.app.help.http.text
 import io.wanjuan.app.lib.dialogs.SelectItem
 import io.wanjuan.app.lib.dialogs.selector
 import io.wanjuan.app.lib.theme.accentColor
@@ -87,10 +85,8 @@ import io.wanjuan.app.help.webView.WebJsExtensions.Companion.nameBasic
 import io.wanjuan.app.help.webView.WebJsExtensions.Companion.nameCache
 import io.wanjuan.app.help.webView.WebJsExtensions.Companion.nameJava
 import io.wanjuan.app.help.webView.WebJsExtensions.Companion.nameSource
-import io.wanjuan.app.help.http.newCallResponse
 import io.wanjuan.app.help.webView.PooledWebView
-import io.wanjuan.app.help.webView.WebJsExtensions.Companion.JS_INJECTION
-import io.wanjuan.app.help.webView.WebJsExtensions.Companion.JS_URL
+import io.wanjuan.app.help.webView.WebViewPreload
 import io.wanjuan.app.help.webView.WebJsExtensions.Companion.nameUrl
 import io.wanjuan.app.help.webView.WebViewPool
 import io.wanjuan.app.help.webView.WebViewPool.BLANK_HTML
@@ -490,7 +486,6 @@ class ReadRssActivity : VMBaseActivity<ActivityRssReadBinding, ReadRssViewModel>
         super.onDestroy()
     }
 
-
     @Suppress("unused")
     private class JSInterface(activity: ReadRssActivity) {
         private val activityRef: WeakReference<ReadRssActivity> = WeakReference(activity)
@@ -615,17 +610,12 @@ class ReadRssActivity : VMBaseActivity<ActivityRssReadBinding, ReadRssViewModel>
                         return super.shouldInterceptRequest(view, request)
                     }
                     return runBlocking(IO) {
-                        getModifiedContentWithJs(url, request) ?: super.shouldInterceptRequest(view, request)
+                        WebViewPreload.fetch(request) ?: super.shouldInterceptRequest(view, request)
                     }
                 }
             } else if (!jsInjected && url == nameUrl) {
                 jsInjected = true
-                val preloadJs = source.preloadJs ?: ""
-                return WebResourceResponse(
-                    "text/javascript",
-                    "utf-8",
-                    ByteArrayInputStream("(() => {$JS_INJECTION\n$preloadJs\n})();".toByteArray())
-                )
+                return WebViewPreload.script(source.preloadJs)
             }
             val blacklist = source.contentBlacklist?.splitNotBlank(",")
             if (!blacklist.isNullOrEmpty()) {
@@ -655,51 +645,6 @@ class ReadRssActivity : VMBaseActivity<ActivityRssReadBinding, ReadRssViewModel>
                 }
             }
             return super.shouldInterceptRequest(view, request)
-        }
-
-        private suspend fun getModifiedContentWithJs(url: String, request: WebResourceRequest): WebResourceResponse? {
-            try {
-                val cookie = webCookieManager.getCookie(url)
-                val res = okHttpClient.newCallResponse {
-                    url(url)
-                    method(request.method, null)
-                    if (!cookie.isNullOrEmpty()) {
-                        addHeader("Cookie", cookie)
-                    }
-                    request.requestHeaders?.forEach { (key, value) ->
-                        addHeader(key, value)
-                    }
-                }
-                res.headers("Set-Cookie").forEach { setCookie ->
-                    webCookieManager.setCookie(url, setCookie)
-                }
-                val body = res.body
-                val contentType = body.contentType()
-                val mimeType = contentType?.toString()?.substringBefore(";") ?: "text/html"
-                val charset = contentType?.charset() ?: Charsets.UTF_8
-                val charsetSre = charset.name()
-                val bodyText = body.text().let { originalText ->
-                    val headIndex = originalText.indexOf("<head", ignoreCase = true)
-                    if (headIndex >= 0) {
-                        val closingHeadIndex = originalText.indexOf('>', startIndex = headIndex)
-                        if (closingHeadIndex >= 0) {
-                            val insertPos = closingHeadIndex + 1
-                            StringBuilder(originalText).insert(insertPos, JS_URL).toString()
-                        } else {
-                            originalText
-                        }
-                    } else {
-                        originalText
-                    }
-                }
-                return WebResourceResponse(
-                    mimeType,
-                    charsetSre,
-                    ByteArrayInputStream(bodyText.toByteArray(charset))
-                )
-            } catch (_: Exception) {
-                return null
-            }
         }
 
         override fun onPageFinished(view: WebView, url: String) {
@@ -803,7 +748,6 @@ class ReadRssActivity : VMBaseActivity<ActivityRssReadBinding, ReadRssViewModel>
             }
         }
 
-        private val webCookieManager by lazy { android.webkit.CookieManager.getInstance() }
     }
 
 }

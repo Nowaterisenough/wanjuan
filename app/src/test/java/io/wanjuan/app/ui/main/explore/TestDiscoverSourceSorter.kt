@@ -3,6 +3,7 @@ package io.wanjuan.app.ui.main.explore
 import io.wanjuan.app.data.entities.BookSourcePart
 import io.wanjuan.app.data.entities.BookSourceShelfStats
 import io.wanjuan.app.help.config.DiscoverSourceUseStats
+import io.wanjuan.app.help.source.BookSourcePrioritySorter
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -19,7 +20,7 @@ class TestDiscoverSourceSorter {
             source("c", "Gamma", customOrder = 3)
         )
 
-        val sorted = DiscoverSourceSorter.sort(sources, emptyList(), emptyList(), now)
+        val sorted = BookSourcePrioritySorter.sort(sources, emptyList(), emptyList(), now)
 
         assertEquals(listOf("Alpha", "Beta", "Gamma"), sorted.map { it.bookSourceName })
     }
@@ -31,7 +32,7 @@ class TestDiscoverSourceSorter {
             source("manual-first", "Manual First", customOrder = 1, weight = -20)
         )
 
-        val sorted = DiscoverSourceSorter.sort(sources, emptyList(), emptyList(), now)
+        val sorted = BookSourcePrioritySorter.sort(sources, emptyList(), emptyList(), now)
 
         assertEquals(listOf("Manual First", "Weighted"), sorted.map { it.bookSourceName })
     }
@@ -43,7 +44,7 @@ class TestDiscoverSourceSorter {
             source("more-books", "More Books", customOrder = 9)
         )
 
-        val sorted = DiscoverSourceSorter.sort(
+        val sorted = BookSourcePrioritySorter.sort(
             sources = sources,
             shelfStats = listOf(
                 BookSourceShelfStats("manual-first", shelfCount = 1, lastReadTime = 0),
@@ -63,7 +64,7 @@ class TestDiscoverSourceSorter {
             source("recent-read", "Recent Read", customOrder = 2)
         )
 
-        val sorted = DiscoverSourceSorter.sort(
+        val sorted = BookSourcePrioritySorter.sort(
             sources = sources,
             shelfStats = listOf(
                 BookSourceShelfStats("old-read", shelfCount = 2, lastReadTime = now - 40 * day),
@@ -83,7 +84,7 @@ class TestDiscoverSourceSorter {
             source("more-used", "More Used", customOrder = 2)
         )
 
-        val sorted = DiscoverSourceSorter.sort(
+        val sorted = BookSourcePrioritySorter.sort(
             sources = sources,
             shelfStats = listOf(
                 BookSourceShelfStats("less-used", shelfCount = 2, lastReadTime = now - 3 * day),
@@ -106,7 +107,7 @@ class TestDiscoverSourceSorter {
             source("recent-use", "Recent Use", customOrder = 2)
         )
 
-        val sorted = DiscoverSourceSorter.sort(
+        val sorted = BookSourcePrioritySorter.sort(
             sources = sources,
             shelfStats = emptyList(),
             useStats = listOf(
@@ -126,7 +127,7 @@ class TestDiscoverSourceSorter {
             source("frequent-discovery-use", "Frequent Discovery Use", customOrder = 2)
         )
 
-        val sorted = DiscoverSourceSorter.sort(
+        val sorted = BookSourcePrioritySorter.sort(
             sources = sources,
             shelfStats = listOf(
                 BookSourceShelfStats("single-shelf-book", shelfCount = 1, lastReadTime = 0)
@@ -147,7 +148,7 @@ class TestDiscoverSourceSorter {
             source("manual-first", "Manual First", customOrder = 1)
         )
 
-        val sorted = DiscoverSourceSorter.sort(
+        val sorted = BookSourcePrioritySorter.sort(
             sources = sources,
             shelfStats = listOf(
                 BookSourceShelfStats("source-with-spaces", shelfCount = 1, lastReadTime = 0)
@@ -166,7 +167,7 @@ class TestDiscoverSourceSorter {
             source("mixed-signals", "Mixed Signals", customOrder = 2)
         )
 
-        val sorted = DiscoverSourceSorter.sort(
+        val sorted = BookSourcePrioritySorter.sort(
             sources = sources,
             shelfStats = listOf(
                 BookSourceShelfStats("two-shelf-books", shelfCount = 2, lastReadTime = 0),
@@ -188,7 +189,7 @@ class TestDiscoverSourceSorter {
             source("alpha", "Alpha", customOrder = 1)
         )
 
-        val sorted = DiscoverSourceSorter.sort(sources, emptyList(), emptyList(), now)
+        val sorted = BookSourcePrioritySorter.sort(sources, emptyList(), emptyList(), now)
 
         assertEquals(listOf("Alpha", "Zeta"), sorted.map { it.bookSourceName })
     }

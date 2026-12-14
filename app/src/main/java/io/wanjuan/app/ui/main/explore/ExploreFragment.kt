@@ -932,8 +932,8 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
                 override fun onValueChanged(rowUi: RowUi, value: String) {
                     val item = itemMap[rowUi.name] ?: return
                     when (rowUi.type) {
-                        RowUi.Type.select -> handleDiscoverSelectValue(item, value)
-                        RowUi.Type.text -> handleDiscoverTextValue(item, value)
+                        RowUi.Type.select -> handleDiscoverValue(item, value, textInput = false)
+                        RowUi.Type.text -> handleDiscoverValue(item, value, textInput = true)
                     }
                 }
 
@@ -1095,15 +1095,17 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
             ?: ""
     }
 
-    private fun handleDiscoverSelectValue(item: DiscoverTagItem, value: String) {
+    private fun handleDiscoverValue(item: DiscoverTagItem, value: String, textInput: Boolean) {
         val source = selectedDiscoverSource ?: return
         val key = item.kind.title
         if (key.isBlank()) return
         val infoMap = getDiscoverInfoMap(source.bookSourceUrl)
-        infoMap[key] = value
+        infoMap[key] = if (textInput) value.trim() else value
         persistDiscoverInfoMap(infoMap)
-        val refreshController = DiscoverRefreshController()
-        viewLifecycleOwner.lifecycleScope.launch {
+        if (textInput) discoverActionJob?.cancel()
+        val job = viewLifecycleOwner.lifecycleScope.launch {
+            if (textInput) delay(350)
+            val refreshController = DiscoverRefreshController()
             try {
                 withContext(IO) {
                     source.clearExploreKindsCache()
@@ -1125,7 +1127,7 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
             } catch (_: CancellationException) {
                 return@launch
             } catch (e: Throwable) {
-                AppLog.put("发现选项执行失败", e)
+                AppLog.put(if (textInput) "发现文本选项执行失败" else "发现选项执行失败", e)
                 if (isAdded) {
                     showDiscoverRuleExecutionError(item.text)
                 }
@@ -1133,49 +1135,7 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
                 refreshController.finish()
             }
         }
-    }
-
-    private fun handleDiscoverTextValue(item: DiscoverTagItem, value: String) {
-        val source = selectedDiscoverSource ?: return
-        val key = item.kind.title
-        if (key.isBlank()) return
-        val infoMap = getDiscoverInfoMap(source.bookSourceUrl)
-        val trimmedValue = value.trim()
-        infoMap[key] = trimmedValue
-        persistDiscoverInfoMap(infoMap)
-        val refreshController = DiscoverRefreshController()
-        discoverActionJob?.cancel()
-        discoverActionJob = viewLifecycleOwner.lifecycleScope.launch {
-            delay(350)
-            try {
-                withContext(IO) {
-                    source.clearExploreKindsCache()
-                    val action = item.kind.action?.takeIf { it.isNotBlank() }
-                    if (!action.isNullOrBlank()) {
-                        runScriptWithContext {
-                            source.evalJS(action) {
-                                put(
-                                    "java",
-                                    discoverJsExtensions(source, refreshController)
-                                )
-                                put("infoMap", infoMap)
-                            }
-                        }
-                        persistDiscoverInfoMap(infoMap)
-                    }
-                }
-                loadDiscoverKindsAndDefault()
-            } catch (_: CancellationException) {
-                return@launch
-            } catch (e: Throwable) {
-                AppLog.put("发现文本选项执行失败", e)
-                if (isAdded) {
-                    showDiscoverRuleExecutionError(item.text)
-                }
-            } finally {
-                refreshController.finish()
-            }
-        }
+        if (textInput) discoverActionJob = job
     }
 
     private fun handleDiscoverSelectLoadMore(
