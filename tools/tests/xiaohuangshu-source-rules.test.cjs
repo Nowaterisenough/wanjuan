@@ -1,12 +1,10 @@
 const assert = require('node:assert/strict');
-const { readFileSync } = require('node:fs');
-const { resolve } = require('node:path');
+const { byUrl } = require('./helpers/catalog.cjs');
 const { test } = require('node:test');
 const vm = require('node:vm');
 const { JavaURL, executeRule } = require('./helpers/source-rule-runtime.cjs');
 
-const source = JSON.parse(readFileSync(resolve(__dirname, '../../tests/shareBookSource.json'), 'utf8'))
-  .find(item => item.bookSourceUrl === 'https://xchina001.site');
+const source = byUrl('https://xchina001.site');
 
 function element(attributes = {}, text = '', children = {}) {
   return {
@@ -28,130 +26,65 @@ function elements(items) {
     select: selector => elements(items.flatMap(item => item.children ? item.children[selector] || [] : [])),
   };
 }
-function execute(rule, selectors = {}, baseUrl = 'https://reader.example/photo/id-42.html', html = '', ruleSource = source) {
+function execute(rule, selectors = {}, baseUrl = 'https://reader.example/photo/id-42.html', html = '') {
   const context = {
-    source: ruleSource, baseUrl, result: html, book: {name: 'Fixture'},
+    source, baseUrl, result: html, book: {name: 'Fixture'},
     java: {
       base64Decode: text => Buffer.from(text, 'base64').toString('utf8'),
     },
     Packages: {java: {net: {URL: JavaURL}}},
     org: {jsoup: {Jsoup: {parse: () => ({select: selector => elements(selectors[selector] || [])})}}},
   };
-  const { value } = executeRule(rule, context, ruleSource.jsLib, { Packages: context.Packages });
+  const { value } = executeRule(rule, context, source.jsLib, { Packages: context.Packages });
   return {value: JSON.parse(JSON.stringify(value)), book: context.book};
 }
 
-function discoveryEntries(ruleSource = source) {
-  return JSON.parse(execute(ruleSource.exploreUrl, {}, undefined, '', ruleSource).value);
-}
+const entries = JSON.parse(source.exploreUrl);
+const routes = entries.filter(entry => entry.url);
 
 function discoveryUrl(template, page) {
   return template.replace(/\{\{(.*?)\}\}/g, (_, code) => vm.runInNewContext(code, {page}));
 }
 
 test('source identity stays stable while discovery and login use the active site', () => {
-  assert.equal(source.bookSourceUrl, 'https://xchina001.site');
-  assert.equal(source.loginUrl, 'https://xchina.co/categories.html');
-  const entries = JSON.parse(execute(source.exploreUrl).value).filter(entry => entry.url);
-  assert.ok(entries.length > 60);
-  for (const entry of entries) assert.ok(entry.url.startsWith('https://xchina.co/'));
-  const gallery = entries.find(entry => entry.url.includes('/photos/'));
-  for (const page of [1, 2]) {
-    const url = gallery.url.replace(/\{\{(.*?)\}\}/g, (_, code) => vm.runInNewContext(code, {page}));
-    assert.ok(url.endsWith(page === 1 ? '.html' : '/2.html'));
-    if (page === 1) assert.ok(!url.endsWith('/1.html'));
+  assert.equal(source.loginUrl, 'https://xchina.co/login');
+  assert.ok(routes.length > 60);
+  for (const entry of routes) assert.equal(new URL(discoveryUrl(entry.url, 1)).origin, 'https://xchina.co');
+});
+
+test('video discovery contains category, series and tag routes with no stale IDs', () => {
+  const paths = routes.map(entry => new URL(discoveryUrl(entry.url, 1)).pathname);
+  assert.ok(paths.includes('/videos'));
+  for (const category of ['cn', 'jav', 'movie']) assert.ok(paths.includes(`/video-category/${category}`));
+  assert.ok(paths.some(path => /^\/video-series\/\d+$/.test(path)));
+  assert.ok(paths.some(path => path.startsWith('/video-tag/')));
+  assert.ok(!paths.some(path => path.startsWith('/videos/series-')));
+});
+
+test('all discovery pages preserve their initial route and use one page suffix', () => {
+  for (const entry of routes) {
+    const first = discoveryUrl(entry.url, 1);
+    assert.ok(!first.includes('{{'));
+    for (const page of [2, 12]) assert.equal(discoveryUrl(entry.url, page), `${first}/${page}`);
   }
 });
 
-test('video discovery uses only current categories and sort routes, not retired series IDs', () => {
-  const categories = JSON.parse(Buffer.from(source.variableComment, 'base64').toString('utf8'));
-  const videos = categories.filmFx.fx;
-  assert.equal(videos.length, 22);
-  assert.ok(videos.every(item => item.url && !item.id));
-  assert.ok(!source.jsLib.includes('/videos/series-'));
-  const entries = discoveryEntries().filter(entry => entry.url.includes('/videos/'));
-  assert.equal(entries.length, videos.length);
-  assert.deepEqual(entries.map(entry => new URL(discoveryUrl(entry.url, 1)).pathname), [
-    '/videos/1.html', '/videos/cat-cn.html', '/videos/xs-20.html', '/videos/xs-15.html',
-    '/videos/xs-18.html', '/videos/xs-21.html', '/videos/xs-14.html', '/videos/xs-1.html',
-    '/videos/xs-8.html', '/videos/xs-27.html', '/videos/xs-30.html', '/videos/xs-3.html',
-    '/videos/xs-9.html', '/videos/xs-10.html', '/videos/xs-26.html', '/videos/xs-33.html', '/videos/cat-jav.html',
-    '/videos/xs-4.html', '/videos/xs-5.html', '/videos/sort-read.html',
-    '/videos/sort-comment.html', '/videos/sort-length.html',
-  ]);
-  for (const entry of entries) {
-    assert.equal(entry.style.layout_flexGrow, 0);
-    assert.equal(entry.style.layout_flexBasisPercent, 0.29);
-    assert.ok(!entry.url.includes('/series-'));
-  }
-  for (const heading of discoveryEntries().filter(entry => !entry.url)) {
-    assert.equal(heading.style.layout_flexBasisPercent, 1);
+test('static discovery headings remain non-clickable and separate from links', () => {
+  const headings = entries.filter(entry => !entry.url);
+  assert.ok(headings.length > 0);
+  for (const entry of headings) assert.equal(entry.style.layout_flexBasisPercent, 1);
+  for (const entry of routes) assert.equal(entry.style.layout_flexBasisPercent, 0.25);
+});
+
+test('fiction and photo discovery keep their tag and series routes', () => {
+  const paths = routes.map(entry => new URL(discoveryUrl(entry.url, 1)).pathname);
+  for (const path of ['/fictions', '/photos']) assert.ok(paths.includes(path));
+  for (const prefix of ['/fiction-tag/', '/photos/tag/', '/photo-series/', '/photo-album/']) {
+    assert.ok(paths.some(path => path.startsWith(prefix)), `missing ${prefix}`);
   }
 });
 
-test('video pagination preserves the category or sort on every subsequent page', () => {
-  const entries = discoveryEntries().filter(entry => entry.url.includes('/videos/'));
-  for (const entry of entries) {
-    const first = new URL(discoveryUrl(entry.url, 1));
-    for (const page of [2, 12]) {
-      const later = new URL(discoveryUrl(entry.url, page));
-      assert.equal(later.origin, first.origin);
-      assert.equal(later.pathname, first.pathname === '/videos/1.html'
-        ? `/videos/${page}.html` : first.pathname.replace(/\.html$/, `/${page}.html`));
-      assert.notEqual(later.pathname, first.pathname);
-    }
-  }
-});
-
-test('discovery accepts explicit URLs while preserving legacy IDs and non-clickable headings', () => {
-  const categories = JSON.parse(Buffer.from(source.variableComment, 'base64').toString('utf8'));
-  const fixtureCategories = {
-    novelFx: {...categories.novelFx, fx: [{title: 'Legacy fiction', id: 'fixture'}]},
-    photoFx: {...categories.photoFx, fx: [{title: 'Legacy gallery', id: 'fixture'}]},
-    filmFx: {...categories.filmFx, fx: [
-      {title: 'Relative', url: 'videos/cat-cn.html', id: 'ignored'},
-      {title: 'Absolute', url: 'https://catalog.example/videos/cat-jav.html'},
-      {title: 'Heading', id: ''},
-      {title: 'Retired ID', id: 'retired'},
-    ]},
-  };
-  const fixtureSource = {...source, variableComment: Buffer.from(JSON.stringify(fixtureCategories)).toString('base64')};
-  const entries = discoveryEntries(fixtureSource);
-  const byTitle = title => entries.find(entry => entry.title === title);
-  assert.equal(new URL(discoveryUrl(byTitle('Legacy fiction').url, 2)).pathname,
-    '/fictions/tag-fixture/2.html');
-  assert.equal(new URL(discoveryUrl(byTitle('Legacy gallery').url, 2)).pathname,
-    '/photos/series-fixture/2.html');
-  assert.equal(byTitle('Relative').url, 'https://xchina.co/videos/cat-cn.html');
-  assert.equal(byTitle('Absolute').url, 'https://catalog.example/videos/cat-jav.html');
-  for (const title of ['Heading', 'Retired ID']) {
-    assert.equal(byTitle(title).url, '');
-    assert.equal(byTitle(title).style.layout_flexBasisPercent, 1);
-  }
-});
-
-test('fiction and gallery discovery keep all existing ID routes and pagination', () => {
-  const categories = JSON.parse(Buffer.from(source.variableComment, 'base64').toString('utf8'));
-  const entries = discoveryEntries();
-  for (const [key, route, prefix] of [['novelFx', 'fictions', 'tag'], ['photoFx', 'photos', 'series']]) {
-    for (const item of categories[key].fx.filter(item => item.id)) {
-      const path = `/${route}/${prefix}-${item.id}`;
-      const entry = entries.find(entry => entry.url.split('{{')[0].endsWith(path));
-      assert.ok(entry, `${route} discovery ID ${item.id} is missing`);
-      assert.equal(new URL(discoveryUrl(entry.url, 1)).pathname, `${path}.html`);
-      assert.equal(new URL(discoveryUrl(entry.url, 2)).pathname, `${path}/2.html`);
-    }
-  }
-});
-
-test('discovery and detail covers work with sealed library scope and Java string attributes', () => {
-  const selectors = {
-    '.image .img, .cover .img, .img, img': [element({style: "background-image:url('/covers/42.webp?sig=a_b')"})],
-  };
-  const cover = execute(source.ruleExplore.coverUrl, selectors).value;
-  assert.ok(cover.startsWith('https://reader.example/covers/42.webp?sig=a_b,{'));
-  assert.equal(JSON.parse(cover.slice(cover.indexOf(',{') + 1)).headers.Referer,
-    'https://reader.example/photo/id-42.html');
+test('detail covers work with sealed library scope and Java string attributes', () => {
   const detail = execute(source.ruleBookInfo.coverUrl, {
     'meta[property="og:image"]': [element({content: '//cdn.example/detail.jpg'})],
   }).value;
@@ -221,7 +154,7 @@ test('image fiction uses its own content structure and preserves embedded reques
   const imageTag = '<img src="/page.png?signature=fixture">';
   const image = element({src: '/page.png?signature=fixture', outerHtml: imageTag});
   const body = element({html: '<p>' + imageTag + '</p>'}, '', {img: [image]});
-  const selectors = {'.fiction-body': [body]};
+  const selectors = {'.fiction-body, article.reader > div.space-y-5': [body]};
   const toc = execute(source.ruleToc.chapterList, selectors, 'https://reader.example/fiction/id-42.html');
   assert.equal(toc.book.type, 64);
   const content = execute(source.ruleContent.content, selectors, 'https://reader.example/fiction/id-42.html');

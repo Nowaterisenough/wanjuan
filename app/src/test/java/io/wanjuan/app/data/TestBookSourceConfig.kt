@@ -41,37 +41,28 @@ class TestBookSourceConfig {
 
     @Test
     fun roumanSourceUsesPublishedDomainAndCurrentMangaRules() {
-        val sources = listOf(
-            "shareBookSource.json" to sourceObject(
-                repoFile("tests/shareBookSource.json").readText(),
-                """"bookSourceName": "肉漫屋 Rouman5""""
-            ),
-            "qyyuapiBookSource.json" to sourceObject(
-                repoFile("tests/qyyuapiBookSource.json").readText(),
-                """"bookSourceName": "肉漫屋""""
-            )
+        val source = sourceObject(
+            repoFile("tests/shareBookSource.json").readText(),
+            """"bookSourceUrl": "https://rouman5.com""""
         )
+        val exploreUrl = fieldValue(source, "exploreUrl")
+        val searchUrl = fieldValue(source, "searchUrl")
+        val contentRule = fieldValue(source, "content")
+        val chapterListRule = fieldValue(source, "chapterList")
 
-        sources.forEach { (fileName, source) ->
-            val exploreUrl = fieldValue(source, "exploreUrl")
-            val searchUrl = fieldValue(source, "searchUrl")
-            val contentRule = fieldValue(source, "content")
-            val chapterListRule = fieldValue(source, "chapterList")
-
-            assertTrue("$fileName 肉漫屋 source should exist", source.isNotBlank())
-            assertTrue("$fileName 肉漫屋 should use the published current domain", source.contains(""""bookSourceUrl": "https://rouman5.com""""))
-            assertFalse("$fileName 肉漫屋 should not keep the stale roum26 domain", source.contains("https://roum26.xyz"))
-            assertTrue("$fileName 肉漫屋 discover home should use the current domain", exploreUrl.contains("https://rouman5.com/home"))
-            assertTrue("$fileName 肉漫屋 discover list should use the current domain", exploreUrl.contains("https://rouman5.com/books?continued=true&page={{page}}"))
-            assertTrue("$fileName 肉漫屋 search should use the current route", searchUrl.contains("https://rouman5.com/search?term={{key}}"))
-            assertTrue("$fileName 肉漫屋 list parser should match the current responsive grid", source.contains("grid grid-cols-1 sm:grid-cols-4 md:grid-cols-6"))
-            assertTrue("$fileName 肉漫屋 search parser should match the current search grid", source.contains("grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6"))
-            assertTrue("$fileName 肉漫屋 cover parser should read background-image covers", source.contains("bg-cover"))
-            assertTrue("$fileName 肉漫屋 chapter list should read current /books chapter anchors", chapterListRule.contains("starts-with(@href,'/books')"))
-            assertTrue("$fileName 肉漫屋 content should read current imageUrl fields", contentRule.contains("imageUrl"))
-            assertTrue("$fileName 肉漫屋 content should emit manga image tags", contentRule.contains("<img src=\\\""))
-            assertTrue("$fileName 肉漫屋 should keep the sr:1 slice reorder decoder", source.contains("src.indexOf(\\\"sr:1\\\")"))
-        }
+        assertTrue("肉漫屋 source should exist", source.isNotBlank())
+        assertTrue("肉漫屋 should use the published current domain", source.contains(""""bookSourceUrl": "https://rouman5.com""""))
+        assertFalse("肉漫屋 should not keep the stale roum26 domain", source.contains("https://roum26.xyz"))
+        assertTrue("肉漫屋 discover home should use the current domain", exploreUrl.contains("https://rouman5.com/home"))
+        assertTrue("肉漫屋 discover list should use the current domain", exploreUrl.contains("https://rouman5.com/books?continued=true&page={{page}}"))
+        assertTrue("肉漫屋 search should use the current route", searchUrl.contains("https://rouman5.com/search?term={{key}}"))
+        assertTrue("肉漫屋 list parser should match the current responsive grid", source.contains("@css:a.site-comic[href]"))
+        assertTrue("肉漫屋 search parser should match the current search grid", source.substringAfter("\"ruleSearch\"").contains("@css:a.site-comic[href]"))
+        assertTrue("肉漫屋 cover parser should read card images", source.contains("@css:img@src"))
+        assertTrue("肉漫屋 chapter list should read chapter anchors", chapterListRule.contains("a.site-chapter-link"))
+        assertTrue("肉漫屋 content should read current and legacy manifests", contentRule.contains("imagePaths") && contentRule.contains("imageUrl"))
+        assertTrue("肉漫屋 content should emit manga image tags", contentRule.contains("<img src=\\\""))
+        assertTrue("肉漫屋 should keep the sr:1 slice reorder decoder", source.contains("src.indexOf(\\\"sr:1\\\")"))
     }
 
     @Test
@@ -168,33 +159,24 @@ class TestBookSourceConfig {
 
     @Test
     fun jmcomicLoginCheckDoesNotInvalidateCookiesForNormalSiteScripts() {
-        val sources = listOf(
-            "shareBookSource.json" to sourceObject(
-                repoFile("tests/shareBookSource.json").readText(),
-                """"bookSourceUrl": "https://jmcomicgo.me""""
-            ),
-            "qyyuapiBookSource.json" to sourceObject(
-                repoFile("tests/qyyuapiBookSource.json").readText(),
-                """"bookSourceUrl": "https://jmcomicgo.me""""
-            )
+        val source = sourceObject(
+            repoFile("tests/shareBookSource.json").readText(),
+            """"bookSourceUrl": "https://jmcomicgo.me""""
         )
+        val loginCheckJs = fieldValue(source, "loginCheckJs").replace("\\\"", "\"")
 
-        sources.forEach { (fileName, source) ->
-            val loginCheckJs = fieldValue(source, "loginCheckJs").replace("\\\"", "\"")
-
-            assertTrue("$fileName Jmcomic source should exist", source.isNotBlank())
-            assertTrue("$fileName Jmcomic login check should still open browser for real verification pages", loginCheckJs.contains("startBrowserAwait"))
-            assertTrue("$fileName Jmcomic login check should inspect HTTP status", loginCheckJs.contains("result.code()"))
-            assertTrue("$fileName Jmcomic login check should inspect Cloudflare's challenge header", loginCheckJs.contains("cf-mitigated"))
-            assertTrue("$fileName Jmcomic login check should still detect explicit verify pages", loginCheckJs.contains("isVerifyPage"))
-            assertTrue("$fileName Jmcomic login check should classify login expiry", loginCheckJs.contains("isLoginExpired"))
-            assertTrue("$fileName Jmcomic login check should gate body markers by challenge status", loginCheckJs.contains("hasChallengeStatus &&"))
-            assertTrue("$fileName Jmcomic login check should distinguish login browser title", loginCheckJs.contains("\"登录\""))
-            assertFalse("$fileName Jmcomic normal pages should not be classified by generic challenge-platform scripts", loginCheckJs.contains("|challenge-platform|"))
-            assertFalse("$fileName Jmcomic login check should not clear cookies", loginCheckJs.contains("removeCookie"))
-            assertFalse("$fileName Jmcomic login check should not treat normal ge_ua scripts as verification", loginCheckJs.contains("ge_ua"))
-            assertFalse("$fileName Jmcomic login check should not use broad _cf_ matching", loginCheckJs.contains("/_cf_"))
-        }
+        assertTrue("Jmcomic source should exist", source.isNotBlank())
+        assertTrue("Jmcomic login check should still open browser for real verification pages", loginCheckJs.contains("startBrowserAwait"))
+        assertTrue("Jmcomic login check should inspect HTTP status", loginCheckJs.contains("result.code()"))
+        assertTrue("Jmcomic login check should inspect Cloudflare's challenge header", loginCheckJs.contains("cf-mitigated"))
+        assertTrue("Jmcomic login check should still detect explicit verify pages", loginCheckJs.contains("isVerifyPage"))
+        assertTrue("Jmcomic login check should classify login expiry", loginCheckJs.contains("isLoginExpired"))
+        assertTrue("Jmcomic login check should gate body markers by challenge status", loginCheckJs.contains("hasChallengeStatus &&"))
+        assertTrue("Jmcomic login check should distinguish login browser title", loginCheckJs.contains("\"登录\""))
+        assertFalse("Jmcomic normal pages should not be classified by generic challenge-platform scripts", loginCheckJs.contains("|challenge-platform|"))
+        assertFalse("Jmcomic login check should not clear cookies", loginCheckJs.contains("removeCookie"))
+        assertFalse("Jmcomic login check should not treat normal ge_ua scripts as verification", loginCheckJs.contains("ge_ua"))
+        assertFalse("Jmcomic login check should not use broad _cf_ matching", loginCheckJs.contains("/_cf_"))
     }
 
     private fun repoFile(relativePath: String): File {

@@ -211,6 +211,13 @@ class TestAllSourcesAuditInstrumented {
         val chapters = withTimeout(15_000L) { WebBook.getChapterListAwait(source, book).getOrThrow() }
             .filterNot { it.isVolume && it.url.startsWith(it.title) }
         result["chapters"] = chapters.size
+        // Compare order as well as count across runs without retaining the entire directory.
+        val digest = MessageDigest.getInstance("SHA-256")
+        for (chapter in chapters) {
+            digest.update(chapter.url.toByteArray())
+            digest.update(0)
+        }
+        result["chapterUrlsSha256"] = digest.digest().joinToString("") { "%02x".format(it) }
         result["resolvedType"] = book.type
         check(chapters.isNotEmpty()) { "Empty chapter list" }
         val samples = arrayListOf<MutableMap<String, Any?>>()

@@ -4,6 +4,7 @@ import com.script.ScriptBindings
 import com.script.rhino.RhinoScriptEngine
 import io.wanjuan.app.data.entities.BookSource
 import io.wanjuan.app.data.entities.rule.BookListRule
+import io.wanjuan.app.data.entities.rule.ContentRule
 import io.wanjuan.app.model.analyzeRule.AnalyzeByJSoup
 import io.wanjuan.app.utils.GSON
 import io.wanjuan.app.utils.fromJsonArray
@@ -19,7 +20,7 @@ class TestMangaSourceRule {
 
     @Test
     fun firstHanmanUpgradeReplacesLegacySourceWhileRequestingCurrentDomain() {
-        val source = source("第一韩漫")
+        val source = source("https://hm8.me")
         val sourcesByPrimaryKey = linkedMapOf(
             "https://hm8.me" to BookSource(
                 bookSourceUrl = "https://hm8.me",
@@ -45,14 +46,14 @@ class TestMangaSourceRule {
 
     @Test
     fun koreanOfficialSourceUsesReachableGetSearchRoute() {
-        val source = source("韩国漫画官方")
+        val source = source("https://www.hanguomanhua.me")
 
         assertEquals("/index.php?action=search&wd={{key}}", source.searchUrl)
     }
 
     @Test
     fun koreanOfficialSourceParsesCurrentListMarkup() {
-        val source = source("韩国漫画官方")
+        val source = source("https://www.hanguomanhua.me")
         assertDirectSource(source, "qyyuapi.com/sy/js/韩国漫画")
         val html = """
             <ul class="ptm-list-view">
@@ -94,7 +95,7 @@ class TestMangaSourceRule {
 
     @Test
     fun koreanOfficialSourceExposesChapterPageUrls() {
-        val source = source("韩国漫画官方")
+        val source = source("https://www.hanguomanhua.me")
         assertDirectSource(source, "qyyuapi.com/sy/js/韩国漫画")
         val html = """
             <ul id="chapterlist">
@@ -138,7 +139,7 @@ class TestMangaSourceRule {
 
     @Test
     fun koreanOfficialSourceFiltersLoadingImageFromContent() {
-        val source = source("韩国漫画官方")
+        val source = source("https://www.hanguomanhua.me")
         assertDirectSource(source, "qyyuapi.com/sy/js/韩国漫画")
         val html = """
             <div class="chaptercontent">
@@ -162,7 +163,7 @@ class TestMangaSourceRule {
 
     @Test
     fun hComicKeepsStableIdentityWhileUsingCurrentDomainRoutes() {
-        val source = source("H-Comic")
+        val source = source("https://www.h-comic.site")
         assertEquals("https://www.h-comic.site", source.bookSourceUrl)
         assertTrue(source.searchUrl.orEmpty().startsWith("https://www.ikanhm.top/"))
         assertTrue(
@@ -200,7 +201,7 @@ class TestMangaSourceRule {
 
     @Test
     fun hComicParsesCurrentSearchMarkup() {
-        val source = source("H-Comic")
+        val source = source("https://www.h-comic.site")
         assertDirectSource(source, "qyyuapi.com/sy/js/爱看漫画")
         val html = """
             <ul class="book-list">
@@ -239,7 +240,7 @@ class TestMangaSourceRule {
 
     @Test
     fun hComicParsesCurrentDetailAndTocMarkup() {
-        val source = source("H-Comic")
+        val source = source("https://www.h-comic.site")
         assertDirectSource(source, "qyyuapi.com/sy/js/爱看漫画")
         val html = """
             <div class="detail-main-cover"><img data-original="/covers/99.jpg"></div>
@@ -284,7 +285,7 @@ class TestMangaSourceRule {
 
     @Test
     fun hComicExtractsOnlyMangaImages() {
-        val source = source("H-Comic")
+        val source = source("https://www.h-comic.site")
         assertDirectSource(source, "qyyuapi.com/sy/js/爱看漫画")
         val html = """
             <img class="lazy" data-original="/static/images/logo.png">
@@ -307,7 +308,7 @@ class TestMangaSourceRule {
 
     @Test
     fun hComicKeepsMangaImagesHostedUnderStaticUploadPath() {
-        val source = source("H-Comic")
+        val source = source("https://www.h-comic.site")
         val html = """
             <div class="view-main-1 readForm" id="cp_img">
               <img class="lazy" data-original="https://www.jjmhw6.top/static/upload/book/44/747/15989.jpg">
@@ -328,7 +329,7 @@ class TestMangaSourceRule {
 
     @Test
     fun mxshmExtractsEveryCurrentReaderImageWithoutLoadingOrScrolling() {
-        val source = source("韩国漫画 MXSHM")
+        val source = legacyMxshmSource()
         val html = "<img data-original=\"https://ads.example/banner.jpg\">" +
             "<div class=\"comicpage\">" + (1..127).joinToString("") {
                 "<div><img class=\"lazy\" data-original=\"https://cdn.example/static/upload/book/42/$it.jpg\"></div>"
@@ -338,12 +339,11 @@ class TestMangaSourceRule {
             (1..127).map { "https://cdn.example/static/upload/book/42/$it.jpg" },
             evaluateContentUrls(source, html, "http://www.mxshm.top/chapter/42")
         )
-        assertEquals("http://www.mxshm.top", source.bookSourceUrl)
     }
 
     @Test
     fun mxshmPreservesUnloadedImagesInLegacyReaderMarkup() {
-        val source = source("韩国漫画 MXSHM")
+        val source = legacyMxshmSource()
         val html = "<div id=\"cp_img\">" + (1..40).joinToString("") {
             if (it <= 3) {
                 "<img data-original=\"https://cdn.example/$it.jpg\" src=\"https://cdn.example/$it.jpg\">"
@@ -360,7 +360,7 @@ class TestMangaSourceRule {
 
     @Test
     fun mxshmResolvesFallbackAttributesAndPreservesSignedRequests() {
-        val source = source("韩国漫画 MXSHM")
+        val source = legacyMxshmSource()
         val html = """
             <div class="comicpage">
               <img data-original="" data-src="../pages/1.jpg?sig=a&amp;size=full" src="loading.gif">
@@ -393,7 +393,7 @@ class TestMangaSourceRule {
 
     @Test
     fun mxshmRejectsPagesWithoutReadableChapterImages() {
-        val source = source("韩国漫画 MXSHM")
+        val source = legacyMxshmSource()
         val result = runCatching {
             evaluateContentUrls(source, "<img src=\"https://ads.example/cover.jpg\">", "https://reader.example/chapter/42")
         }
@@ -476,11 +476,22 @@ class TestMangaSourceRule {
         GSON.toJson(source.ruleContent)
     ).joinToString("\n")
 
-    private fun source(name: String): BookSource {
+    // The retired reader is still supported for imported rules. Keep it out of the live catalog.
+    private fun legacyMxshmSource() = BookSource(
+        bookSourceUrl = "http://www.mxshm.top",
+        bookSourceName = "韩国漫画 MXSHM",
+        header = """{"User-Agent":"ReaderFixture"}"""
+    ).apply {
+        val script = checkNotNull(javaClass.getResourceAsStream("/source-rules/legacy-mxshm.js"))
+            .bufferedReader().use { it.readText() }
+        ruleContent = ContentRule(content = "@js:$script")
+    }
+
+    private fun source(url: String): BookSource {
         val matches = GSON.fromJsonArray<BookSource>(repoFile("tests/shareBookSource.json").readText())
             .getOrThrow()
-            .filter { it.bookSourceName == name }
-        assertEquals("shareBookSource.json should contain exactly one $name source", 1, matches.size)
+            .filter { it.bookSourceUrl == url }
+        assertEquals("shareBookSource.json should contain exactly one $url source", 1, matches.size)
         return matches.single()
     }
 

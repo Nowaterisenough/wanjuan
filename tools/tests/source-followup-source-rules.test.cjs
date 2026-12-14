@@ -1,15 +1,15 @@
 const assert = require('node:assert/strict');
-const { readFileSync, writeFileSync, mkdtempSync, rmSync } = require('node:fs');
+const { writeFileSync, mkdtempSync, rmSync } = require('node:fs');
 const { resolve, join, dirname } = require('node:path');
 const { tmpdir } = require('node:os');
 const { spawnSync } = require('node:child_process');
 const { test } = require('node:test');
 const { JavaURL, executeRule } = require('./helpers/source-rule-runtime.cjs');
 
-const sources = JSON.parse(readFileSync(resolve(__dirname, '../../tests/shareBookSource.json'), 'utf8'));
-const p5 = sources.find(s => s.bookSourceName === 'P5韩漫');
-const bird = sources.find(s => s.bookSourceName === '鸟鸟韩漫 NNHanman');
-const rouman = sources.find(s => s.bookSourceName === '肉漫屋 Rouman5');
+const { sources, byUrl, retired } = require('./helpers/catalog.cjs');
+const p5 = byUrl('https://www.4p5mha.work');
+const bird = byUrl('https://nnhm7.com');
+const rouman = byUrl('https://rouman5.com');
 const packages = { java: { net: { URL: JavaURL } } };
 const list = nodes => ({ size: () => nodes.length, get: i => nodes[i], first: () => nodes[0] || null });
 const image = attrs => ({ attr: key => new String(attrs[key] || '') });
@@ -57,7 +57,7 @@ test('bird chapter links follow redirects and standard relative URL semantics', 
 });
 
 test('rouman discovery uses explicit CSS and paginated current routes, never the age-confirmation root', () => {
-  const kinds = JSON.parse(rouman.exploreUrl);
+  const kinds = JSON.parse(rouman.exploreUrl).filter(kind => kind.url);
   assert.equal(kinds.length, 3);
   assert.equal(kinds[0].url, 'https://rouman5.com/home');
   for (const kind of kinds.slice(1)) {
@@ -139,88 +139,59 @@ test('native Rhino and Jsoup: sealed shared library can generate covers and body
   const cover = native(source.ruleBookInfo.coverUrl, source,
     '<meta property="og:image" content="//cdn.example/cover.jpg">').value;
   assert.ok(cover.startsWith('https://cdn.example/cover.jpg,{'));
-  assert.ok(JSON.parse(native(source.exploreUrl, source, '').value).length > 60);
+  assert.ok(JSON.parse(source.exploreUrl).filter(entry => entry.url).length > 60);
 });
 
-test('native Rhino: explicit discovery routes remain clickable with the sealed shared library', nativeOptions, () => {
-  const source = sources.find(s => s.bookSourceUrl === 'https://xchina001.site');
-  const entries = JSON.parse(native(source.exploreUrl, source, '').value);
-  const videos = entries.filter(entry => entry.url.includes('/videos/'));
-  assert.equal(videos.length, 22);
-  assert.ok(videos.every(entry => !entry.url.includes('/series-') && entry.style.layout_flexBasisPercent === 0.29));
-  assert.ok(entries.filter(entry => !entry.url).every(entry => entry.style.layout_flexBasisPercent === 1));
-});
+function catalogCards(html) {
+  const source = byUrl('https://xchina001.site');
+  const { bookList, bookUrl, name, coverUrl } = source.ruleExplore;
+  assert.equal(source.ruleSearch.bookList, bookList);
+  assert.deepEqual([bookUrl, name, coverUrl], ['$.bookUrl', '$.name', '$.coverUrl']);
+  assert.ok(bookList.endsWith('</js>\n$[*]'));
+  return JSON.parse(native(bookList.split('</js>')[0], source, html, 'https://reader.example/').value);
+}
 
-test('native Rhino and Jsoup: discovery refreshes live child routes and strips counts without keeping stale IDs', nativeOptions, () => {
-  const source = sources.find(s => s.bookSourceUrl === 'https://xchina001.site');
-  const cn = `<div class="video-list"><div class="series">
-    <a href="/videos/xs-901.html">Fresh One (12)</a><a href="/videos/xs-902.html">Fresh Two (1,234)</a>
-    <a href="/videos/xs-901.html">Duplicate (12)</a><a href="/videos/series-old.html">Retired</a>
-    <a href="https://other.example/videos/xs-905.html">Unrelated</a></div></div>`;
-  const jav = `<div class="video-list"><div class="series">
-    <a href="https://xchina.co/videos/xs-903.html">Fresh Three (8)</a>
-    <a href="/videos/xs-901.html">Duplicate across parents (12)</a></div></div>`;
-  const extras = `var requests=[];java.ajax=function(request){
-    var text=String(request);var split=text.indexOf(',{');
-    var url=text.substring(0,split);var options=JSON.parse(text.substring(split+1));
-    requests.push({url:url,headers:options.headers});
-    if(url==='https://xchina.co/videos/cat-cn.html')return ${JSON.stringify(cn)};
-    if(url==='https://xchina.co/videos/cat-jav.html')return ${JSON.stringify(jav)};
-    throw new Error('Unexpected navigation URL');};`;
-  const result = JSON.parse(native(source.exploreUrl + '\nJSON.stringify({entries:list,requests:requests});', source, '',
-    'https://reader.example/', extras).value);
-  const videos = result.entries.filter(entry => entry.url.includes('/videos/'));
-  const firstPages = videos.map(entry => entry.url.replace(/\{\{(.*?)\}\}/g, (_, code) =>
-    require('node:vm').runInNewContext(code, {page: 1})));
-  assert.deepEqual(firstPages.map(url => new URL(url).pathname), [
-    '/videos/1.html', '/videos/cat-cn.html', '/videos/xs-901.html', '/videos/xs-902.html',
-    '/videos/cat-jav.html', '/videos/xs-903.html', '/videos/sort-read.html',
-    '/videos/sort-comment.html', '/videos/sort-length.html',
+test('native Jsoup: current and legacy cards exclude categories, duplicates and empty links', nativeOptions, () => {
+  const cards = catalogCards(`<main>
+    <a href="/videos">Category</a><a href="/photo/02"></a>
+    <a href="/video/ab"><span class="truncate">《Video》</span></a>
+    <a href="/video/ab">Duplicate</a>
+    <a href="/photo/02"><img src="/cover.jpg" alt="Gallery"></a></main>
+    <div class="item"><div class="title"><a href="/fiction/3.html">Fiction</a></div></div>`);
+  assert.deepEqual(cards.map(c => [c.name, c.bookUrl]), [
+    ['Video', 'https://reader.example/video/ab'], ['Gallery', 'https://reader.example/photo/02'],
+    ['Fiction', 'https://reader.example/fiction/3.html'],
   ]);
-  assert.deepEqual(videos.filter(entry => entry.url.includes('/xs-')).map(entry => entry.title),
-    ['Fresh One', 'Fresh Two', 'Fresh Three']);
-  assert.ok(videos.every(entry => entry.style.layout_flexBasisPercent === 0.29));
-  assert.equal(result.requests.length, 2);
-  for (const request of result.requests) assert.deepEqual(request.headers, JSON.parse(source.header));
+  assert.ok(cards[1].coverUrl.startsWith('https://reader.example/cover.jpg,{'));
+  assert.equal(JSON.parse(cards[1].coverUrl.split(/,(?=\{)/)[1]).headers.Referer, 'https://reader.example/');
 });
 
-test('native Rhino and Jsoup: a partial navigation failure retains the complete validated fallback', nativeOptions, () => {
-  const source = sources.find(s => s.bookSourceUrl === 'https://xchina001.site');
-  const fallback = JSON.parse(native(source.exploreUrl, source, '').value);
-  const cn = '<div class="video-list"><div class="series"><a href="/videos/xs-999.html">Partial (2)</a></div></div>';
-  for (const secondResponse of ['throw new Error("Network failure")', 'return "<title>Verification needed</title>"']) {
-    const extras = `java.ajax=function(request){
-      if(String(request).indexOf('/videos/cat-cn.html,')!==-1)return ${JSON.stringify(cn)};
-      ${secondResponse};};`;
-    const entries = JSON.parse(native(source.exploreUrl, source, '', 'https://reader.example/', extras).value);
-    assert.deepEqual(entries, fallback);
-    assert.ok(!entries.some(entry => entry.url.includes('/xs-999')));
-  }
+test('native Jsoup: list errors stay distinct from a valid empty result', nativeOptions, () => {
+  assert.throws(() => catalogCards('<title>Just a moment</title>'), /验证未完成/);
+  assert.throws(() => catalogCards('<section>Unknown</section>'), /未识别到作品列表/);
+  assert.deepEqual(catalogCards('<main></main>'), []);
 });
 
-test('native Jsoup: discovery selects real cards, not category links or empty advertising cards', nativeOptions, () => {
-  const source = sources.find(s => s.bookSourceUrl === 'https://xchina001.site');
-  assert.equal(source.ruleExplore.bookList, '@css:.item:has(.title a[href])');
-  assert.equal(source.ruleExplore.bookUrl, '@css:.title a@href');
-  assert.equal(source.ruleExplore.name, '@css:.title a@text##《|》');
-  const html = `<div class="series"><div class="title"><a href="/videos/cat-cn.html">Category</a></div></div>
-    <div class="item video"><a href="/video/id-1.html">Cover</a><div class="title"><a href="/video/id-1.html">Video</a></div></div>
-    <div class="item auto-height"><div class="title">Ad without a link</div></div>
-    <div class="item"><div class="title"><a>Placeholder</a></div></div>
-    <div class="item photo"><div class="title"><a href="/photo/id-2.html">Gallery</a></div></div>
-    <div class="item fiction"><div class="title"><a href="/fiction/id-3.html">Fiction</a></div></div>`;
-  const rule = `@js:
-    var selector = String(source.ruleExplore.bookList).replace(/^@css:/i, '');
-    var linkSelector = String(source.ruleExplore.bookUrl).replace(/^@css:/i, '').replace(/@href$/, '');
-    var cards = org.jsoup.Jsoup.parse(String(result), baseUrl).select(selector);
-    var links = [];
-    for (var i = 0; i < cards.size(); i++) {
-      links.push(String(cards.get(i).select(linkSelector).first().attr('href')));
-    }
-    links;`;
-  assert.deepEqual(native(rule, source, html).value, [
-    '/video/id-1.html', '/photo/id-2.html', '/fiction/id-3.html',
-  ]);
+test('native Jsoup: a repeated chapter name across volumes is preserved and a stray link is dropped', nativeOptions, () => {
+  const source = byUrl('https://9ksw.com');
+  const [css, code] = source.ruleToc.chapterList.split('@js:');
+  const rule = `@js:result = org.jsoup.Jsoup.parse(String(result)).select(${JSON.stringify(css.slice(5))});
+    ${code}\nchapters.map(function (link) { return String(link.attr('href')); });`;
+  const url = i => `/novel1/chapter${i}.html`;
+  const links = numbers => numbers.map(i => `<a href="${url(i)}">第一章</a>`).join('');
+  const html = `<div id="new-chapter">${links([56])}</div>
+    <div id="list-chapter"><div class="list-chapter">${links([60, 50, 51, 64, 52, 55, 56, 57])}</div></div>`;
+  assert.deepEqual(native(rule, source, html).value, [50, 51, 52, 55, 56].map(url));
+  assert.throws(() => native(rule, source, '<title>Error</title>'), /原站未返回目录/);
+  const sparse = `<div id="list-chapter"><div class="list-chapter">${links([2, 5, 9])}</div></div>`;
+  assert.deepEqual(native(rule, source, sparse).value, [2, 5, 9].map(url));
+});
+
+test('native Jsoup: upstream error page is not mistaken for an empty SF directory', nativeOptions, () => {
+  const source = byUrl('https://mm.sfacg.com');
+  const rule = source.ruleToc.chapterList.slice(1) + '\nchapters.size();';
+  assert.throws(() => native(rule, source, '<div class="error_bg">Unavailable</div>'), /原站详情页/);
+  assert.equal(native(rule, source, '<div class="comic_main_list"><a href="1">one</a></div>').value, 1);
 });
 
 test('native Rhino: fiction images and video headers do not need rule bindings in jsLib', nativeOptions, () => {
@@ -251,15 +222,13 @@ test('native Rhino: rules use Packages rather than the rule helper for Java clas
   assert.equal(discovery.data[0].bookUrl, 'https://redirected.example/post/42.html');
 });
 
-for (const [name, html] of [
-  ['久久漫画', '<div class="view-main-1 readForm"><img src="../1.jpg"></div>'],
-  ['漫小肆韩漫（jjmhw.cc）', '<div class="view-main-1 readForm"><img src="../1.jpg"></div>'],
-  ['三四娱乐 San421', '<div class="article-content"><img data-original="../1.jpg"></div>'],
-  ['三四娱乐 San449', '<div class="article-content"><img data-original="../1.jpg"></div>'],
-  ['漫漫漫画', '<img class="man_img" src="../1.jpg">'],
+for (const [source, html] of [
+  [retired['久久漫画'], '<div class="view-main-1 readForm"><img src="../1.jpg"></div>'],
+  [byUrl('https://www.jjmhw.cc/'), '<div class="view-main-1 readForm"><img src="../1.jpg"></div>'],
+  [byUrl('https://www.san449.com/'), '<div class="article-content"><img data-original="../1.jpg"></div>'],
+  [byUrl('https://www.manmanapp.com#yc1101'), '<img class="man_img" src="../1.jpg">'],
 ]) {
-  test(`native Rhino and Jsoup: ${name} handles Java empty-string attributes`, nativeOptions, () => {
-    const source = sources.find(s => s.bookSourceName === name);
+  test(`native Rhino and Jsoup: ${source.bookSourceName || 'legacy jjmhw'} handles Java empty-string attributes`, nativeOptions, () => {
     assert.ok(native(source.ruleContent.content, source, html).value.includes('https://redirected.example/1.jpg,'));
   });
 }
@@ -269,7 +238,7 @@ test('native Rhino: reader-provided servers, image arrays and signed text URLs u
   const content = hitomi.ruleContent.content.slice(hitomi.ruleContent.content.indexOf('@js:'));
   assert.ok(native(content, hitomi, 'data/1.jpg', undefined,
     'java.getString=function(){return "https://cdn.example/";};').value.includes('https://cdn.example/data/1.jpg,'));
-  const comic = sources.find(s => s.bookSourceName === '7mm漫画');
+  const comic = byUrl('https://7mmtv.sx');
   assert.ok(native(comic.ruleContent.content, comic,
     'Large_cgurl[1] = "https://cdn.example/1.jpg";').value.includes('https://cdn.example/1.jpg,'));
   const novel = sources.find(s => s.bookSourceUrl === 'https://aabook.xyz');
@@ -277,4 +246,130 @@ test('native Rhino: reader-provided servers, image arrays and signed text URLs u
   assert.ok(native(novel.ruleContent.content, novel, page, 'https://reader.example/read-605.html',
     'java.ajax=function(url){if(String(url).indexOf("https://reader.example/_getcontent.php?id=605&v=token,")!==0)throw new Error("Wrong URL");return Array(20).join("Readable fixture paragraph. ");};')
     .value.startsWith('Readable fixture paragraph.'));
+});
+
+test('directory pagination expands only matching pages and preserves sequential fallback', () => {
+  const source = byUrl('https://9ksw.com');
+  const pages = (next, last) => Array.from(execute(source.ruleToc.nextTocUrl, {
+    source, java: { getString: selector => selector.includes('Next') ? next : last },
+  }));
+  assert.deepEqual(pages('', ''), []);
+  assert.deepEqual(pages('/book/?p=2', '/book/?p=4'), ['/book/?p=2', '/book/?p=3', '/book/?p=4']);
+  assert.deepEqual(pages('/book/?p=2', '/other/?p=6'), ['/book/?p=2']);
+  assert.deepEqual(pages('/book/?p=2', '/book/?p=999999'), ['/book/?p=2']);
+  assert.deepEqual(pages('/book/?p=3', ''), ['/book/?p=3']);
+});
+
+test('native Jsoup: author discovery omits headings and biographies and resolves book links', nativeOptions, () => {
+  const source = byUrl('http://m.gulongbbs.com/wuxia/');
+  const kinds = source.exploreUrl.trim().split('\n').map(line => line.split('::'));
+  assert.deepEqual(kinds[0], ['A', '']);
+  assert.equal(kinds[1][1], 'aofeiyang/');
+  assert.ok(!kinds.some(([, url]) => url === '/'));
+  const css = source.ruleExplore.bookList.split('@put:')[0].slice(5);
+  const html = `<table><tr><th>Author</th></tr><tr><td>Biography</td></tr>
+    <tr><td><a href="book/">Book</a></td><td></td><td><a href="short/1.html">Story</a></td></tr></table>`;
+  const links = native(`@js:var nodes = org.jsoup.Jsoup.parse(String(result)).select(${JSON.stringify(css)});
+    var urls = []; for (var i = 0; i < nodes.size(); i++) urls.push(String(nodes.get(i).attr('href'))); urls;`,
+    source, html).value;
+  assert.deepEqual(links, ['book/', 'short/1.html']);
+  const script = source.ruleExplore.bookUrl.split('@js:')[1];
+  assert.equal(execute(script, {source, baseUrl: 'https://m.gulongbbs.com/wuxia/author/', result: links[0]}),
+    'https://www.gulongbbs.com/wuxia/author/book/');
+});
+
+test('mobile directory pagination respects the advertised book, order and page limit', () => {
+  const source = byUrl('http://m.b5200.net');
+  const pages = (next, last) => Array.from(execute(source.ruleToc.nextTocUrl, {
+    source, java: { getString: css => css.includes('下一页') ? next : last },
+  }));
+  assert.ok(source.ruleToc.chapterList.startsWith('-'));
+  const page = n => `/wapbook-123_${n}_1/`;
+  assert.deepEqual(pages('', ''), []);
+  assert.deepEqual(pages(page(2), page(4)), [page(2), page(3), page(4)]);
+  for (const last of ['', '/wapbook-456_4_1/', '/wapbook-123_4/', page(10000)]) {
+    assert.deepEqual(pages(page(2), last), [page(2)]);
+  }
+  assert.deepEqual(pages(page(3), page(6)), [page(3)]);
+});
+
+test('browser readers wait for the actual chapter and do not cache validation messages', () => {
+  const source = byUrl('https://book.washai.net');
+  const web = elements => execute(source.ruleContent.webJs, {
+    document: { querySelector: selector => elements[selector] || null },
+  });
+  const body = '#showReading .readChapterAppendBody';
+  assert.equal(web({}), null);
+  assert.equal(web({ [body]: { textContent: ' ' } }), null);
+  assert.equal(web({ [body]: { textContent: 'chapter', outerHTML: '<p>chapter</p>' } }), '<p>chapter</p>');
+  assert.equal(web({ '.front-guard-error': { outerHTML: '<p>error</p>' } }), '<p>error</p>');
+  const parse = (message, text) => execute(source.ruleContent.content, {
+    java: { getString: css => css.includes('front-guard-error') ? message : text },
+  });
+  assert.throws(() => parse('validation', ''), /校验未通过/);
+  assert.throws(() => parse('', '本章暂无内容'), /暂未提供/);
+  assert.equal(parse('', 'chapter'), 'chapter');
+});
+
+test('a collapsed directory is expanded before its links are extracted', () => {
+  const source = byUrl('https://www.alicesw3.homes/');
+  const url = execute(source.ruleBookInfo.tocUrl, { source });
+  const options = JSON.parse(url.slice(url.indexOf(',') + 1));
+  assert.equal(options.webView, true);
+  let expanded = false;
+  const more = { textContent: '展开全部 61 章', click: () => { expanded = true; } };
+  let loaded = 10;
+  const toc = {
+    querySelector: () => expanded ? null : more,
+    querySelectorAll: () => ({ length: loaded }),
+    dataset: {}, outerHTML: '<section>complete</section>',
+  };
+  const document = { getElementById: id => id === 'chapters' ? toc : null };
+  assert.equal(execute(options.webJs, { document }), null);
+  assert.ok(expanded);
+  assert.equal(execute(options.webJs, { document }), null);
+  loaded = 61;
+  assert.equal(execute(options.webJs, { document }), toc.outerHTML);
+  assert.equal(byUrl('https://www.alicesw.com').ruleBookInfo.tocUrl, source.ruleBookInfo.tocUrl);
+});
+
+test('native Jsoup: ignore previews, include both plain and tagged chapter rows', nativeOptions, () => {
+  const links = (source, html) => {
+    const css = source.ruleToc.chapterList.slice(5);
+    return native(`@js:var links = org.jsoup.Jsoup.parse(String(result)).select(${JSON.stringify(css)});
+      var urls = []; for (var i = 0; i < links.size(); i++) urls.push(String(links.get(i).attr('href'))); urls;`,
+    source, html).value;
+  };
+  assert.deepEqual(links(byUrl('https://www.banshanren.com'), `<ul class="chapter_list">
+    <li><div><a href="1">First</a></div></li><li class="volume_chapter"><a href="2">Second</a></li>
+    <li>Volume two</li></ul>`), ['1', '2']);
+  assert.deepEqual(links(byUrl('https://www.biyuwu.cc/'), `<div class="cover">
+    <ul class="chapter"><li><a href="99">Latest</a></li></ul>
+    <ul class="chapter"><li><a href="1">First</a></li></ul></div>`), ['1']);
+  assert.deepEqual(links(byUrl('https://www.30314.cn'), `<section id="catalog-chapters">
+    <ol class="chapter-grid"><li><a href="1">First</a></li></ol>
+    <nav class="page-pagination"><a href="next">下一页</a></nav></section>`), ['1']);
+});
+
+test('native Rhino: trailing slash and Java strings do not break the first search request', nativeOptions, () => {
+  const source = byUrl('https://bcshuku.com/');
+  const result = native(source.searchUrl, source, '', source.bookSourceUrl,
+    `source.bookSourceUrl = new Packages.java.lang.String(source.bookSourceUrl); var key = 'a & b', page = 1;`);
+  const url = new URL(result.value);
+  assert.equal(url.pathname, '/e/search/index.php');
+  assert.equal(url.searchParams.get('keyboard'), 'a & b');
+});
+
+test('native Jsoup: search challenges are reported separately from genuine empty lists', nativeOptions, () => {
+  const forms = [
+    ['https://m.paipaiwx.com', '<div class="slideBox"><div class="slider"></div></div>', '<div class="hot_sale">Book</div>'],
+    ['https://www.30314.cn', '<dialog id="search-verification"></dialog>', '<table id="bookcon"><tr><td><a href="/book">Book</a></td></tr></table>'],
+  ];
+  for (const [url, challenge, listing] of forms) {
+    const source = byUrl(url);
+    const count = html => native(source.ruleSearch.bookList.replace(/;$/, '.size();'), source, html).value;
+    assert.throws(() => count(challenge), /搜索需要.*验证/);
+    assert.equal(count('<p>No results</p>'), 0);
+    assert.equal(count(listing), 1);
+  }
 });

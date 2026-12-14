@@ -154,7 +154,7 @@ class TestUaaSourceRule {
     private fun uaaSource(): BookSource {
         val matches = GSON.fromJsonArray<BookSource>(repoFile("tests/shareBookSource.json").readText())
             .getOrThrow()
-            .filter { it.bookSourceName == "UAA官网" && it.bookSourceUrl == "https://www.uaa.com" }
+            .filter { it.bookSourceUrl == "https://www.uaa.com" }
         assertEquals("shareBookSource.json should contain exactly one UAA source", 1, matches.size)
         return matches.single()
     }

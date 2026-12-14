@@ -4,7 +4,7 @@ const { resolve } = require('node:path');
 const { test } = require('node:test');
 const vm = require('node:vm');
 
-const samples = JSON.parse(readFileSync(resolve(__dirname, '../../tests/shareBookSource.json'), 'utf8'));
+const { sources: samples, byUrl, retired } = require('./helpers/catalog.cjs');
 const bundled = JSON.parse(readFileSync(resolve(__dirname, '../../app/src/main/assets/defaultData/bookSources.json'), 'utf8'));
 
 test('removed unavailable sources are absent from both active catalogs', () => {
@@ -17,7 +17,7 @@ test('removed unavailable sources are absent from both active catalogs', () => {
 });
 
 test('comic image rules preserve absolute URLs and resolve relative paths', () => {
-  const source = samples.find(item => item.bookSourceName === '国漫吧');
+  const source = retired['国漫吧'];
   const urls = ['https://cdn.example/1.jpg', 'http://cdn.example/2.jpg', '//cdn.example/3.jpg', '/Manhua/4.jpg'];
   const script = source.ruleContent.content.replace(/^@js:/, '');
   const html = vm.runInNewContext(script, {
@@ -35,7 +35,7 @@ test('comic image rules preserve absolute URLs and resolve relative paths', () =
 });
 
 test('desktop comic decoder restores all nonce fragments', () => {
-  const source = samples.find(item => item.bookSourceName === '腾讯漫画');
+  const source = byUrl('https://m.ac.qq.com');
   const data = Buffer.from(JSON.stringify({ picture: [{ url: 'https://cdn.example/page.jpg' }] })).toString('base64');
   const result = "var DATA = '" + 'xyz' + data + "'; window[\"no\"+\"nce\"] = '0xyz';";
   const html = vm.runInNewContext(source.ruleContent.content.slice(4), {
@@ -47,21 +47,19 @@ test('desktop comic decoder restores all nonce fragments', () => {
 });
 
 test('comic CDN comes from public page configuration and paid chapters are refused', () => {
-  for (const name of ['知音漫客 ZYMK', '知音漫客 ZYMK备用']) {
-    const script = samples.find(item => item.bookSourceName === name).ruleContent.content.slice(4);
-    const page = `price:0,start_var:1,end_var:2,chapter_image:{high:"Book/$$.webp"},baidutmpArr:'["http://new-cdn.example/comic/Book/1.webp"]'`;
-    const html = vm.runInNewContext(script, { result: page, baseUrl: 'https://reader.example/free' });
-    assert.ok(html.includes('https://new-cdn.example/comic/Book/1.webp,'));
-    assert.ok(html.includes('https://new-cdn.example/comic/Book/2.webp,'));
-    assert.equal((html.match(/<img /g) || []).length, 2);
-    assert.throws(() => vm.runInNewContext(script, { result: page.replace('price:0', 'price:1') }));
-  }
+  const script = byUrl('https://m.zymk.cn/').ruleContent.content.slice(4);
+  const page = `price:0,start_var:1,end_var:2,chapter_image:{high:"Book/$$.webp"},baidutmpArr:'["http://new-cdn.example/comic/Book/1.webp"]'`;
+  const html = vm.runInNewContext(script, { result: page, baseUrl: 'https://reader.example/free' });
+  assert.ok(html.includes('https://new-cdn.example/comic/Book/1.webp,'));
+  assert.ok(html.includes('https://new-cdn.example/comic/Book/2.webp,'));
+  assert.equal((html.match(/<img /g) || []).length, 2);
+  assert.throws(() => vm.runInNewContext(script, { result: page.replace('price:0', 'price:1') }));
 });
 
 test('image header decoding only removes the known wrapper before a JPEG signature', () => {
   const jpeg = Buffer.from([255, 216, 255, 224, 1, 2, 3]);
   const wrapped = Buffer.concat([Buffer.alloc(80, 254), jpeg]);
-  for (const name of ['新漫画（经典分类）', '新人漫画']) {
+  for (const name of ['新漫画（经典分类）', '新漫画（推荐分类）']) {
     const rule = samples.find(s => s.bookSourceName === name).ruleContent.imageDecode;
     for (const bytes of [jpeg, wrapped]) {
       const decoded = vm.runInNewContext(rule, {
@@ -75,7 +73,7 @@ test('image header decoding only removes the known wrapper before a JPEG signatu
 
 test('public image AES decoding uses the prefixed IV', () => {
   const crypto = require('node:crypto');
-  const rule = samples.find(s => s.bookSourceName === '51漫画').ruleContent.imageDecode;
+  const rule = byUrl('https://www.51comics.com/').ruleContent.imageDecode;
   const key = Buffer.from('NlgrYjYuRT5ic1hifSs9Tg==', 'base64');
   const iv = Buffer.alloc(16, 17);
   const clear = Buffer.from('RIFF fixture WEBP payload');
@@ -96,50 +94,63 @@ test('public image AES decoding uses the prefixed IV', () => {
   assert.deepEqual(decoded, clear);
 });
 
-test('mobile chapter rules fetch all public image batches and reject denied responses', () => {
-  for (const name of ['野蛮漫画', '漫神 MHKami', 'YYDS漫画', '永远漫画 YYDSMH']) {
-    const rule = samples.find(s => s.bookSourceName === name).ruleContent.content.slice(4);
-    const calls = [];
-    const context = {
-      result: '<html>fixture</html>', baseUrl: 'https://reader.example/chapter/1',
-      org: { jsoup: { Jsoup: { parse: () => ({ select: selector => selector.includes('img-box')
-        ? { size: () => 0 }
-        : { size: () => 12, first: () => ({ attr: key => key === 'data-aid' ? '2' : '1' }) } }) } } },
-      java: { ajax: request => {
-        const options = JSON.parse(request.slice(request.indexOf(',') + 1));
-        const offset = Number(new URLSearchParams(options.body).get('offset'));
-        calls.push(offset);
-        return JSON.stringify({ code: 1, data: { pic: Array.from({ length: Math.min(10, 12 - offset) },
-          (_, i) => ({ pic: `https://cdn.example/${offset + i}.jpg` })) } });
-      } },
-    };
-    const html = vm.runInNewContext(rule, context);
-    assert.deepEqual(calls, [0, 10]);
-    assert.equal((html.match(/<img /g) || []).length, 12);
-    context.java.ajax = () => JSON.stringify({ code: 0, msg: 'Login required' });
-    assert.throws(() => vm.runInNewContext(rule, context), /Login required/);
-  }
-});
+for (const url of ['https://yemancomic.com', 'https://m.mhkami.com', 'https://www.yydsmh.com']) {
+  const source = byUrl(url);
+  test(`${source.bookSourceName} loads complete public batches and reports denials`, () => {
+    const rule = source.ruleContent.content.slice(4);
+    for (const token of ['', 'page +/&']) {
+      const calls = [];
+      const start = token ? 7 : 0;
+      const attrs = { 'data-aid': '2', 'data-chapter-id': '1', 'data-ctok': token, 'data-pic-index': String(start) };
+      const slots = { size: () => 12, first: () => ({ attr: key => attrs[key] }) };
+      const context = {
+        result: '<html>fixture</html>', baseUrl: 'https://reader.example/chapter/1',
+        org: { jsoup: { Jsoup: { parse: () => ({ select: selector => selector.includes('img-box')
+          ? { size: () => 0 } : slots }) } } },
+        java: { ajax: request => {
+          const options = JSON.parse(request.slice(request.indexOf(',') + 1));
+          assert.equal(options.headers.Referer, 'https://reader.example/chapter/1');
+          const body = new URLSearchParams(options.body);
+          assert.equal(body.get('id'), '1');
+          assert.equal(body.get('aid'), '2');
+          assert.equal(body.get('ctok'), token || null);
+          assert.equal(body.get('js_ver'), token ? 'p1a-20261202' : null);
+          const offset = Number(body.get('offset'));
+          const limit = Number(body.get('limit'));
+          assert.equal(limit, token ? 5 : 10);
+          calls.push(offset);
+          const pic = Array.from({ length: Math.min(limit, start + 12 - offset) },
+            (_, i) => ({ pic: `https://cdn.example/${offset + i}.jpg` }));
+          return JSON.stringify({ code: 1, data: { pic } });
+        } },
+      };
+      const html = vm.runInNewContext(rule, context);
+      assert.deepEqual(calls, token ? [7, 12, 17] : [0, 10]);
+      assert.equal((html.match(/<img /g) || []).length, 12);
+      assert.ok(!html.includes('ctok'));
+      context.java.ajax = () => JSON.stringify({ code: 0, msg: 'Login required' });
+      assert.throws(() => vm.runInNewContext(rule, context), /Login required/);
+      context.java.ajax = () => JSON.stringify({ code: 1, data: { pic: [{ pic: '/only.jpg' }] } });
+      assert.throws(() => vm.runInNewContext(rule, context), /未加载完整/);
+    }
+  });
+}
 
 test('signed chapter endpoints request fresh responses without changing authorization fields', () => {
-  for (const name of ['漫客栈（mkzhan.com）', '漫客栈备用']) {
-    const url = samples.find(s => s.bookSourceName === name).ruleToc.chapterUrl;
-    const options = JSON.parse(url.slice(url.indexOf(',') + 1));
-    const endpoint = 'https://reader.example/content?sign=fixture&uid=1';
-    for (const now of [1000, 2000]) {
-      assert.equal(vm.runInNewContext(options.js, { result: endpoint, Date: { now: () => now } }),
-        endpoint + '&_=' + now);
-    }
-    assert.ok(!url.includes('{{Date.now()}}'));
-    assert.ok(url.includes('&sign='));
-    assert.ok(url.includes('&uid='));
+  const url = byUrl('https://comic.mkzhan.com/').ruleToc.chapterUrl;
+  const options = JSON.parse(url.slice(url.indexOf(',') + 1));
+  const endpoint = 'https://reader.example/content?sign=fixture&uid=1';
+  for (const now of [1000, 2000]) {
+    assert.equal(vm.runInNewContext(options.js, { result: endpoint, Date: { now: () => now } }),
+      endpoint + '&_=' + now);
   }
+  assert.ok(!url.includes('{{Date.now()}}'));
+  assert.ok(url.includes('&sign='));
+  assert.ok(url.includes('&uid='));
 });
 
 test('comic search avoids HTTP redirects while preserving source identity', () => {
-  for (const name of ['看漫画吧', '看漫画 Kanman HTML']) {
-    const source = samples.find(s => s.bookSourceName === name);
-    assert.ok(source.searchUrl.startsWith('https://m.kanman.com/'));
-    assert.ok(source.bookSourceUrl);
-  }
+  const source = byUrl('https://m.iyouman.com');
+  assert.ok(source.searchUrl.startsWith('https://m.kanman.com/'));
+  assert.equal(new URL(source.searchUrl).searchParams.get('search_key'), '{{key}}');
 });

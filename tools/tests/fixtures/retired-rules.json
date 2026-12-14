@@ -1,0 +1,20 @@
+{
+  "久久漫画": {
+    "ruleContent": {
+      "content": "@js:\n(function () {\n    if (String(java.get('Enable')) !== '1') throw new Error('Source is disabled');\n    var doc = org.jsoup.Jsoup.parse(String(result || ''), String(baseUrl));\n    var nodes = doc.select(\".view-main-1.readForm img\");\n    var seen = {}, images = [];\n    var options = {headers: {Referer: String(baseUrl)}};\n    for (var i = 0; i < nodes.size(); i++) {\n        var item = nodes.get(i);\n        var url = (String(item.attr('data-src')).trim() || String(item.attr('data-original')).trim() || String(item.attr('src')).trim());\n        if (!url || /(?:placeholder|loading|no_cover|blank\\.gif)/i.test(url)) continue;\n        url = String(new Packages.java.net.URL(new Packages.java.net.URL(String(baseUrl)), url));\n        if (!/^https?:\\/\\//i.test(url) || seen[url]) continue;\n        seen[url] = true;\n        images.push('<img src=\"' + url + ',' + JSON.stringify(options) + '\">');\n    }\n    if (!images.length) throw new Error('No readable chapter images; refresh the directory or sign in if required');\n    return images.join('\\n');\n})()\n"
+    }
+  },
+  "CA情色小说": {
+    "ruleContent": {
+      "content": ".entry-inner@text"
+    },
+    "ruleToc": {
+      "chapterList": "@js: [{title: \"全文\", url: String(baseUrl)}]"
+    }
+  },
+  "国漫吧": {
+    "ruleContent": {
+      "content": "@js:\neval(result.match(/(eval\\(.+?\\}\\)\\))/)[1]);\nvar server = \"http://images.720rs.com\";\nvar options = {headers: {Referer: baseUrl}};\ncInfo.fs.map(function (path) {\n    var image = /^https?:\\/\\//i.test(path) ? path\n        : path.indexOf(\"//\") === 0 ? \"https:\" + path\n        : server + \"/\" + path.replace(/^\\//, \"\");\n    return '<img src=\"' + image + \",\" + JSON.stringify(options) + '\">';\n}).join(\"\\n\")"
+    }
+  }
+}

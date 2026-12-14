@@ -1,16 +1,19 @@
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
-const { readFileSync } = require('node:fs');
-const { resolve } = require('node:path');
 const { test } = require('node:test');
 const vm = require('node:vm');
 const { JavaURL } = require('./helpers/source-rule-runtime.cjs');
 
-const sources = JSON.parse(readFileSync(resolve(__dirname, '../../tests/shareBookSource.json'), 'utf8'));
+const { sources, byUrl, retired } = require('./helpers/catalog.cjs');
 const source = name => sources.find(item => item.bookSourceName === name);
-const packages = { java: { net: { URL: JavaURL }, util: { Arrays: {
-  copyOfRange: (bytes, start, end) => Buffer.from(bytes).subarray(start, end),
-} } } };
+const packages = {
+  java: {
+    io: { InputStream: class {} },
+    lang: { String: class { constructor(value) { this.getBytes = encoding => Buffer.from(value, encoding); } } },
+    net: { URL: JavaURL },
+    util: { Arrays: { copyOfRange: (bytes, start, end) => Buffer.from(bytes).subarray(start, end) } },
+  },
+};
 const list = nodes => ({ size: () => nodes.length, get: i => nodes[i], first: () => nodes[0] });
 const element = (attrs, text = '', base = 'https://reader.example/chapter') => ({
   attr: key => new String(key.startsWith('abs:') ? new URL(attrs[key.slice(4)] || '', base).href : attrs[key] || ''),
@@ -28,19 +31,19 @@ test('desktop comic nonce expressions have browser Array and document children p
   const packed = encoded.slice(0, 1) + 'ab' + encoded.slice(1);
   const page = `var DATA = '${packed}'; window["no" + "nce"] = '0wrong';
     window["no" + "nce"] = (+eval("1 * (!window.Array) + 1")).toString() + "ab";`;
-  const html = execute(source('腾讯漫画').ruleContent.content, {
+  const html = execute(byUrl('https://m.ac.qq.com').ruleContent.content, {
     result: page, java: { base64Decode: value => Buffer.from(value, 'base64').toString('utf8') },
   });
   assert.equal(images(html).length, 1);
   assert.ok(html.includes('https://cdn.example/page.jpg,'));
   const withChildren = `var DATA = 'ab${encoded}'; window["no" + "nce"] = (+eval("1 - !!document.children")).toString() + "ab";`;
-  assert.equal(images(execute(source('腾讯漫画').ruleContent.content, {
+  assert.equal(images(execute(byUrl('https://m.ac.qq.com').ruleContent.content, {
     result: withChildren, java: { base64Decode: value => Buffer.from(value, 'base64').toString('utf8') },
   })).length, 1);
 });
 
 test('dynamic comic source preserves its explicit enable gate', () => {
-  assert.throws(() => execute(source('久久漫画').ruleContent.content, {
+  assert.throws(() => execute(retired['久久漫画'].ruleContent.content, {
     java: { get: () => '0' },
   }), /Source is disabled/);
 });
@@ -68,12 +71,14 @@ test('paid chapter banners are not treated as comic pages', () => {
   assert.ok(!html.includes('pay_end.jpg'));
 });
 
-for (const name of ['鸟鸟韩漫 NNHanman', '久久漫画', '漫小肆韩漫（jjmhw.cc）', '三四娱乐 San421', '三四娱乐 San449', '漫漫漫画']) {
+for (const item of [byUrl('https://nnhm7.com'), byUrl('https://www.jjmhw.cc/'),
+  byUrl('https://www.san449.com/'), source('漫漫漫画'), retired['久久漫画']]) {
+  const name = item.bookSourceName || 'legacy jjmhw';
   test(`${name}: lazy images prefer real attributes and preserve request context`, () => {
     const nodes = [element({ 'data-src': '/1.jpg', src: '/loading.jpg' }),
       element({ 'data-original': '//cdn.example/2.webp?a=1&b=2' }),
       element({ 'data-src': '/1.jpg' }), element({ src: '/placeholder.gif' })];
-    const html = execute(source(name).ruleContent.content, {
+    const html = execute(item.ruleContent.content, {
       java: { get: () => '1' },
       org: { jsoup: { Jsoup: { parse: () => ({ select: () => list(nodes) }) } } },
     });
@@ -83,7 +88,7 @@ for (const name of ['鸟鸟韩漫 NNHanman', '久久漫画', '漫小肆韩漫（
     assert.ok(urls[1].startsWith('https://cdn.example/2.webp?a=1&b=2,'));
     assert.equal(JSON.parse(urls[0].slice(urls[0].indexOf(',') + 1)).headers.Referer,
       'https://reader.example/chapter');
-    assert.throws(() => execute(source(name).ruleContent.content, {
+    assert.throws(() => execute(item.ruleContent.content, {
       java: { get: () => '1' },
       org: { jsoup: { Jsoup: { parse: () => ({ select: () => list([]) }) } } },
     }), /No readable chapter images/);
@@ -91,7 +96,7 @@ for (const name of ['鸟鸟韩漫 NNHanman', '久久漫画', '漫小肆韩漫（
 }
 
 test('streamed gallery manifests do not require eval and discard duplicate image URLs', () => {
-  const script = source('肉漫屋 Rouman5').ruleContent.content;
+  const script = byUrl('https://rouman5.com').ruleContent.content;
   const page = 'imagePaths:$R[25]=["https://cdn.example/1.jpg?sig=a&b=2","https://cdn.example/1.jpg?sig=a&b=2","https://cdn.example/2.webp"]';
   const urls = images(execute(script, { result: page }));
   assert.equal(urls.length, 2);
@@ -100,7 +105,7 @@ test('streamed gallery manifests do not require eval and discard duplicate image
 });
 
 test('encrypted public comic images use the publisher key and the prefixed IV', () => {
-  const script = source('漫蛙 Manwaku').ruleContent.imageDecode;
+  const script = byUrl('https://www.manwaku.com/').ruleContent.imageDecode;
   const key = Buffer.from('0B6666A0-BB59-1381-B746-a0E4C9AC');
   const iv = Buffer.alloc(16, 41);
   const clear = Buffer.from([255, 216, 255, 224, ...Buffer.from('image fixture')]);
@@ -140,10 +145,10 @@ test('novel chapter links switch to the functional desktop reader without losing
 });
 
 test('text article sources receive a stable single chapter', () => {
-  const chapters = execute(source('CA情色小说').ruleToc.chapterList);
+  const chapters = execute(retired['CA情色小说'].ruleToc.chapterList);
   assert.equal(chapters.length, 1);
   assert.equal(chapters[0].url, 'https://reader.example/chapter');
-  assert.ok(source('CA情色小说').ruleContent.content.includes('entry-inner'));
+  assert.ok(retired['CA情色小说'].ruleContent.content.includes('entry-inner'));
 });
 
 test('novel directories exclude ellipsis links, other books, and duplicate chapters', () => {
@@ -169,33 +174,35 @@ test('comic API pagination explicitly stops on terminal and empty responses', ()
   assert.equal(execute(script, { result: '{"code":1,"data":[]}', java }), '');
 });
 
-test('search paging requests disjoint inclusive offsets', () => {
-  const rule = source('QQ阅读').searchUrl;
+test('search paging requests consecutive 20-book pages', () => {
+  const rule = byUrl('https://ubook.reader.qq.com/').searchUrl;
   const request = page => rule.replace(/\{\{(.*?)\}\}/g, (_, code) => code === 'key' ? 'fixture'
     : vm.runInNewContext(code, { page }));
-  assert.ok(request(1).includes('start=0&end=19'));
-  assert.ok(request(2).includes('start=20&end=39'));
+  for (const page of [1, 2]) {
+    const query = new URL(request(page), 'https://reader.example/').searchParams;
+    assert.equal(query.get('keywords'), 'fixture');
+    assert.equal(query.get('pageIndex'), String(page));
+    assert.equal(query.get('pageSize'), '20');
+  }
 });
 
 test('legacy comic service identities use the current certified service for requests', () => {
-  for (const name of ['爱优漫吧 IYouMan', '爱优漫吧 IYouMan备用']) {
-    const item = source(name);
-    assert.ok(item.bookSourceUrl.includes('iyouman.com'));
-    assert.ok(item.searchUrl.startsWith('https://m.kanman.com/'));
-    assert.ok(item.ruleBookInfo.tocUrl.startsWith('https://m.kanman.com/'));
-    assert.ok(item.ruleToc.chapterUrl.startsWith('https://m.kanman.com/'));
-  }
+  const item = byUrl('https://m.iyouman.com');
+  assert.ok(item.bookSourceUrl.includes('iyouman.com'));
+  assert.ok(item.searchUrl.startsWith('https://m.kanman.com/'));
+  assert.ok(item.ruleBookInfo.tocUrl.startsWith('https://m.kanman.com/'));
+  assert.ok(item.ruleToc.chapterUrl.startsWith('https://m.kanman.com/'));
 });
 
 test('JSON APIs use a literal book URI and a valid image selector', () => {
   assert.ok(source('SF漫画').ruleSearch.bookUrl.startsWith('https://mm.sfacg.com/b/'));
-  assert.ok(source('漫客栈备用').ruleContent.content.includes('$.data.page[*].image'));
+  assert.ok(byUrl('https://comic.mkzcdn.com').ruleContent.content.includes('$.data[*].image'));
   assert.equal(JSON.parse(source('Hitomi').header)['X-Requested-With'], 'XMLHttpRequest');
   assert.ok(source('Hitomi').ruleBookInfo.tocUrl.includes('/mangazine/mi'));
 });
 
 test('comic arrays are extracted without joining unrelated URLs into a greedy match', () => {
-  const script = source('7mm漫画').ruleContent.content;
+  const script = byUrl('https://7mmtv.sx').ruleContent.content;
   const html = execute(script, { result: 'Large_cgurl[1] = "https://cdn.example/1.jpg";\nLarge_cgurl[2] = "https://cdn.example/2.gif";\nvar ad="https://ad.example/banner.jpg";' });
   assert.equal(images(html).length, 2);
   assert.ok(!html.includes('ad.example'));
