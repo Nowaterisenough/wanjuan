@@ -70,7 +70,7 @@ data class TextChapter(
 
     val lastReadLength: Int get() = getReadLength(lastIndex)
 
-    val pageSize: Int get() = pages.size
+    val pageSize: Int get() = synchronized(textPagesLock) { textPages.size }
 
     var listener: LayoutProgressListener? = null
 

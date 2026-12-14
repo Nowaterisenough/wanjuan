@@ -88,6 +88,7 @@ import io.wanjuan.app.ui.book.read.page.ContentTextView
 import io.wanjuan.app.ui.book.read.page.ReadView
 import io.wanjuan.app.ui.book.read.page.delegate.ScrollPageDelegate
 import io.wanjuan.app.ui.book.read.page.entities.PageDirection
+import io.wanjuan.app.ui.book.read.page.entities.TextChapter
 import io.wanjuan.app.ui.book.read.page.entities.TextPage
 import io.wanjuan.app.ui.book.read.page.provider.ChapterProvider
 import io.wanjuan.app.ui.book.read.page.provider.LayoutProgressListener
@@ -304,6 +305,8 @@ class ReadBookActivity : BaseReadBookActivity(),
         }
     }
     private var pendingChapterProgressMinimapLayoutSync = false
+    private var minimapChapter: TextChapter? = null
+    private var minimapPageCount = 0
 
     // 恢复全文搜索前进度对话框的交互结果
     private var confirmRestoreSearchProgress: Boolean? = null
@@ -1234,18 +1237,15 @@ class ReadBookActivity : BaseReadBookActivity(),
         val textChapter = ReadBook.curTextChapter
         val pageCount = textChapter?.pageSize ?: 0
         val shouldShow = show && !binding.readMenu.isExpandedPanelVisible
-        if (show && textChapter != null) {
-            binding.chapterProgressMinimap.updateChapter(
-                textChapter.getContent(),
-                pageCount,
-                ReadBook.durPageIndex
-            )
+        binding.chapterProgressMinimapPanel.gone(!shouldShow || pageCount <= 1)
+        if (!shouldShow || pageCount <= 1 || textChapter == null) return
+        // A new layout creates a new chapter or appends pages. Moving the thumb only changes progress.
+        if (minimapChapter !== textChapter || minimapPageCount != pageCount) {
+            binding.chapterProgressMinimap.updateChapter(textChapter.getContent(), pageCount, ReadBook.durPageIndex)
+            minimapChapter = textChapter
+            minimapPageCount = pageCount
         } else {
             binding.chapterProgressMinimap.updateProgress(pageCount, ReadBook.durPageIndex)
-        }
-        binding.chapterProgressMinimapPanel.gone(!shouldShow || pageCount <= 1)
-        if (!shouldShow || pageCount <= 1) {
-            return
         }
         if (!chapterProgressMinimapMenuChromeReady()) {
             binding.chapterProgressMinimapPanel.gone()
@@ -2075,6 +2075,7 @@ class ReadBookActivity : BaseReadBookActivity(),
     }
 
     override fun onMenuHide() {
+        minimapChapter = null
         binding.readView.autoPager.resume()
         binding.chapterProgressMinimap.clearPinnedProgressRatio()
         binding.chapterProgressMinimapPanel.gone()

@@ -210,7 +210,7 @@ class ReadMenu @JvmOverloads constructor(
     }
 
     fun refreshProgress() {
-        if (isVisible && workbench.page in listOf(ReadMenuWorkbench.Page.MAIN, ReadMenuWorkbench.Page.PROGRESS)) workbench.refresh()
+        if (isVisible) workbench.refreshProgress()
     }
 
     private fun showEditor(mode: ReadMarginPreviewView.Mode) {
@@ -338,7 +338,8 @@ class ReadMenu @JvmOverloads constructor(
 
     fun reset() {
         initView()
-        upBookView()
+        updateTitle()
+        workbench.refresh()
         activity?.invalidateOptionsMenu()
         editor?.refreshIfVisible(bgColor)
         if (isVisible) callBack.upSystemUiVisibility()
@@ -562,7 +563,11 @@ class ReadMenu @JvmOverloads constructor(
     }
 
     fun upBookView() {
-        workbench.refreshBookInfo()
+        if (isVisible) workbench.refreshBookInfo()
+        updateTitle()
+    }
+
+    private fun updateTitle() {
         val hasChapter = ReadBook.curTextChapter != null
         if (!hasChapter && AppConfig.showReadTitleBarAddition) {
             binding.titleBar.title = null

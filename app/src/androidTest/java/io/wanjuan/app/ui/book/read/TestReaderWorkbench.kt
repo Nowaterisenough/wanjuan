@@ -3,6 +3,8 @@ package io.wanjuan.app.ui.book.read
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
+import android.widget.SeekBar
+import io.wanjuan.app.model.ReadBook
 import android.widget.TextView
 import androidx.appcompat.view.ContextThemeWrapper
 import androidx.appcompat.widget.PopupMenu
@@ -21,6 +23,38 @@ import java.lang.reflect.Proxy
 @RunWith(AndroidJUnit4::class)
 class TestReaderWorkbench {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
+
+    @Test
+    fun progressTicksReuseControlsAndUpdateTheCurrentChapterCount() {
+        instrumentation.runOnMainSync {
+            val context = ContextThemeWrapper(instrumentation.targetContext, androidx.appcompat.R.style.Theme_AppCompat)
+            val callback = Proxy.newProxyInstance(
+                ReadMenu.CallBack::class.java.classLoader, arrayOf(ReadMenu.CallBack::class.java)
+            ) { _, _, _ -> null } as ReadMenu.CallBack
+            val oldCount = ReadBook.chapterSize
+            try {
+                ReadBook.chapterSize = 24
+                val menu = ReadMenuWorkbench(context, callback, {}, {}, {})
+                fun slider() = menu.descendants.filterIsInstance<SeekBar>().single { it.contentDescription == "阅读进度" }
+                val initialSlider = slider()
+                val chapter = menu.descendants.filterIsInstance<TextView>().single { it.text.endsWith("共 24 章") }
+                ReadBook.chapterSize = 30
+                menu.refreshBookInfo()
+                repeat(20) { menu.refreshProgress() }
+                assertSame(initialSlider, slider())
+                assertTrue(chapter.text.endsWith("共 30 章"))
+                menu.show(ReadMenuWorkbench.Page.PROGRESS, false)
+                val progressSlider = slider()
+                val scope = menu.descendants.filterIsInstance<TextView>().first { it.text.contains("%") }
+                val before = scope.text.toString()
+                scope.performClick()
+                assertNotEquals(before, scope.text.toString())
+                assertSame(progressSlider, slider())
+            } finally {
+                ReadBook.chapterSize = oldCount
+            }
+        }
+    }
 
     @Test
     fun chapterAndBookmarkListsProvideFastScrollAndLeaveTheToolbarMounted() {

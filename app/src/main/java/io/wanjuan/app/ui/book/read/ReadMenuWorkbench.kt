@@ -145,6 +145,7 @@ class ReadMenuWorkbench(
     private var autoRunning = false
     private var timerValue: TextView? = null
     private var chapterProgress = false
+    private var updateProgressControls: (() -> Unit)? = null
     private var managingFonts = false
     private var list: RecyclerView? = null
     private var listAdapter: RowsAdapter? = null
@@ -234,7 +235,7 @@ class ReadMenuWorkbench(
         callbacks.onReadMenuExpandedPanelVisibilityChanged(expanded)
         // Restore the minimap only after the collapsed dock has its final bounds.
         removeCallbacks(updatePanelVisibility)
-        postDelayed(updatePanelVisibility, if (animate && !AppConfig.isEInkMode) 240L else 32L)
+        if (!expanded) postDelayed(updatePanelVisibility, if (animate && !AppConfig.isEInkMode) 240L else 32L)
         if (next == Page.TOC) loadChapters()
     }
 
@@ -252,12 +253,17 @@ class ReadMenuWorkbench(
 
     fun refreshBookInfo() {
         // IME resizing repaginates the book; the color editor has no chapter-dependent content.
-        if (page != Page.COMMENT_COLORS) refresh()
+        when (page) {
+            Page.MAIN, Page.PROGRESS -> refreshProgress()
+            Page.COMMENT_COLORS -> Unit
+            else -> refresh()
+        }
     }
 
     fun refresh() {
         if (tracking) { pendingRefresh = true; return }
         pendingRefresh = false
+        updateProgressControls = null
         timerValue = null
         panelHost.removeAllViews()
         dockHost.removeAllViews()
@@ -382,7 +388,7 @@ class ReadMenuWorkbench(
                 if (commitOnly) {
                     if (cancelled) pendingRefresh = true else change(seekBar.progress + min)
                 }
-                if (pendingRefresh) post { refresh() }
+                if (pendingRefresh) post { refresh() } else refreshProgress()
             }
         })
     }
@@ -519,8 +525,7 @@ class ReadMenuWorkbench(
         val body = column().apply { setPadding(dp(12), dp(4), dp(12), dp(6)) }
         if (context.getPrefBoolean(PreferKey.showBrightnessView, true)) brightnessRow(body)
         val info = row().apply { setPadding(dp(8), 0, dp(4), 0) }
-        val chapter = text(context.getString(R.string.reader_chapter_number, ReadBook.durChapterIndex + 1) +
-            " / 共 ${ReadBook.chapterSize} 章", Ui.TEXT_BODY).apply {
+        val chapter = text("", Ui.TEXT_BODY).apply {
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
             setOnClickListener { showCurrentChapter() }
@@ -533,60 +538,85 @@ class ReadMenuWorkbench(
         info.addView(number)
         body.addView(info)
         val line = row()
-        fun chapterButton(label: String, enabled: Boolean, move: () -> Unit) {
-            line.addView(text(label, Ui.TEXT_CAPTION).apply {
-                gravity = Gravity.CENTER
-                isEnabled = enabled
-                if (!enabled) alpha = .45f
-                setOnClickListener { move() }
-            }, LayoutParams(dp(50), dp(44)))
+        fun chapterButton(label: String, move: () -> Unit) = text(label, Ui.TEXT_CAPTION).apply {
+            gravity = Gravity.CENTER
+            setOnClickListener { move() }
         }
-        chapterButton("上一章", ReadBook.durChapterIndex > 0) {
-            ReadBook.moveToPrevChapter(upContent = true, toLast = false)
-        }
-        line.addView(progressSlider(number, chapter), LayoutParams(0, dp(44), 1f))
-        chapterButton("下一章", ReadBook.durChapterIndex + 1 < ReadBook.chapterSize) {
-            ReadBook.moveToNextChapter(true)
-        }
+        val previous = chapterButton("上一章") { ReadBook.moveToPrevChapter(upContent = true, toLast = false) }
+        val next = chapterButton("下一章") { ReadBook.moveToNextChapter(true) }
+        line.addView(previous, LayoutParams(dp(50), dp(44)))
+        line.addView(progressSlider(number, chapter, previous, next), LayoutParams(0, dp(44), 1f))
+        line.addView(next, LayoutParams(dp(50), dp(44)))
         body.addView(line)
         dockHost.addView(body, FrameLayout.LayoutParams(-1, -2))
     }
 
-    private fun progressSlider(number: TextView, preview: TextView? = null): SeekBar {
-        val total = ReadBook.chapterSize.coerceAtLeast(1)
-        val pages = ReadBook.curTextChapter?.pageSize?.coerceAtLeast(1) ?: 1
-        val inChapter = (ReadBook.durPageIndex + 1f) / pages
-        val ratio = if (chapterProgress) inChapter else (ReadBook.durChapterIndex + inChapter) / total
+    /** The minimap can update several times per layout. Keep active gestures and the view tree intact. */
+    fun refreshProgress() {
+        if (!tracking) updateProgressControls?.invoke()
+    }
+
+    private data class ProgressState(
+        val chapter: Int, val chapters: Int, val page: Int, val pages: Int, val inChapter: Boolean
+    )
+
+    private fun progressSlider(
+        number: TextView, chapterLabel: TextView? = null, previous: TextView? = null, next: TextView? = null
+    ): SeekBar {
         val extent = 10000
-        val current = (ratio * extent).roundToInt().coerceIn(0, extent)
-        fun label(value: Int) {
+        var rendered: ProgressState? = null
+        fun showPercent(value: Int) {
             val scope = if (chapterProgress) "本章" else "全书"
             number.text = scope + String.format(Locale.ROOT, " %.1f%%", value / 100f)
         }
-        label(current)
-        return readerSlider("阅读进度", current, 0, extent, preview = { value ->
-            label(value)
+        val slider = readerSlider("阅读进度", 0, 0, extent, preview = { value ->
+            rendered = null
+            showPercent(value)
+            val total = ReadBook.chapterSize.coerceAtLeast(1)
             val index = (value / extent.toFloat() * total).toInt().coerceIn(0, total - 1)
-            if (!chapterProgress) preview?.text = context.getString(R.string.reader_chapter_number, index + 1)
+            if (!chapterProgress) chapterLabel?.text = context.getString(R.string.reader_chapter_number, index + 1)
         }, commitOnly = true) { value ->
             val target = value / extent.toFloat()
             if (chapterProgress) {
+                val pages = ReadBook.curTextChapter?.pageSize?.coerceAtLeast(1) ?: 1
                 ReadBook.skipToPage((target * pages).toInt().coerceIn(0, pages - 1))
             } else {
+                val total = ReadBook.chapterSize.coerceAtLeast(1)
                 val position = target * total
                 val chapter = position.toInt().coerceIn(0, total - 1)
                 ReadBook.openChapter(chapter) {
                     val count = ReadBook.curTextChapter?.pageSize?.coerceAtLeast(1) ?: 1
                     ReadBook.skipToPage(((position - chapter) * count).toInt().coerceIn(0, count - 1))
+                    post { refreshProgress() }
                 }
             }
-            post { refresh() }
+            post { refreshProgress() }
         }
+        fun TextView.updateEnabled(enabled: Boolean) {
+            isEnabled = enabled
+            alpha = if (enabled) 1f else .45f
+        }
+        updateProgressControls = update@{
+            val state = ProgressState(ReadBook.durChapterIndex, ReadBook.chapterSize,
+                ReadBook.durPageIndex, ReadBook.curTextChapter?.pageSize ?: 0, chapterProgress)
+            if (state == rendered) return@update
+            rendered = state
+            val fraction = (state.page + 1f) / state.pages.coerceAtLeast(1)
+            val ratio = if (state.inChapter) fraction else (state.chapter + fraction) / state.chapters.coerceAtLeast(1)
+            slider.progress = (ratio * extent).roundToInt().coerceIn(0, extent)
+            showPercent(slider.progress)
+            chapterLabel?.text = context.getString(R.string.reader_chapter_number, state.chapter + 1) +
+                " / 共 ${state.chapters} 章"
+            previous?.updateEnabled(state.chapter > 0)
+            next?.updateEnabled(state.chapter < state.chapters - 1)
+        }
+        refreshProgress()
+        return slider
     }
 
     private fun buildProgress(body: LinearLayout) {
         val scope = disclosureText("", dropdown = true).apply {
-            setOnClickListener { chapterProgress = !chapterProgress; refresh() }
+            setOnClickListener { chapterProgress = !chapterProgress; refreshProgress() }
         }
         body.addView(scope)
         body.addView(progressSlider(scope), LayoutParams(-1, dp(44)))

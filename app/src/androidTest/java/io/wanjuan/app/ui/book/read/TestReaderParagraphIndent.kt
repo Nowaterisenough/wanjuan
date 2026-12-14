@@ -1,8 +1,12 @@
 package io.wanjuan.app.ui.book.read
 
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Rect
 import android.net.Uri
+import android.os.SystemClock
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewStub
@@ -15,7 +19,10 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.replaceText
+import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom
+import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
+import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -147,12 +154,68 @@ class TestReaderParagraphIndent {
         }
     }
 
-    private fun withOpenBook(test: (ActivityScenario<ReadBookActivity>) -> Unit) {
+    @Test
+    fun minimapMovesVisibleTextBeforeFingerUpAndCommitsOnlyOnRelease() = withOpenBook(80) { scenario ->
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val sample = Rect()
+        scenario.onActivity { activity ->
+            activity.findViewById<ReadMenu>(R.id.read_menu).showWorkbenchPage(ReadMenuWorkbench.Page.MAIN)
+            val root = activity.window.decorView
+            val width = root.width
+            val height = root.height
+            // Exclude the toolbar, chapter thumbnail, progress label and navigation.
+            sample.set(width / 8, height / 4, width * 3 / 4, height / 2)
+        }
+        onView(withId(R.id.chapter_progress_minimap)).check(matches(isDisplayed()))
+        val downTime = SystemClock.uptimeMillis()
+        fun touch(action: Int, fraction: Float) {
+            scenario.onActivity { activity ->
+                val bar = activity.findViewById<ChapterProgressMinimapView>(R.id.chapter_progress_minimap)
+                val event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action,
+                    bar.width / 2f, bar.height * fraction, 0)
+                try {
+                    assertTrue(bar.dispatchTouchEvent(event))
+                } finally {
+                    event.recycle()
+                }
+            }
+        }
+        fun visibleText(): Bitmap {
+            instrumentation.waitForIdleSync()
+            SystemClock.sleep(100)
+            val screen = requireNotNull(instrumentation.uiAutomation.takeScreenshot())
+            return try {
+                Bitmap.createBitmap(screen, sample.left, sample.top, sample.width(), sample.height())
+            } finally {
+                screen.recycle()
+            }
+        }
+        val originalPosition = ReadBook.durChapterPos
+        val original = visibleText()
+        touch(MotionEvent.ACTION_DOWN, .03f)
+        touch(MotionEvent.ACTION_MOVE, .32f)
+        val halfway = visibleText()
+        touch(MotionEvent.ACTION_MOVE, .65f)
+        val later = visibleText()
+        try {
+            assertFalse("The first move must repaint the text", original.sameAs(halfway))
+            assertFalse("The next move must continue repainting the text", halfway.sameAs(later))
+            assertEquals(originalPosition, ReadBook.durChapterPos)
+        } finally {
+            touch(MotionEvent.ACTION_UP, .65f)
+            original.recycle()
+            halfway.recycle()
+            later.recycle()
+        }
+        awaitContent { ReadBook.durChapterPos > originalPosition }
+    }
+
+    private fun withOpenBook(paragraphCount: Int = 20, test: (ActivityScenario<ReadBookActivity>) -> Unit) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val originalBook = ReadBook.book
         val file = File(context.cacheDir, "paragraph-indent-${System.nanoTime()}.txt")
-        file.writeText("第一章 测试\n" + ("第一段正文，检查段首空格。\n第二段正文，检查即时重排。\n").repeat(20))
+        file.writeText("第一章 测试\n" + ("第一段正文，检查段首空格。\n第二段正文，检查即时重排。\n").repeat(paragraphCount))
         val book = LocalBook.importFile(Uri.fromFile(file))
         val chapters = LocalBook.getChapterList(book)
         appDb.bookChapterDao.insert(*chapters.toTypedArray())
