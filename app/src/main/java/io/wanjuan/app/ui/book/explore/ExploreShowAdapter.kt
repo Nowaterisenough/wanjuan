@@ -63,7 +63,8 @@ class ExploreShowAdapter(context: Context, val callBack: CallBack) :
         binding.run {
             tvName.text = item.name
             bindPageCount(tvPageCount, item)
-            tvAuthor.text = context.getString(R.string.author_show, item.author)
+            tvAuthor.isVisible = item.author.isNotBlank()
+            tvAuthor.text = item.author
             tvInBookshelf.isVisible = callBack.isInBookshelf(item)
             if (item.latestChapterTitle.isNullOrEmpty()) {
                 tvLasted.gone()
@@ -72,6 +73,7 @@ class ExploreShowAdapter(context: Context, val callBack: CallBack) :
                 tvLasted.visible()
             }
             tvIntroduce.text = item.trimIntro(context)
+            tvIntroduce.isVisible = tvIntroduce.text.isNotBlank()
             val kinds = item.discoveryKindList()
             if (kinds.isEmpty()) {
                 llKind.gone()
@@ -91,7 +93,8 @@ class ExploreShowAdapter(context: Context, val callBack: CallBack) :
             val isCompact = gridColumns >= 3
             tvName.text = item.name
             bindPageCount(tvPageCount, item)
-            tvAuthor.text = context.getString(R.string.author_show, item.author)
+            tvAuthor.isVisible = item.author.isNotBlank()
+            tvAuthor.text = item.author
             if (item.latestChapterTitle.isNullOrEmpty()) {
                 tvLasted.gone()
             } else {
@@ -110,7 +113,7 @@ class ExploreShowAdapter(context: Context, val callBack: CallBack) :
                 tvIntroduce.gone()
             } else {
                 tvIntroduce.text = item.trimIntro(context)
-                tvIntroduce.visible()
+                tvIntroduce.isVisible = tvIntroduce.text.isNotBlank()
             }
             tvInBookshelf.isVisible = callBack.isInBookshelf(item)
             ivCover.load(

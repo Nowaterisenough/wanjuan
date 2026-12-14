@@ -11,6 +11,7 @@ import io.wanjuan.app.databinding.ItemBookshelfListBinding
 import io.wanjuan.app.help.book.isUpError
 import io.wanjuan.app.help.book.isLocal
 import io.wanjuan.app.help.config.AppConfig
+import io.wanjuan.app.ui.main.bookshelf.updateShelfMetadata
 import io.wanjuan.app.utils.gone
 import io.wanjuan.app.utils.invisible
 import io.wanjuan.app.utils.toTimeAgo
@@ -64,6 +65,7 @@ class BooksAdapterList(
                 }
             }
         }
+        updateShelfMetadata(item)
     }
 
     private fun upRefresh(binding: ItemBookshelfListBinding, item: Book) {

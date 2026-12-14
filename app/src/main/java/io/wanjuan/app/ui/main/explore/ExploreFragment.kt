@@ -248,6 +248,8 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
         discoverLoadingSignals += 1
         binding.tvDiscoverEmpty.gone()
         binding.tvDiscoverLoading.setText(R.string.data_loading)
+        binding.discoverPlaceholders.isVisible = discoverBooks.isEmpty()
+        binding.pbDiscoverLoading.isVisible = !AppConfig.isEInkMode
         binding.llDiscoverLoading.visible()
         return discoverLoadingGeneration
     }
@@ -257,6 +259,7 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
         discoverLoadingSignals = (discoverLoadingSignals - 1).coerceAtLeast(0)
         if (discoverLoadingSignals == 0) {
             binding.llDiscoverLoading.gone()
+            binding.discoverPlaceholders.gone()
         }
     }
 
@@ -264,6 +267,7 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
         discoverLoadingGeneration += 1
         discoverLoadingSignals = 0
         binding.llDiscoverLoading.gone()
+        binding.discoverPlaceholders.gone()
     }
 
     private fun resetExplore() {
@@ -435,6 +439,10 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
     }
 
     private fun initDiscoverRecycler() {
+        binding.rvDiscoverTags.useUnderlineStyle()
+        binding.tvDiscoverEmpty.setOnClickListener {
+            if (!discoverLoading && !discoverCurrentUrl.isNullOrBlank()) loadDiscoverBooks(reset = true)
+        }
         binding.rvDiscoverTags.setOnTagClickListener { index ->
             val item = discoverTagItems.getOrNull(index) ?: return@setOnTagClickListener
             if (item.isButton) {
@@ -615,6 +623,8 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
         }
         discoverBookAdapter.layoutStyle = style
         discoverBookAdapter.gridColumns = AppConfig.modernDiscoveryGridColumns
+        binding.discoverPlaceholders.columns =
+            if (style == DISCOVER_LAYOUT_GRID) discoverBookAdapter.gridColumns else 1
         binding.rvDiscoverBooks.layoutManager = when (style) {
             DISCOVER_LAYOUT_GRID -> GridLayoutManager(requireContext(), AppConfig.modernDiscoveryGridColumns)
             else -> LinearLayoutManager(requireContext())
@@ -1478,7 +1488,8 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
                 }
                 AppLog.put("新版发现页加载失败", e)
                 if (discoverBooks.isEmpty()) {
-                    binding.tvDiscoverEmpty.text = e.localizedMessage ?: getString(R.string.unknown_error)
+                    val error = e.localizedMessage ?: getString(R.string.unknown_error)
+                    binding.tvDiscoverEmpty.text = error + "\n\n" + getString(R.string.discover_retry)
                     binding.tvDiscoverEmpty.visible()
                 }
             } finally {

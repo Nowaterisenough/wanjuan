@@ -3,8 +3,11 @@
 package io.wanjuan.app.ui.main
 
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
@@ -41,6 +44,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.viewpager.widget.ViewPager
 import com.qmdeve.liquidglass.widget.LiquidGlassView
 import com.google.android.material.bottomnavigation.BottomNavigationView
+import com.google.android.material.navigation.NavigationBarView
 import io.wanjuan.app.BuildConfig
 import io.wanjuan.app.R
 import io.wanjuan.app.base.VMBaseActivity
@@ -1040,10 +1044,17 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
     }
 
     private fun createBottomNavigationIndicatorBackground(): GradientDrawable {
+        val surface = ContextCompat.getColor(this, R.color.background_card)
         return GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = resources.getDimension(R.dimen.main_bottom_indicator_corner_radius)
-            setColor(primaryColor)
+            if (AppConfig.isEInkMode) {
+                setColor(primaryColor)
+            } else {
+                setColor(androidx.core.graphics.ColorUtils.blendARGB(
+                    surface, primaryColor, if (AppConfig.isNightTheme) .24f else .12f
+                ))
+            }
         }
     }
 
@@ -1059,8 +1070,45 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
         } else {
             bottomNavigationView.restoreThemeIconTint()
         }
+        if (!AppConfig.isEInkMode) {
+            val surface = ContextCompat.getColor(this@MainActivity, R.color.background_card)
+            val ink = ContextCompat.getColor(this@MainActivity, R.color.primaryText)
+            val active = androidx.core.graphics.ColorUtils.blendARGB(
+                primaryColor, ink, if (AppConfig.isNightTheme) .36f else .14f
+            )
+            val normal = androidx.core.graphics.ColorUtils.blendARGB(surface, ink, .72f)
+            val colors = ColorStateList(
+                arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf(android.R.attr.state_selected), intArrayOf()),
+                intArrayOf(active, active, normal)
+            )
+            if (!hasCustom) bottomNavigationView.itemIconTintList = colors
+            bottomNavigationView.itemTextColor = colors
+        }
+        bottomNavigationView.doOnLayout { layoutBottomNavigationItems() }
         updateSideNavigationItems()
         syncSearchButtonTint()
+    }
+
+    private fun layoutBottomNavigationItems() = binding.bottomNavigationView.run {
+        val items = (0 until menu.size()).map(menu::getItem).filter { it.isVisible }
+        if (items.isEmpty()) return@run
+        val cell = (width - paddingLeft - paddingRight) / items.size
+        val labelPaint = Paint().apply {
+            textSize = resources.getDimension(R.dimen.main_nav_horizontal_label)
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        val labelWidth = items.maxOf { labelPaint.measureText(it.title.toString()) }
+        val horizontal = cell >= itemIconSize + iconLabelHorizontalSpacing + labelWidth + 12.dpToPx()
+        itemGravity = if (horizontal) NavigationBarView.ITEM_GRAVITY_CENTER else NavigationBarView.ITEM_GRAVITY_TOP_CENTER
+        itemIconGravity = if (horizontal) NavigationBarView.ITEM_ICON_GRAVITY_START else NavigationBarView.ITEM_ICON_GRAVITY_TOP
+        labelVisibilityMode = if (horizontal) NavigationBarView.LABEL_VISIBILITY_LABELED else NavigationBarView.LABEL_VISIBILITY_SELECTED
+        // Material wraps horizontal items to their labels. Give each destination the same hit area.
+        items.forEach { item ->
+            findViewById<View>(item.itemId)?.findViewById<View>(
+                com.google.android.material.R.id.navigation_bar_item_content_container
+            )?.minimumWidth = if (horizontal) cell else 0
+        }
+        doOnPreDraw { updateBottomNavigationIndicator(animate = false) }
     }
 
     private fun syncSearchButtonTint() = binding.run {
@@ -1295,7 +1343,9 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
         val itemView = findBottomNavigationItemView(menuView, getBottomNavigationItemId(pagePosition))
             ?: return
         val indicator = binding.bottomNavigationIndicatorContainer
-        val maxWidth = 68.dpToPx()
+        val maxWidth = if (binding.bottomNavigationView.itemIconGravity == NavigationBarView.ITEM_ICON_GRAVITY_START) {
+            80.dpToPx()
+        } else 68.dpToPx()
         val minWidth = 48.dpToPx()
         val horizontalInset = 4.dpToPx()
         val targetWidth = minOf(

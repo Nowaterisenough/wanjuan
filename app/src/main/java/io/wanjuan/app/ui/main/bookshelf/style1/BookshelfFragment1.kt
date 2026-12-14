@@ -7,6 +7,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.PopupWindow
 import androidx.core.content.ContextCompat
+import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentManager
 import androidx.fragment.app.FragmentStatePagerAdapter
@@ -103,6 +104,8 @@ class BookshelfFragment1() : BaseBookshelfFragment(R.layout.fragment_bookshelf1)
             showGroupSwitchMenu(it)
         }
         binding.tabBarGlassView.visibility = View.GONE
+        binding.tabLayout.useUnderlineStyle()
+        binding.tabBarContainer.isVisible = false
         binding.tabBarShellOverlay.visibility = View.GONE
         binding.tabIndicatorContainer.visibility = View.GONE
         binding.btnMoreGlassView.visibility = View.GONE
@@ -267,7 +270,11 @@ class BookshelfFragment1() : BaseBookshelfFragment(R.layout.fragment_bookshelf1)
     }
 
     private fun updateHeaderTitle() {
-        binding.tvBookshelfTitle.text = selectedGroup?.groupName ?: getString(R.string.bookshelf)
+        val group = selectedGroup
+        binding.tvBookshelfTitle.text = if (group == null || group.groupId == BookGroup.IdAll) {
+            getString(R.string.bookshelf)
+        } else group.groupName
+        binding.ivBookshelfTitleArrow.isVisible = bookGroups.size > 1
     }
 
     fun onBooksChanged(groupId: Long, books: List<Book>) {
@@ -295,6 +302,8 @@ class BookshelfFragment1() : BaseBookshelfFragment(R.layout.fragment_bookshelf1)
         }
             .filterNot { it in AppConfig.bookshelfHiddenTags[groupId].orEmpty() }
         bookTags = listOf("") + tags
+        binding.tabBarContainer.isVisible = tags.isNotEmpty()
+        binding.tvShelfCount.text = if (books.isEmpty()) "" else getString(R.string.shelf_count, books.size)
         if (selectedBookTag.isNotBlank() && selectedBookTag !in tags) {
             selectedBookTag = ""
             fragmentMap[groupId]?.setBookTagFilter("")

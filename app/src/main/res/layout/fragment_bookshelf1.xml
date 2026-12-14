@@ -104,10 +104,13 @@
                 android:id="@+id/tv_bookshelf_title"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:maxWidth="138dp"
                 android:includeFontPadding="false"
                 android:text="@string/bookshelf"
                 android:textColor="@color/primaryText"
-                android:textSize="24sp"
+                android:textSize="22sp"
                 android:textStyle="bold" />
 
             <androidx.appcompat.widget.AppCompatImageView
@@ -120,6 +123,15 @@
 
         </LinearLayout>
 
+        <TextView
+            android:id="@+id/tv_shelf_count"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="@color/secondaryText"
+            android:textSize="13sp" />
     </LinearLayout>
 
     <FrameLayout

@@ -1,9 +1,14 @@
 package io.wanjuan.app.ui.widget
 
 import android.content.Context
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
+import android.graphics.drawable.StateListDrawable
+import android.graphics.Typeface
 import android.text.TextUtils
 import android.util.AttributeSet
 import android.view.LayoutInflater
+import android.view.Gravity
 import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.core.content.ContextCompat
@@ -11,6 +16,8 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import io.wanjuan.app.R
 import io.wanjuan.app.lib.theme.UiCorner
+import io.wanjuan.app.lib.theme.accentColor
+import io.wanjuan.app.utils.dpToPx
 
 class RoundedTagBarView @JvmOverloads constructor(
     context: Context,
@@ -37,6 +44,7 @@ class RoundedTagBarView @JvmOverloads constructor(
     }
     private var items = emptyList<Item>()
     private var selectedIndex = RecyclerView.NO_POSITION
+    private var underline = false
     private var onTagClick: ((Int) -> Unit)? = null
     private var onTagLongClick: ((Int) -> Boolean)? = null
 
@@ -53,6 +61,31 @@ class RoundedTagBarView @JvmOverloads constructor(
             recyclerView,
             LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
         )
+    }
+
+    /** Use a slim selection marker on content pages while retaining the scroll and long press behavior. */
+    fun useUnderlineStyle() {
+        if (underline) return
+        underline = true
+        clipToOutline = false
+        background = null
+        setPadding(0, 0, 0, 0)
+        recyclerView.setPadding(0, 0, 0, 0)
+        adapter.notifyDataSetChanged()
+    }
+
+    private fun marker(): StateListDrawable {
+        val line = GradientDrawable().apply {
+            cornerRadius = 2.dpToPx().toFloat()
+            setColor(context.accentColor)
+        }
+        val underline = LayerDrawable(arrayOf(line)).apply {
+            setLayerSize(0, 18.dpToPx(), 3.dpToPx())
+            setLayerGravity(0, Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM)
+        }
+        return StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_selected), underline)
+        }
     }
 
     fun submitItems(items: List<Item>, selectedIndex: Int = this.selectedIndex) {
@@ -160,6 +193,15 @@ class RoundedTagBarView @JvmOverloads constructor(
             }
             holder.textView.alpha = item.alpha
             holder.textView.isSelected = position == selectedIndex
+            if (underline) holder.textView.apply {
+                if (layoutParams.height != LayoutParams.MATCH_PARENT) {
+                    layoutParams = layoutParams.apply { height = LayoutParams.MATCH_PARENT }
+                    background = marker()
+                    textSize = 14f
+                    setPadding(10.dpToPx(), 0, 10.dpToPx(), 3.dpToPx())
+                }
+                setTypeface(Typeface.DEFAULT, if (isSelected) Typeface.BOLD else Typeface.NORMAL)
+            }
             holder.textView.setOnClickListener {
                 val bindingPosition = holder.bindingAdapterPosition
                 if (bindingPosition != RecyclerView.NO_POSITION) {

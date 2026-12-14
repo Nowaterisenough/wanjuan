@@ -1,0 +1,10 @@
+<resources>
+    <string name="shelf_count">%1$d books</string>
+    <string name="discover_retry">Tap to retry</string>
+    <dimen name="main_nav_horizontal_label">13sp</dimen>
+    <style name="MainNavHorizontalLabel" parent="TextAppearance.MaterialComponents.Caption">
+        <item name="android:textSize">@dimen/main_nav_horizontal_label</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+</resources>

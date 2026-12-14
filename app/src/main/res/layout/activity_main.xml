@@ -78,6 +78,9 @@
                 android:paddingStart="@dimen/read_bottom_nav_horizontal_padding"
                 android:paddingEnd="@dimen/read_bottom_nav_horizontal_padding"
                 app:itemIconSize="@dimen/read_top_bar_icon_size"
+                app:horizontalItemTextAppearanceActive="@style/MainNavHorizontalLabel"
+                app:horizontalItemTextAppearanceInactive="@style/MainNavHorizontalLabel"
+                app:iconLabelHorizontalSpacing="5dp"
                 app:labelVisibilityMode="selected"
                 app:menu="@menu/main_bnv" />
 

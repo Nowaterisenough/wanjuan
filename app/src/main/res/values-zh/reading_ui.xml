@@ -1,0 +1,4 @@
+<resources>
+    <string name="shelf_count">%1$d 本</string>
+    <string name="discover_retry">点击重试</string>
+</resources>

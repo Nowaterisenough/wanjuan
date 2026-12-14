@@ -14,6 +14,7 @@ import io.wanjuan.app.databinding.ItemBookshelfListGroupBinding
 import io.wanjuan.app.help.book.isUpError
 import io.wanjuan.app.help.book.isLocal
 import io.wanjuan.app.help.config.AppConfig
+import io.wanjuan.app.ui.main.bookshelf.updateShelfMetadata
 import io.wanjuan.app.utils.gone
 import io.wanjuan.app.utils.invisible
 import io.wanjuan.app.utils.visible
@@ -73,9 +74,7 @@ class BooksAdapterList(context: Context, callBack: CallBack) :
             tvLast.text = item.latestChapterTitle
             ivCover.load(item, false)
             flHasNew.visible()
-            ivAuthor.visible()
-            ivLast.visible()
-            ivRead.visible()
+            updateShelfMetadata(item)
             upRefresh(this, item)
         }
 
@@ -100,6 +99,7 @@ class BooksAdapterList(context: Context, callBack: CallBack) :
                         }
                     }
                 }
+                updateShelfMetadata(item)
             }
         }
 
