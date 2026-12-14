@@ -512,24 +512,8 @@ interface JsExtensions : JsEncodeUtils {
         return get(urlStr, headers, null)
     }
 
-    fun get(urlStr: String, headers: Map<String, String>, timeout: Int?): Connection.Response {
-        val requestHeaders = if (getSource()?.enabledCookieJar == true) {
-            headers.toMutableMap().apply { put(cookieJarHeader, "1") }
-        } else headers
-        val rateLimiter = ConcurrentRateLimiter(getSource())
-        val response = rateLimiter.withLimitBlocking {
-            rhinoContextOrNull?.ensureActive()
-            Jsoup.connect(urlStr)
-                .sslSocketFactory(SSLHelper.unsafeSSLSocketFactory)
-                .timeout(timeout ?: 30000)
-                .ignoreContentType(true)
-                .followRedirects(false)
-                .headers(requestHeaders)
-                .method(Connection.Method.GET)
-                .execute()
-        }
-        return response
-    }
+    fun get(urlStr: String, headers: Map<String, String>, timeout: Int?): Connection.Response =
+        executeJsoupRequest(urlStr, headers, timeout, Connection.Method.GET)
 
     /**
      * js实现重定向拦截,网络访问head,不返回Response Body更省流量
@@ -538,24 +522,8 @@ interface JsExtensions : JsEncodeUtils {
         return head(urlStr, headers, null)
     }
 
-    fun head(urlStr: String, headers: Map<String, String>, timeout: Int?): Connection.Response {
-        val requestHeaders = if (getSource()?.enabledCookieJar == true) {
-            headers.toMutableMap().apply { put(cookieJarHeader, "1") }
-        } else headers
-        val rateLimiter = ConcurrentRateLimiter(getSource())
-        val response = rateLimiter.withLimitBlocking {
-            rhinoContextOrNull?.ensureActive()
-            Jsoup.connect(urlStr)
-                .sslSocketFactory(SSLHelper.unsafeSSLSocketFactory)
-                .timeout(timeout ?: 30000)
-                .ignoreContentType(true)
-                .followRedirects(false)
-                .headers(requestHeaders)
-                .method(Connection.Method.HEAD)
-                .execute()
-        }
-        return response
-    }
+    fun head(urlStr: String, headers: Map<String, String>, timeout: Int?): Connection.Response =
+        executeJsoupRequest(urlStr, headers, timeout, Connection.Method.HEAD)
 
     /**
      * 网络访问post
@@ -564,24 +532,32 @@ interface JsExtensions : JsEncodeUtils {
         return post(urlStr, body, headers, null)
     }
 
-    fun post(urlStr: String, body: String, headers: Map<String, String>, timeout: Int?): Connection.Response {
-        val requestHeaders = if (getSource()?.enabledCookieJar == true) {
-            headers.toMutableMap().apply { put(cookieJarHeader, "1") }
+    fun post(urlStr: String, body: String, headers: Map<String, String>, timeout: Int?): Connection.Response =
+        executeJsoupRequest(urlStr, headers, timeout, Connection.Method.POST, body)
+
+    private fun executeJsoupRequest(
+        url: String,
+        headers: Map<String, String>,
+        timeout: Int?,
+        method: Connection.Method,
+        body: String? = null
+    ): Connection.Response {
+        val source = getSource()
+        val requestHeaders = if (source?.enabledCookieJar == true) {
+            headers + (cookieJarHeader to "1")
         } else headers
-        val rateLimiter = ConcurrentRateLimiter(getSource())
-        val response = rateLimiter.withLimitBlocking {
+        return ConcurrentRateLimiter(source).withLimitBlocking {
             rhinoContextOrNull?.ensureActive()
-            Jsoup.connect(urlStr)
-                .sslSocketFactory(SSLHelper.unsafeSSLSocketFactory)
+            Jsoup.connect(url)
+                .sslContext(SSLHelper.unsafeSSLContext)
                 .timeout(timeout ?: 30000)
                 .ignoreContentType(true)
                 .followRedirects(false)
-                .requestBody(body)
+                .apply { if (body != null) requestBody(body) }
                 .headers(requestHeaders)
-                .method(Connection.Method.POST)
+                .method(method)
                 .execute()
         }
-        return response
     }
 
     /* Str转ByteArray */

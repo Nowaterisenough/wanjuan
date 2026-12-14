@@ -1,10 +1,4 @@
 plugins {
-//    id "com.android.application"
-//    id 'org.jetbrains.kotlin.android'
-//    id 'kotlin-parcelize'
-//    //id 'kotlin-kapt'
-//    id 'com.google.devtools.ksp'
-
     alias libs.plugins.android.application
     alias libs.plugins.kotlin.parcelize
     alias libs.plugins.room
@@ -207,9 +201,6 @@ if (project.hasProperty("releaseInstrumentation")) {
 }
 
 dependencies {
-    //compileOnly "com.android.tools.build:gradle:$agp_version"
-    //noinspection GradleDependency,GradlePackageUpdate
-    //coreLibraryDesugaring('com.android.tools:desugar_jdk_libs_nio:2.0.4')
     coreLibraryDesugaring(libs.desugar)
     testImplementation(libs.junit)
     testImplementation 'org.json:json:20240303'
@@ -217,15 +208,10 @@ dependencies {
     //kotlin
     //noinspection GradleDependency,DifferentStdlibGradleVersion
     implementation(libs.kotlin.stdlib)
-    //Kotlin反射
     //noinspection GradleDependency,DifferentStdlibGradleVersion
-    //implementation(libs.kotlin.reflect)
-
 
     //协程
-    //def coroutines_version = '1.7.3'
     implementation(libs.bundles.coroutines)
-
 
     //图像处理库Toolkit
     implementation(libs.renderscript.intrinsics.replacement.toolkit)
@@ -233,7 +219,7 @@ dependencies {
     //androidX
     implementation(libs.core.ktx)
     implementation(libs.appcompat.appcompat)
-    implementation(libs.activity.ktx)
+    implementation(libs.activity.activity)
     implementation(libs.fragment.ktx)
     implementation(libs.preference.ktx)
     implementation(libs.androidx.constraintlayout)
@@ -254,19 +240,14 @@ dependencies {
     implementation libs.firebase.perf
 
     //lifecycle
-    implementation(libs.lifecycle.common.java8)
     implementation(libs.lifecycle.service)
 
     //media
     implementation(libs.media.media)
     // For media playback using ExoPlayer
     implementation(libs.media3.exoplayer)
-    //implementation(libs.media3.exoplayer.hls)
-    //implementation(libs.media3.ui)
     // For loading data using the OkHttp network stack
     implementation(libs.media3.datasource.okhttp)
-    // For exposing and controlling media sessions
-    //implementation "androidx.media3:media3-session:$media3_version"
 
     //videoPlayer
     implementation(libs.gsyVideoPlayer.java)
@@ -281,8 +262,6 @@ dependencies {
 
     //room sql语句不高亮解决方法https://issuetracker.google.com/issues/234612964#comment6
     implementation(libs.room.runtime)
-    implementation(libs.room.ktx)
-    //kapt("androidx.room:room-compiler:$room_version")
     ksp(libs.room.compiler)
     androidTestImplementation(libs.room.testing)
 
@@ -295,8 +274,6 @@ dependencies {
     implementation(libs.jsoupxpath)
     implementation(project(path: ':modules:book'))
     implementation(project(path: ':modules:rhino'))
-
-    //JS rhino
 
     //网络
     implementation(libs.okhttp)
@@ -343,12 +320,8 @@ dependencies {
     implementation(libs.quick.chinese.transfer.core)
 
     //加解密类库,有些书源使用
-    //noinspection GradleDependency,GradlePackageUpdate
     implementation(libs.hutool.crypto)
     implementation libs.glide.recyclerview
-
-    //LeakCanary, 内存泄露检测
-    //debugImplementation('com.squareup.leakcanary:leakcanary-android:2.7')
 
     //com.github.AmrDeveloper:CodeView代码编辑已集成到应用内
     //epubLib集成到应用内

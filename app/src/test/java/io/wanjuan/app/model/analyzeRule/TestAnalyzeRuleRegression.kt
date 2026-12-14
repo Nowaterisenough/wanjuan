@@ -49,6 +49,36 @@ class TestAnalyzeRuleRegression {
     }
 
     @Test
+    fun indexRulesAndNestedQueriesLeaveTheOriginalDocumentIntact() {
+        val doc = org.jsoup.Jsoup.parse("<main><ul><li>A</li><li>B</li><li>C</li></ul></main>")
+        val parser = AnalyzeByJSoup(doc)
+        val original = doc.outerHtml()
+        repeat(2) {
+            assertEquals(listOf("A", "C"), parser.getElements("ul@li!1").eachText())
+            assertEquals(listOf("B"), parser.getElements("ul@li[!0,-1]").eachText())
+            assertEquals(listOf("C", "A"), parser.getElements("ul@li[-1,0]").eachText())
+            assertEquals(listOf("C", "B", "A"), parser.getElements("li[2:0]").eachText())
+            assertEquals(listOf("A", "B", "C"), parser.getStringList("main@ul@li@text"))
+            assertEquals(original, doc.outerHtml())
+        }
+    }
+
+    @Test
+    fun xpathAndJsoupCanShareTheSameDocument() {
+        val doc = org.jsoup.Jsoup.parse("<ul><li>A</li><li>B</li></ul>")
+        val xpath = AnalyzeByXPath(doc)
+        assertEquals(listOf("A"), AnalyzeByJSoup(doc).getElements("li!-1").eachText())
+        assertEquals(listOf("A", "B"), xpath.getElements("//li")?.map { it.asElement().text() })
+    }
+
+    @Test
+    fun xmlRulesSupportRepeatedLookups() {
+        val parser = AnalyzeByJSoup("<?xml version='1.0'?><feed><entry>One</entry><entry>Two</entry></feed>")
+        assertEquals(listOf("Two"), parser.getElements("feed@entry!0").eachText())
+        assertEquals(listOf("One", "Two"), parser.getStringList("feed@entry@text"))
+    }
+
+    @Test
     fun htmlRuleDoesNotMutateElementsUsedByLaterRules() {
         val analyzeByJSoup = AnalyzeByJSoup("<div><script>bad()</script><span>ok</span></div>")
 

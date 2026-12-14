@@ -16,10 +16,6 @@ import org.seimicrawler.xpath.JXNode
 @Keep
 class AnalyzeByJSoup(doc: Any) {
 
-    companion object {
-        private val nullSet = setOf(null)
-    }
-
     private var element: Element = parse(doc)
 
     private fun parse(doc: Any): Element {
@@ -80,7 +76,7 @@ class AnalyzeByJSoup(doc: Any) {
 
         if (sourceRule.elementsRule.isEmpty()) {
 
-            textS.add(element.data() ?: "")
+            textS.add(element.data())
 
         } else {
 
@@ -168,17 +164,9 @@ class AnalyzeByJSoup(doc: Any) {
                 val rs = rsRule.splitRule("@")
 
                 val el = if (rs.size > 1) {
-                    val el = Elements()
-                    el.add(temp)
-                    for (rl in rs) {
-                        val es = Elements()
-                        for (et in el) {
-                            es.addAll(getElements(et, rl))
-                        }
-                        el.clear()
-                        el.addAll(es)
+                    rs.fold(Elements(temp)) { parents, part ->
+                        parents.flatMapTo(Elements()) { getElements(it, part) }
                     }
-                    el
                 } else ElementsSingle().getElementsSingle(temp, ruleStr)
 
                 elementsList.add(el)
@@ -228,7 +216,6 @@ class AnalyzeByJSoup(doc: Any) {
             for (elt in elements) {
                 es.addAll(ElementsSingle().getElementsSingle(elt, rules[i]))
             }
-            elements.clear()
             elements = es
         }
         return if (elements.isEmpty()) null else getResultLast(elements, rules[last])
@@ -319,7 +306,7 @@ class AnalyzeByJSoup(doc: Any) {
             /**
              * 获取所有元素
              * */
-            var elements =
+            val elements =
                 if (beforeRule.isEmpty()) temp.children() //允许索引直接作为根元素，此时前置规则为空，效果与children相同
                 else {
                     val rules = beforeRule.split(".")
@@ -393,27 +380,12 @@ class AnalyzeByJSoup(doc: Any) {
 
             }
 
-            /**
-             * 根据索引集合筛选元素
-             * */
-            if (split == '!') { //排除
-
-                for (pcInt in indexSet) elements[pcInt] = null
-
-                elements.removeAll(nullSet) //测试过，这样就行
-
-            } else if (split == '.') { //选择
-
-                val es = Elements()
-
-                for (pcInt in indexSet) es.add(elements[pcInt])
-
-                elements = es
-
+            // Mutating a jsoup Elements list can also remove nodes from the source document.
+            return when (split) {
+                '!' -> elements.filterIndexedTo(Elements()) { index, _ -> index !in indexSet }
+                '.' -> indexSet.mapTo(Elements()) { elements[it] }
+                else -> elements
             }
-
-            return elements //返回筛选结果
-
         }
 
         private fun findIndexSet(rule: String) {

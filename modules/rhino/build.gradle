@@ -1,6 +1,4 @@
 plugins {
-    //d 'com.android.library'
-    //id 'org.jetbrains.kotlin.android'
     alias libs.plugins.android.library
 }
 
@@ -39,7 +37,4 @@ dependencies {
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.okhttp)
     implementation(libs.androidx.collection)
-
-//    def coroutines_version = '1.7.3'
-//    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:$coroutines_version")
 }
