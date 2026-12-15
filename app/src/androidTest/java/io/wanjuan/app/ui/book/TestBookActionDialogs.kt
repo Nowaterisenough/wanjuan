@@ -1,5 +1,6 @@
 package io.wanjuan.app.ui.book
 
+import io.wanjuan.app.ui.book.cache.CacheManageActivity
 import android.os.SystemClock
 import androidx.test.espresso.NoMatchingViewException
 import androidx.test.espresso.matcher.ViewMatchers.withId
@@ -141,6 +142,17 @@ class TestBookActionDialogs {
             }
             clickAlertButton(android.R.id.button1)
             scenario.onActivity { assertEquals(1, calls) }
+        }
+    }
+
+    @Test fun offlineManagerKeepsBatchEntryAfterMenuInvalidation() {
+        ActivityScenario.launch(CacheManageActivity::class.java).use { scenario ->
+            scenario.onActivity { it.invalidateOptionsMenu() }
+            scenario.onActivity {
+                val action = it.findViewById<View>(R.id.btn_batch_export)
+                assertTrue(action.isShown)
+                assertTrue(action.hasOnClickListeners())
+            }
         }
     }
 }

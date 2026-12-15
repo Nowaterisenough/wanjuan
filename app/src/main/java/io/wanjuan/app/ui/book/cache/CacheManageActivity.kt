@@ -1,5 +1,6 @@
 package io.wanjuan.app.ui.book.cache
 
+import io.wanjuan.app.utils.startActivity
 import android.os.Bundle
 import android.graphics.Color
 import androidx.activity.viewModels
@@ -71,6 +72,7 @@ class CacheManageActivity :
         btnAudio.setOnClickListener { switchMode(CacheManageMode.AUDIO) }
         btnVideo.setOnClickListener { switchMode(CacheManageMode.VIDEO) }
         btnManga.setOnClickListener { switchMode(CacheManageMode.MANGA) }
+        btnBatchExport.setOnClickListener { startActivity<CacheActivity>() }
         btnUploadAll.setOnClickListener { uploadAll() }
         btnDeleteAll.setOnClickListener { deleteAll() }
         updateTabs(CacheManageMode.BOOK)

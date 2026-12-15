@@ -6,7 +6,7 @@
 
     <item
         android:id="@+id/menu_download"
-        android:icon="@drawable/ic_play_24dp"
+        android:icon="@drawable/ic_lucide_download"
         android:title="@string/action_download"
         app:showAsAction="always" />
 
@@ -22,26 +22,26 @@
 
     <item
         android:id="@+id/menu_export_all"
-        android:title="@string/export_all"
+        android:title="@string/export_action_all"
         app:showAsAction="never" />
 
     <item
         android:id="@+id/menu_enable_replace"
         android:checkable="true"
-        android:title="@string/replace_purify"
+        android:title="@string/export_use_book_rules"
         app:showAsAction="never" />
 
     <!--自定义导出章节 选择菜单-->
     <item
         android:id="@+id/menu_enable_custom_export"
         android:checkable="true"
-        android:title="@string/custom_export_section"
+        android:title="@string/epub_range_label"
         app:showAsAction="never" />
 
     <item
         android:id="@+id/menu_export_web_dav"
         android:checkable="true"
-        android:title="@string/export_to_web_dav"
+        android:title="@string/export_also_upload"
         app:showAsAction="never" />
 
     <item
@@ -79,7 +79,7 @@
 
     <item
         android:id="@+id/menu_export_charset"
-        android:title="@string/export_charset"
+        android:title="@string/export_txt_encoding"
         app:showAsAction="never" />
 
     <item

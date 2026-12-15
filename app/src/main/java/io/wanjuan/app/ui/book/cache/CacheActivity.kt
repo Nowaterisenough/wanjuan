@@ -1,5 +1,9 @@
 package io.wanjuan.app.ui.book.cache
 
+import kotlinx.parcelize.Parcelize
+import android.os.Parcelable
+import java.nio.charset.Charset
+import io.wanjuan.app.help.book.isLocal
 import android.annotation.SuppressLint
 import android.os.Bundle
 import android.view.Menu
@@ -85,34 +89,46 @@ class CacheActivity : VMBaseActivity<ActivityCacheBookBinding, CacheViewModel>()
     private val groupList: ArrayList<BookGroup> = arrayListOf()
     private var groupId: Long = -1
 
+    @Parcelize
+    private data class ExportRequest(
+        val urls: List<String>,
+        val type: String,
+        val custom: Boolean
+    ) : Parcelable
+
+    // A folder change never queues a job. A real export always has stable book URLs.
+    private var pendingExport: ExportRequest? = null
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putParcelable("pendingExport", pendingExport)
+        outState.putLong("groupId", groupId)
+        super.onSaveInstanceState(outState)
+    }
+
     private val exportDir = registerForActivityResult(HandleFileContract()) { result ->
-        var isReadyPath = false
-        var dirPath = ""
-        result.uri?.let { uri ->
-            if (uri.isContentScheme()) {
-                ACache.get().put(exportBookPathKey, uri.toString())
-                dirPath = uri.toString()
-                isReadyPath = true
-            } else {
-                uri.path?.let { path ->
-                    ACache.get().put(exportBookPathKey, path)
-                    dirPath = path
-                    isReadyPath = true
-                }
+        val request = pendingExport
+        pendingExport = null
+        val uri = result.uri ?: return@registerForActivityResult
+        val path = if (uri.isContentScheme()) uri.toString() else uri.path ?: return@registerForActivityResult
+        lifecycleScope.launch {
+            if (!canWrite(path)) {
+                toastOnUi(R.string.export_folder_invalid)
+                return@launch
             }
-        }
-        if (!isReadyPath) {
-            return@registerForActivityResult
-        }
-        if (enableCustomExport()) {// 启用自定义导出 and 导出类型为Epub
-            configExportSection(dirPath, result.requestCode)
-        } else {
-            startExport(dirPath, result.requestCode)
+            ACache.get().put(exportBookPathKey, path)
+            if (request == null) toastOnUi(R.string.export_folder_only)
+            else exportTo(path, request)
         }
     }
 
+    private suspend fun canWrite(path: String) = withContext(IO) {
+        runCatching { FileDoc.fromDir(path).checkWrite() }.getOrDefault(false)
+    }
+
     override fun onActivityCreated(savedInstanceState: Bundle?) {
-        groupId = intent.getLongExtra("groupId", -1)
+        @Suppress("DEPRECATION")
+        pendingExport = savedInstanceState?.getParcelable("pendingExport")
+        groupId = savedInstanceState?.getLong("groupId") ?: intent.getLongExtra("groupId", -1)
         lifecycleScope.launch {
             binding.titleBar.subtitle = withContext(IO) {
                 appDb.bookGroupDao.getByID(groupId)?.groupName
@@ -126,6 +142,8 @@ class CacheActivity : VMBaseActivity<ActivityCacheBookBinding, CacheViewModel>()
 
     override fun onCompatCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.book_cache, menu)
+        this.menu = menu
+        updateDownloadAction()
         menu.iconItemOnLongClick(R.id.menu_download) {
             modernMenuPopup = ModernActionPopup.showFromMenu(
                 it,
@@ -139,13 +157,13 @@ class CacheActivity : VMBaseActivity<ActivityCacheBookBinding, CacheViewModel>()
 
     override fun onPrepareOptionsMenu(menu: Menu): Boolean {
         this.menu = menu
+        updateDownloadAction()
         upMenu()
         return super.onPrepareOptionsMenu(menu)
     }
 
     override fun onMenuOpened(featureId: Int, menu: Menu): Boolean {
         menu.findItem(R.id.menu_enable_replace)?.isChecked = AppConfig.exportUseReplace
-        // 菜单打开时读取状态[enableCustomExport]
         menu.findItem(R.id.menu_enable_custom_export)?.isChecked = AppConfig.enableCustomExport
         menu.findItem(R.id.menu_export_no_chapter_name)?.isChecked = AppConfig.exportNoChapterName
         menu.findItem(R.id.menu_export_web_dav)?.isChecked = AppConfig.exportToWebDav
@@ -154,7 +172,7 @@ class CacheActivity : VMBaseActivity<ActivityCacheBookBinding, CacheViewModel>()
         menu.findItem(R.id.menu_export_type)?.title =
             "${getString(R.string.export_type)}(${getTypeName()})"
         menu.findItem(R.id.menu_export_charset)?.title =
-            "${getString(R.string.export_charset)}(${AppConfig.exportCharset})"
+            "${getString(R.string.export_txt_encoding)}(${AppConfig.exportCharset})"
         return super.onMenuOpened(featureId, menu)
     }
 
@@ -172,47 +190,31 @@ class CacheActivity : VMBaseActivity<ActivityCacheBookBinding, CacheViewModel>()
      */
     override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
-            R.id.menu_download,
-            R.id.menu_download_after -> {
-                if (!CacheBook.isRun) sureCacheBook {
-                    adapter.getItems().forEach { book ->
-                        CacheBook.start(
-                            this@CacheActivity,
-                            book,
-                            book.durChapterIndex,
-                            book.lastChapterIndex
-                        )
+            R.id.menu_download -> {
+                if (CacheBook.isRun) {
+                    alert(R.string.stop_all_downloads, R.string.stop_all_prompt) {
+                        okButton { CacheBook.stop(this@CacheActivity) }
+                        cancelButton()
                     }
                 } else {
-                    CacheBook.stop(this@CacheActivity)
-                }
-            }
-
-            R.id.menu_download_all -> {
-                if (!CacheBook.isRun) sureCacheBook {
-                    adapter.getItems().forEach { book ->
-                        CacheBook.start(
-                            this@CacheActivity,
-                            book,
-                            0,
-                            book.lastChapterIndex
-                        )
+                    val scopes = listOf(R.string.download_group_from, R.string.download_group_all)
+                    selector(R.string.settings_batch_download, scopes.map { getString(it) }) { _, index ->
+                        downloadGroup(index == 1)
                     }
-                } else {
-                    CacheBook.stop(this@CacheActivity)
                 }
             }
+            R.id.menu_download_after -> downloadGroup(false)
+            R.id.menu_download_all -> downloadGroup(true)
 
             R.id.menu_export_all -> exportAll()
             R.id.menu_enable_replace -> AppConfig.exportUseReplace = !item.isChecked
-            // 更改菜单状态[enableCustomExport]
             R.id.menu_enable_custom_export -> AppConfig.enableCustomExport = !item.isChecked
             R.id.menu_export_no_chapter_name -> AppConfig.exportNoChapterName = !item.isChecked
             R.id.menu_export_web_dav -> AppConfig.exportToWebDav = !item.isChecked
             R.id.menu_export_pics_file -> AppConfig.exportPictureFile = !item.isChecked
             R.id.menu_parallel_export -> AppConfig.parallelExportBook = !item.isChecked
             R.id.menu_export_folder -> {
-                selectExportFolder(-1)
+                selectExportFolder(null)
             }
 
             R.id.menu_export_file_name -> alertExportFileName()
@@ -305,19 +307,7 @@ class CacheActivity : VMBaseActivity<ActivityCacheBookBinding, CacheViewModel>()
             notifyItemChanged(it)
         }
         observeEvent<String>(EventBus.UP_DOWNLOAD_STATE) {
-            if (!CacheBook.isRun) {
-                menu?.findItem(R.id.menu_download)?.let { item ->
-                    item.setIconCompat(R.drawable.ic_play_24dp)
-                    item.setTitle(R.string.download_start)
-                }
-                menu?.applyTint(this)
-            } else {
-                menu?.findItem(R.id.menu_download)?.let { item ->
-                    item.setIconCompat(R.drawable.ic_stop_black_24dp)
-                    item.setTitle(R.string.stop)
-                }
-                menu?.applyTint(this)
-            }
+            updateDownloadAction()
         }
         observeEvent<Pair<Book, BookChapter>>(EventBus.SAVE_CONTENT) { (book, chapter) ->
             viewModel.cacheChapters[book.bookUrl]?.add(chapter.url)
@@ -325,40 +315,68 @@ class CacheActivity : VMBaseActivity<ActivityCacheBookBinding, CacheViewModel>()
         }
     }
 
-    override fun export(position: Int) {
-        val path = ACache.get().getAsString(exportBookPathKey)
-        lifecycleScope.launch {
-            if (path.isNullOrEmpty() ||
-                withContext(IO) { !FileDoc.fromDir(path).checkWrite() }
-            ) {
-                selectExportFolder(position)
-            } else if (enableCustomExport()) {// 启用自定义导出 and 导出类型为Epub
-                configExportSection(path, position)
-            } else {
-                startExport(path, position)
-            }
+    private fun updateDownloadAction() {
+        val running = CacheBook.isRun
+        menu?.findItem(R.id.menu_download)?.apply {
+            setIconCompat(if (running) R.drawable.ic_stop_black_24dp else R.drawable.ic_lucide_download)
+            setTitle(if (running) R.string.stop_all_downloads else R.string.download_start)
         }
+        menu?.applyTint(this)
+    }
+
+    private fun downloadGroup(all: Boolean) {
+        val books = adapter.getItems().filterNot { it.isLocal }.map { it.copy() }
+        if (books.isEmpty()) return toastOnUi(R.string.export_empty)
+        val range = getString(if (all) R.string.download_every_chapter else R.string.download_current_chapter)
+        alert(getString(R.string.action_download), getString(R.string.download_group_confirm, books.size, range)) {
+            okButton {
+                books.forEach { book ->
+                    CacheBook.start(this@CacheActivity, book, if (all) 0 else book.durChapterIndex, book.lastChapterIndex)
+                }
+            }
+            cancelButton()
+        }
+    }
+
+    override fun export(book: Book) {
+        val url = book.bookUrl
+        if (ExportBookService.canRetry(url)) {
+            alert(book.name, getString(R.string.export_retry_choice)) {
+                positiveButton(R.string.export_upload_retry) {
+                    lifecycleScope.launch {
+                        ExportBookService.retryUpload(url)
+                        notifyItemChanged(url)
+                    }
+                }
+                neutralButton(R.string.export_again) { requestExport(listOf(url)) }
+                cancelButton()
+            }
+        } else requestExport(listOf(url))
     }
 
     private fun exportAll() {
-        val path = ACache.get().getAsString(exportBookPathKey)
-        if (path.isNullOrEmpty()) {
-            selectExportFolder(-10)
-        } else {
-            startExport(path, -10)
+        val urls = adapter.getItems().map { it.bookUrl }
+        if (urls.isEmpty()) return toastOnUi(R.string.no_book)
+        alert(getString(R.string.export_action_all), getString(R.string.export_all_confirm, urls.size, getTypeName())) {
+            okButton { requestExport(urls) }
+            cancelButton()
         }
     }
 
-    /**
-     * 配置自定义导出对话框
-     *
-     * @param path  导出路径
-     * @param position  book位置
-     * @author Discut
-     * @since 1.0.0
-     */
-    private fun configExportSection(path: String, position: Int) {
+    private fun requestExport(urls: List<String>) {
+        val request = ExportRequest(urls, getTypeName(), enableCustomExport())
+        val path = ACache.get().getAsString(exportBookPathKey)
+        lifecycleScope.launch {
+            if (path.isNullOrEmpty() || !canWrite(path)) selectExportFolder(request)
+            else exportTo(path, request)
+        }
+    }
 
+    private fun exportTo(path: String, request: ExportRequest) {
+        if (request.custom) configExportSection(path, request) else startExport(path, request)
+    }
+
+    private fun configExportSection(path: String, request: ExportRequest) {
         val alertBinding = DialogSelectSectionExportBinding.inflate(layoutInflater)
             .apply {
                 fun verifyExportFileNameJsStr(js: String): Boolean {
@@ -369,7 +387,7 @@ class CacheActivity : VMBaseActivity<ActivityCacheBookBinding, CacheViewModel>()
                 fun enableLyEtEpubFilenameIcon() {
                     lyEtEpubFilename.endIconMode = TextInputLayout.END_ICON_CUSTOM
                     lyEtEpubFilename.setEndIconOnClickListener {
-                        adapter.getItem(position)?.run {
+                        appDb.bookDao.getBook(request.urls.first())?.run {
                             lyEtEpubFilename.helperText =
                                 if (verifyExportFileNameJsStr(etEpubFilename.text.toString()))
                                     "${resources.getString(R.string.result_analyzed)}: ${
@@ -382,7 +400,7 @@ class CacheActivity : VMBaseActivity<ActivityCacheBookBinding, CacheViewModel>()
                                 else "Error"
                         } ?: run {
                             lyEtEpubFilename.helperText = "Error"
-                            AppLog.put("未找到书籍，position is $position")
+                            AppLog.put("未找到要导出的书籍")
                         }
                     }
                 }
@@ -438,7 +456,7 @@ class CacheActivity : VMBaseActivity<ActivityCacheBookBinding, CacheViewModel>()
                 // 默认选择自定义导出
                 cbSelectExport.callOnClick()
             }
-        val alertDialog = alert(titleResource = R.string.select_section_export) {
+        val alertDialog = alert(title = getString(R.string.batch_scope_title, request.urls.size)) {
             customView { alertBinding.root }
             positiveButton(R.string.ok)
             cancelButton()
@@ -446,8 +464,8 @@ class CacheActivity : VMBaseActivity<ActivityCacheBookBinding, CacheViewModel>()
         alertDialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             alertBinding.apply {
                 if (cbAllExport.isChecked) {
-                    startExport(path, position)
-                    alertDialog.hide()
+                    startExport(path, request)
+                    alertDialog.dismiss()
                     return@apply
                 }
                 val epubScope = etInputScope.text.toString()
@@ -456,61 +474,35 @@ class CacheActivity : VMBaseActivity<ActivityCacheBookBinding, CacheViewModel>()
                     return@apply
                 }
                 etInputScope.error = null
-                val epubSize = etEpubSize.text.toString().toIntOrNull() ?: 1
-                adapter.getItem(position)?.let { book ->
-                    startService<ExportBookService> {
-                        action = IntentAction.start
-                        putExtra("bookUrl", book.bookUrl)
-                        putExtra("exportType", "epub")
-                        putExtra("exportPath", path)
-                        putExtra("epubSize", epubSize)
-                        putExtra("epubScope", epubScope)
-                    }
+                val epubSize = etEpubSize.text.toString().ifBlank { "1" }.toIntOrNull()
+                if (epubSize == null || epubSize <= 0) {
+                    etEpubSize.error = getString(R.string.export_invalid_range)
+                    return@setOnClickListener
                 }
-                alertDialog.hide()
+                startExport(path, request, epubScope, epubSize)
+                alertDialog.dismiss()
             }
-
         }
     }
 
-    private fun selectExportFolder(exportPosition: Int) {
-        val default = arrayListOf<SelectItem<Int>>()
-        val path = ACache.get().getAsString(exportBookPathKey)
-        if (!path.isNullOrEmpty()) {
-            default.add(SelectItem(path, -1))
+    private fun selectExportFolder(request: ExportRequest?) {
+        pendingExport = request
+        val defaults = arrayListOf<SelectItem<Int>>()
+        ACache.get().getAsString(exportBookPathKey)?.takeIf { it.isNotEmpty() }?.let {
+            defaults.add(SelectItem(it, -1))
         }
-        exportDir.launch {
-            otherActions = default
-            requestCode = exportPosition
-        }
+        exportDir.launch { otherActions = defaults }
     }
 
-    private fun startExport(path: String, exportPosition: Int) {
-        val exportType = when (AppConfig.exportType) {
-            1 -> "epub"
-            else -> "txt"
-        }
-        if (exportPosition == -10) {
-            if (adapter.getItems().isNotEmpty()) {
-                adapter.getItems().forEach { book ->
-                    startService<ExportBookService> {
-                        action = IntentAction.start
-                        putExtra("bookUrl", book.bookUrl)
-                        putExtra("exportType", exportType)
-                        putExtra("exportPath", path)
-                    }
-                }
-            } else {
-                toastOnUi(R.string.no_book)
-            }
-        } else if (exportPosition >= 0) {
-            adapter.getItem(exportPosition)?.let { book ->
-                startService<ExportBookService> {
-                    action = IntentAction.start
-                    putExtra("bookUrl", book.bookUrl)
-                    putExtra("exportType", exportType)
-                    putExtra("exportPath", path)
-                }
+    private fun startExport(path: String, request: ExportRequest, scope: String? = null, size: Int = 1) {
+        request.urls.forEach { url ->
+            startService<ExportBookService> {
+                action = IntentAction.start
+                putExtra("bookUrl", url)
+                putExtra("exportType", request.type)
+                putExtra("exportPath", path)
+                putExtra("epubSize", size)
+                putExtra("epubScope", scope)
             }
         }
     }
@@ -553,19 +545,12 @@ class CacheActivity : VMBaseActivity<ActivityCacheBookBinding, CacheViewModel>()
             }
             customView { alertBinding.root }
             okButton {
-                AppConfig.exportCharset = alertBinding.editView.text?.toString() ?: "UTF-8"
+                val name = alertBinding.editView.text.toString().trim().ifBlank { "UTF-8" }
+                runCatching { Charset.forName(name) }
+                    .onSuccess { AppConfig.exportCharset = it.name() }
+                    .onFailure { toastOnUi(R.string.export_charset_error) }
             }
             cancelButton()
-        }
-    }
-
-    private fun sureCacheBook(action: () -> Unit) {
-        alert(R.string.draw) {
-            setMessage(R.string.sure_cache_book)
-            noButton()
-            yesButton {
-                action.invoke()
-            }
         }
     }
 

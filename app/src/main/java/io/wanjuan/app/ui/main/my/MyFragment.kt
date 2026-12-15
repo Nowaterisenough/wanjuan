@@ -1,5 +1,6 @@
 package io.wanjuan.app.ui.main.my
 
+import io.wanjuan.app.ui.book.cache.CacheActivity
 import android.content.res.XmlResourceParser
 import android.os.Build
 import android.os.Bundle
@@ -169,6 +170,7 @@ class MyFragment() : BaseFragment(R.layout.fragment_my_config), MainFragmentInte
                 "navigation_bar_manage" -> "底栏 导航栏 图标 侧栏"
                 "discoverySubscriptionSettings" -> "发现 订阅 底栏入口"
                 "cacheManage" -> "缓存 下载 离线 管理"
+                "batchExport" -> "下载 批量 导出 书籍 epub txt 编码 文件夹"
                 "themeMode" -> "暗色 亮色 夜间 护眼 墨水屏 跟随系统"
                 "readerFont" -> "字大小 字号 字体 字重 字间距 行距"
                 "readerSpacing" -> "边距 页眉 页脚 缩进 段间距 段落"
@@ -206,7 +208,9 @@ class MyFragment() : BaseFragment(R.layout.fragment_my_config), MainFragmentInte
                 guide(R.string.settings_reader_background, "readerBackground", R.string.settings_path_background),
                 guide(R.string.settings_reader_turn_effect, "readerAnimation", R.string.settings_path_turn)
             )
-            (pages + display + reader).distinctBy { it.key }
+            val export = SubSearchItem(AppSettingsPage.STORAGE, getString(R.string.settings_batch_download),
+                getString(R.string.group_actions), "batchExport")
+            (pages + display + reader + export).distinctBy { it.key }
         }
         private lateinit var results: PreferenceCategory
         private lateinit var readerResults: PreferenceCategory
@@ -299,7 +303,8 @@ class MyFragment() : BaseFragment(R.layout.fragment_my_config), MainFragmentInte
                         else getString(match.readerPath) + " · " + getString(R.string.settings_reader_choose)
                         icon = findPreference<Preference>(match.page.parentKey ?: match.page.key)?.icon
                         setOnPreferenceClickListener {
-                            if (match.readerPath != null) chooseBook(match)
+                            if (match.key == "batchExport") startActivity<CacheActivity>()
+                            else if (match.readerPath != null) chooseBook(match)
                             else {
                                 val child = AppSettingsPage.entries.firstOrNull { it.key == match.key }
                                 if (child != null) openPage(child) else openPage(match.page, match.key)

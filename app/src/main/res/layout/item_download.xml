@@ -8,6 +8,8 @@
 
     <TextView
         android:id="@+id/tv_name"
+        android:textSize="16sp"
+        android:textStyle="bold"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:singleLine="true"
@@ -30,6 +32,8 @@
 
     <TextView
         android:id="@+id/tv_download"
+        android:layout_marginTop="4dp"
+        android:textSize="13sp"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:singleLine="true"
@@ -54,6 +58,8 @@
 
     <TextView
         android:id="@+id/tv_export"
+        android:minHeight="44dp"
+        android:gravity="center"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:background="?attr/selectableItemBackground"

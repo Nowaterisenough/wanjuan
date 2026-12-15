@@ -1,5 +1,7 @@
 package io.wanjuan.app.ui.book.cache
 
+import androidx.core.view.isVisible
+import io.wanjuan.app.lib.theme.accentColor
 import android.content.Context
 import android.view.ViewGroup
 import android.widget.ImageView
@@ -45,7 +47,10 @@ class CacheAdapter(context: Context, private val callBack: CallBack) :
         binding.run {
             if (payloads.isEmpty()) {
                 tvName.text = item.name
-                tvAuthor.text = context.getString(R.string.author_show, item.getRealAuthor())
+                val author = item.getRealAuthor()
+                tvAuthor.isVisible = author.isNotBlank()
+                tvAuthor.text = context.getString(R.string.author_show, author)
+                tvExport.setTextColor(context.accentColor)
                 if (item.isLocal) {
                     tvDownload.setText(R.string.local_book)
                 } else {
@@ -90,8 +95,12 @@ class CacheAdapter(context: Context, private val callBack: CallBack) :
                     }
                 }
             }
+            tvMsg.setOnClickListener {
+                val book = getItem(holder.bindingAdapterPosition) ?: return@setOnClickListener
+                if (io.wanjuan.app.service.ExportBookService.canRetry(book.bookUrl)) callBack.export(book)
+            }
             tvExport.setOnClickListener {
-                callBack.export(holder.layoutPosition)
+                getItem(holder.bindingAdapterPosition)?.let(callBack::export)
             }
         }
     }
@@ -101,14 +110,16 @@ class CacheAdapter(context: Context, private val callBack: CallBack) :
             iv.gone()
         } else {
             iv.visible()
+            iv.contentDescription = context.getString(R.string.download_every_chapter)
             CacheBook.cacheBookMap[book.bookUrl]?.let {
                 if (!it.isStop()) {
+                    iv.contentDescription = context.getString(R.string.stop)
                     iv.setImageResource(R.drawable.ic_stop_black_24dp)
                 } else {
-                    iv.setImageResource(R.drawable.ic_play_24dp)
+                    iv.setImageResource(R.drawable.ic_lucide_download)
                 }
             } ?: let {
-                iv.setImageResource(R.drawable.ic_play_24dp)
+                iv.setImageResource(R.drawable.ic_lucide_download)
             }
         }
     }
@@ -134,7 +145,7 @@ class CacheAdapter(context: Context, private val callBack: CallBack) :
 
     interface CallBack {
         val cacheChapters: HashMap<String, HashSet<String>>
-        fun export(position: Int)
+        fun export(book: Book)
         fun exportProgress(bookUrl: String): Int?
         fun exportMsg(bookUrl: String): String?
     }
