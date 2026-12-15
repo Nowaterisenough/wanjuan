@@ -1,5 +1,6 @@
 package io.wanjuan.app.ui.book.read
 
+import io.wanjuan.app.ui.book.searchContent.ReaderSearchMatches
 import android.app.Application
 import android.content.Intent
 import android.net.Uri
@@ -423,28 +424,16 @@ class ReadBookViewModel(application: Application) : BaseViewModel(application) {
     ): Array<Int> {
         // calculate search result's pageIndex
         val pages = textChapter.pages
+        if (pages.isEmpty()) return arrayOf(0, 0, 0, 0, 0, 0)
         val content = textChapter.getContent()
-        var queryLength = searchContentQuery.length
-
-        var index: Int
-        if (searchResult.isRegex) {
-            val regex = Regex(searchContentQuery)
-            val matches = regex.findAll(content)
-            val match = matches.elementAtOrNull(searchResult.resultCountWithinChapter)
-            queryLength = match?.value?.length ?: 0
-            index = match?.range?.first ?: -1
-        } else {
-            var count = 0
-            index = content.indexOf(searchContentQuery)
-            while (count != searchResult.resultCountWithinChapter) {
-                index = content.indexOf(searchContentQuery, index + queryLength)
-                count += 1
-            }
-        }
-        val contentPosition = index
+        val regex = if (searchResult.isRegex) Regex(searchResult.query) else null
+        val match = ReaderSearchMatches.find(content, searchResult.query, regex, Int.MAX_VALUE)
+            .elementAtOrNull(searchResult.resultCountWithinChapter)
+        val queryLength = match?.let { it.last - it.first + 1 } ?: 0
+        val contentPosition = match?.first ?: searchResult.queryIndexInChapter.coerceIn(0, (content.length - 1).coerceAtLeast(0))
         var pageIndex = 0
         var length = pages[pageIndex].text.length
-        while (length < contentPosition && pageIndex + 1 < pages.size) {
+        while (length <= contentPosition && pageIndex + 1 < pages.size) {
             pageIndex += 1
             length += pages[pageIndex].text.length
         }
@@ -452,6 +441,7 @@ class ReadBookViewModel(application: Application) : BaseViewModel(application) {
         // calculate search result's lineIndex
         val currentPage = pages[pageIndex]
         val curTextLines = currentPage.lines
+        if (match == null || curTextLines.isEmpty()) return arrayOf(pageIndex, 0, 0, 0, 0, 0)
         var lineIndex = 0
         var curLine = curTextLines[lineIndex]
         length = length - currentPage.text.length + curLine.text.length

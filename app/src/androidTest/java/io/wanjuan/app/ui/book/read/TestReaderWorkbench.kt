@@ -1,5 +1,6 @@
 package io.wanjuan.app.ui.book.read
 
+import android.widget.EditText
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
@@ -23,6 +24,25 @@ import java.lang.reflect.Proxy
 @RunWith(AndroidJUnit4::class)
 class TestReaderWorkbench {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
+
+    @Test
+    fun repaginationKeepsSearchFieldAndCaretMounted() {
+        instrumentation.runOnMainSync {
+            val context = ContextThemeWrapper(instrumentation.targetContext, androidx.appcompat.R.style.Theme_AppCompat)
+            val callback = Proxy.newProxyInstance(
+                ReadMenu.CallBack::class.java.classLoader, arrayOf(ReadMenu.CallBack::class.java)
+            ) { _, _, _ -> null } as ReadMenu.CallBack
+            val menu = ReadMenuWorkbench(context, callback, {}, {}, {})
+            menu.show(ReadMenuWorkbench.Page.SEARCH, false)
+            val field = menu.descendants.filterIsInstance<EditText>().single()
+            field.setText("chapter")
+            field.setSelection(3)
+            menu.refreshBookInfo()
+            assertSame(field, menu.descendants.filterIsInstance<EditText>().single())
+            assertEquals(3, field.selectionStart)
+            assertEquals("chapter", field.text.toString())
+        }
+    }
 
     @Test
     fun progressTicksReuseControlsAndUpdateTheCurrentChapterCount() {

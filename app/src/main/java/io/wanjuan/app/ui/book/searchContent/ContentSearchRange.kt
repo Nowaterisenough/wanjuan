@@ -4,7 +4,7 @@ import android.content.Context
 import io.wanjuan.app.R
 import io.wanjuan.app.data.entities.BookChapter
 
-internal enum class ContentSearchRange(val label: Int) {
+enum class ContentSearchRange(val label: Int) {
     ALL(R.string.search_scope_entire_book), BEFORE(R.string.search_scope_before), AFTER(R.string.search_scope_after), CURRENT(R.string.search_current_chapter);
 
     fun chapters(all: List<BookChapter>, current: Int): List<BookChapter> = when (this) {

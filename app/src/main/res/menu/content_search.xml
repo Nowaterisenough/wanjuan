@@ -6,7 +6,7 @@
 
     <item
         android:id="@+id/menu_enable_replace"
-        android:title="@string/replace"
+        android:title="@string/search_original_text"
         android:checkable="true"
         app:showAsAction="never" />
 

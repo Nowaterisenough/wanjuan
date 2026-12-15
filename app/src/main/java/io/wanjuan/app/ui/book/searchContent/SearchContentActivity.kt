@@ -14,27 +14,20 @@ import io.wanjuan.app.R
 import io.wanjuan.app.base.VMBaseActivity
 import io.wanjuan.app.constant.AppLog
 import io.wanjuan.app.constant.EventBus
-import io.wanjuan.app.data.appDb
-import io.wanjuan.app.data.entities.Book
-import io.wanjuan.app.data.entities.BookChapter
 import io.wanjuan.app.databinding.ActivitySearchContentBinding
 import io.wanjuan.app.help.IntentData
-import io.wanjuan.app.help.book.BookHelp
-import io.wanjuan.app.help.book.isLocal
 import io.wanjuan.app.lib.theme.primaryTextColor
 import io.wanjuan.app.ui.widget.recycler.UpLinearLayoutManager
 import io.wanjuan.app.ui.widget.recycler.VerticalDivider
 import io.wanjuan.app.utils.applyNavigationBarMargin
 import io.wanjuan.app.utils.applyTint
 import io.wanjuan.app.utils.invisible
-import io.wanjuan.app.utils.observeEvent
 import io.wanjuan.app.utils.postEvent
 import io.wanjuan.app.utils.showSoftInput
 import io.wanjuan.app.utils.viewbindingdelegate.viewBinding
 import io.wanjuan.app.utils.visible
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -52,7 +45,7 @@ class SearchContentActivity :
     }
     private var durChapterIndex = 0
     private var searchJob: Job? = null
-    private var initJob: Job? = null
+    private val options get() = ContentSearchOptions.current(viewModel.bookUrl)
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
         binding.llSearchBaseInfo.setBackgroundResource(R.drawable.bg_search_glass_panel)
@@ -60,7 +53,7 @@ class SearchContentActivity :
         binding.tvCurrentSearchInfo.setTextColor(primaryTextColor)
         binding.ivSearchContentTop.setColorFilter(primaryTextColor)
         binding.ivSearchContentBottom.setColorFilter(primaryTextColor)
-        val searchResultList = IntentData.get<List<SearchResult>>("searchResultList")
+        val searchResultList = IntentData.get<List<SearchResult>>("searchResultList")?.toList()
         val position = intent.getIntExtra("searchResultIndex", 0)
         val noSearchResult = searchResultList == null
         initSearchView(noSearchResult)
@@ -82,8 +75,8 @@ class SearchContentActivity :
 
     override fun onMenuOpened(featureId: Int, menu: Menu): Boolean {
         menu.findItem(scopes[ContentSearchRange.saved(this).ordinal])?.isChecked = true
-        menu.findItem(R.id.menu_enable_replace)?.isChecked = SearchContentViewModel.replaceEnabled
-        menu.findItem(R.id.menu_enable_regex)?.isChecked = SearchContentViewModel.regexReplace
+        menu.findItem(R.id.menu_enable_replace)?.isChecked = options.original
+        menu.findItem(R.id.menu_enable_regex)?.isChecked = options.regex
         return super.onMenuOpened(featureId, menu)
     }
 
@@ -94,23 +87,21 @@ class SearchContentActivity :
             startContentSearch(searchView.query.toString().trim())
             return true
         }
-        when (item.itemId) {
-            R.id.menu_enable_replace -> {
-                SearchContentViewModel.replaceEnabled = !SearchContentViewModel.replaceEnabled
-                item.isChecked = SearchContentViewModel.replaceEnabled
-            }
-            R.id.menu_enable_regex -> {
-                SearchContentViewModel.regexReplace = !SearchContentViewModel.regexReplace
-                item.isChecked = SearchContentViewModel.regexReplace
-            }
+        val next = when (item.itemId) {
+            R.id.menu_enable_replace -> options.copy(original = !options.original)
+            R.id.menu_enable_regex -> options.copy(regex = !options.regex)
+            else -> return super.onCompatOptionsItemSelected(item)
         }
-        return super.onCompatOptionsItemSelected(item)
+        ContentSearchOptions.update(viewModel.bookUrl, next)
+        item.isChecked = !item.isChecked
+        startContentSearch(searchView.query.toString().trim())
+        return true
     }
 
     private fun initSearchResultList(list: List<SearchResult>?, position: Int) {
         list ?: return
+        viewModel.searchResultList.clear()
         viewModel.searchResultList.addAll(list)
-        viewModel.searchResultCounts = list.size
         adapter.setItems(list)
         binding.recyclerView.scrollToPosition(position)
     }
@@ -164,98 +155,63 @@ class SearchContentActivity :
     @SuppressLint("SetTextI18n")
     private fun initBook(submit: Boolean = true) {
         binding.tvCurrentSearchInfo.text =
-            this.getString(R.string.search_content_size) + ": ${viewModel.searchResultCounts}"
+            this.getString(R.string.search_content_size) + ": ${viewModel.searchResultList.size}"
         viewModel.book?.let {
-            initCacheFileNames(it)
-            durChapterIndex = it.durChapterIndex
+            durChapterIndex = intent.getIntExtra("currentChapter", it.durChapterIndex)
             intent.getStringExtra("searchWord")?.let { searchWord ->
                 searchView.setQuery(searchWord, submit)
             }
         }
     }
 
-    private fun initCacheFileNames(book: Book) {
-        initJob = lifecycleScope.launch {
-            withContext(IO) {
-                viewModel.cacheChapterNames.addAll(BookHelp.getChapterFiles(book))
-            }
-            adapter.notifyItemRangeChanged(0, adapter.itemCount, true)
-        }
-    }
-
-    override fun observeLiveBus() {
-        observeEvent<Pair<Book, BookChapter>>(EventBus.SAVE_CONTENT) { (book, chapter) ->
-            viewModel.book?.bookUrl?.let { bookUrl ->
-                if (book.bookUrl == bookUrl) {
-                    viewModel.cacheChapterNames.addAll(BookHelp.getChapterCacheFileNames(book, chapter))
-                    adapter.notifyItemChanged(chapter.index, true)
-                }
-            }
-        }
-    }
-
     @SuppressLint("SetTextI18n")
-    fun startContentSearch(query: String) {
-        // 按章节搜索内容
-        if (query.isBlank()) return
+    private fun startContentSearch(query: String) {
+        val book = viewModel.book ?: return
         searchJob?.cancel()
+        searchJob = null
         adapter.clearItems()
         viewModel.searchResultList.clear()
-        viewModel.searchResultCounts = 0
-        viewModel.lastQuery = query
+        binding.refreshProgressBar.isAutoLoading = false
+        binding.fbStop.invisible()
+        binding.tvCurrentSearchInfo.text = ""
+        if (query.isBlank()) return
+        val search = try {
+            ContentSearch(query, options, ContentSearchRange.saved(this), durChapterIndex,
+                intent.getIntExtra("currentOffset", book.durChapterPos))
+        } catch (_: IllegalArgumentException) {
+            binding.tvCurrentSearchInfo.setText(R.string.expression_invalid)
+            return
+        }
         binding.refreshProgressBar.isAutoLoading = true
         binding.fbStop.visible()
-        searchJob = lifecycleScope.launch(IO) {
-            initJob?.join()
-            kotlin.runCatching {
-                val direction = ContentSearchRange.saved(this@SearchContentActivity)
-                val chapterIndex = durChapterIndex
-                val offset = viewModel.book?.durChapterPos ?: 0
-                val all = appDb.bookChapterDao.getChapterList(viewModel.bookUrl)
-                direction.chapters(all, chapterIndex).forEach { bookChapter ->
-                    ensureActive()
-                    val searchResults = if (isLocalBook
-                        || BookHelp.getChapterCacheFileNames(
-                            viewModel.book ?: return@forEach,
-                            bookChapter
-                        ).any(viewModel.cacheChapterNames::contains)
-                    ) {
-                        val matches = viewModel.searchChapter(query, bookChapter)
-                        val included = matches.filter { direction.includes(bookChapter.index, chapterIndex, it.queryIndexInChapter, offset) }
-                        if (direction == ContentSearchRange.BEFORE) included.asReversed() else included
-                    } else {
-                        return@forEach
-                    }
-                    ensureActive()
-                    if (searchResults.isNotEmpty()) {
-                        viewModel.searchResultList.addAll(searchResults)
-                        viewModel.searchResultCounts = viewModel.searchResultList.size
-                        binding.tvCurrentSearchInfo.post {
+        searchJob = lifecycleScope.launch {
+            try {
+                withContext(IO) {
+                    search.scan(book) { hits ->
+                        withContext(kotlinx.coroutines.Dispatchers.Main) {
+                            viewModel.searchResultList.addAll(hits)
+                            adapter.addItems(hits)
                             binding.tvCurrentSearchInfo.text =
-                                this@SearchContentActivity.getString(R.string.search_content_size) + ": ${viewModel.searchResultCounts}"
-                            adapter.addItems(searchResults)
+                                getString(R.string.search_content_size) + " " + viewModel.searchResultList.size
                         }
                     }
                 }
-                if (viewModel.searchResultCounts == 0) {
-                    val noSearchResult =
-                        SearchResult(resultText = getString(R.string.search_content_empty))
-                    binding.tvCurrentSearchInfo.post {
-                        adapter.addItem(noSearchResult)
-                    }
+                if (viewModel.searchResultList.isEmpty()) {
+                    adapter.addItem(SearchResult(resultText = getString(R.string.search_content_empty)))
                 }
-            }.onFailure {
-                AppLog.put("全文搜索出错\n${it.localizedMessage}", it)
-            }
-            binding.tvCurrentSearchInfo.post {
-                binding.fbStop.invisible()
-                binding.refreshProgressBar.isAutoLoading = false
+            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                throw cancel
+            } catch (error: Exception) {
+                AppLog.put("全文搜索出错", error)
+                binding.tvCurrentSearchInfo.setText(R.string.reader_search_failed)
+            } finally {
+                if (searchJob == coroutineContext[Job]) {
+                    binding.fbStop.invisible()
+                    binding.refreshProgressBar.isAutoLoading = false
+                }
             }
         }
     }
-
-    private val isLocalBook: Boolean
-        get() = viewModel.book?.isLocal == true
 
     override fun openSearchResult(searchResult: SearchResult, index: Int) {
         searchJob?.cancel()

@@ -194,10 +194,11 @@ class ReadMenuWorkbench(
     }
 
     fun refreshBookInfo() {
-        // IME resizing repaginates the book; the color editor has no chapter-dependent content.
+        // Resizing for the IME repaginates the book. Keep the active input and selection mounted.
         when (page) {
             Page.MAIN, Page.PROGRESS -> refreshProgress()
-            Page.COMMENT_COLORS -> Unit
+            Page.COMMENT_COLORS, Page.SEARCH -> Unit
+            Page.TOC -> library.refreshChapterRows()
             else -> refresh()
         }
     }

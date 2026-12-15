@@ -1,5 +1,7 @@
 package io.wanjuan.app.ui.book.read
 
+import io.wanjuan.app.ui.book.searchContent.ContentSearchRange
+import io.wanjuan.app.ui.book.searchContent.ContentSearchOptions
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.res.Configuration
@@ -1507,10 +1509,15 @@ class ReadBookActivity : BaseReadBookActivity(),
             putExtra("bookUrl", book.bookUrl)
             putExtra("searchWord", searchWord ?: viewModel.searchContentQuery)
             putExtra("searchResultIndex", viewModel.searchResultIndex)
-            viewModel.searchResultList?.first()?.let {
-                if (it.query == viewModel.searchContentQuery) {
-                    IntentData.put("searchResultList", viewModel.searchResultList)
-                }
+            putExtra("currentChapter", ReadBook.durChapterIndex)
+            putExtra("currentOffset", ReadBook.durChapterPos)
+            val options = ContentSearchOptions.current(book.bookUrl)
+            val cached = viewModel.searchResultList?.firstOrNull()
+            if (!inlineSearchActive && cached != null && cached.query == (searchWord ?: viewModel.searchContentQuery)
+                && cached.isRegex == options.regex && cached.original == options.original
+                && cached.range == ContentSearchRange.saved(this@ReadBookActivity)
+            ) {
+                IntentData.put("searchResultList", viewModel.searchResultList)
             }
         }
     }
@@ -2061,6 +2068,8 @@ class ReadBookActivity : BaseReadBookActivity(),
             viewModel.searchResultPositions(curTextChapter, searchResult)
         val (pageIndex, lineIndex, charIndex, addLine, charIndex2) = searchResultPositions
         ReadBook.skipToPage(pageIndex) {
+            // A raw match may have been removed by the current book’s replacement rules.
+            if (searchResultPositions[5] == 0) return@skipToPage
             isSelectingSearchResult = true
             binding.readView.curPage.selectStartMoveIndex(0, lineIndex, charIndex)
             when (addLine) {

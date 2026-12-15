@@ -1,5 +1,8 @@
 package io.wanjuan.app.ui.book.read
 
+import io.wanjuan.app.ui.book.searchContent.ReaderSearchMatches
+import io.wanjuan.app.ui.book.searchContent.ContentSearchOptions
+import io.wanjuan.app.ui.book.searchContent.ContentSearch
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.BackgroundColorSpan
@@ -22,7 +25,6 @@ import io.wanjuan.app.data.appDb
 import io.wanjuan.app.data.entities.BookChapter
 import io.wanjuan.app.data.entities.Bookmark
 import io.wanjuan.app.help.book.BookHelp
-import io.wanjuan.app.help.book.ContentProcessor
 import io.wanjuan.app.model.ReadBook
 import io.wanjuan.app.ui.book.read.ReadMenuWorkbench.Page
 import io.wanjuan.app.ui.book.read.config.ReaderUiStyle as Ui
@@ -33,7 +35,6 @@ import io.wanjuan.app.utils.toastOnUi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -42,7 +43,9 @@ internal class ReaderLibraryPanels(private val host: ReadMenuWorkbench) {
         private set
     private var dataJob: Job? = null
     private var query = ""
-    private var regexSearch = false
+    private var options: ContentSearchOptions
+        get() = ContentSearchOptions.current(ReadBook.book?.bookUrl)
+        set(value) = ContentSearchOptions.update(ReadBook.book?.bookUrl, value)
     private var searchResults = emptyList<SearchResult>()
     private var searchMessage = "输入关键词，搜索已缓存的章节"
     private var searchOrigin: Triple<String, Int, Int>? = null
@@ -190,6 +193,12 @@ internal class ReaderLibraryPanels(private val host: ReadMenuWorkbench) {
     }
 
     fun buildSearch(body: LinearLayout): Unit = with(host) {
+        val previous = searchResults.firstOrNull()
+        if (previous != null && (previous.isRegex != options.regex || previous.original != options.original ||
+                    previous.range != ContentSearchRange.saved(context))) {
+            searchResults = emptyList()
+            searchMessage = "搜索条件已更改，请重新搜索"
+        }
         val field = input("搜索已缓存的章节", query).apply { imeOptions = EditorInfo.IME_ACTION_SEARCH }
         val searchLine = row()
         searchLine.addView(field, LayoutParams(0, dp(Ui.CONTROL_NORMAL), 1f))
@@ -205,7 +214,15 @@ internal class ReaderLibraryPanels(private val host: ReadMenuWorkbench) {
             renderSearchResults()
         }
         val filters = row()
-        filters.addView(text(if (regexSearch) "✓ 正则表达式" else "正则表达式", Ui.TEXT_CAPTION, palette.secondary).apply { minHeight = dp(Ui.CONTROL_NORMAL); setOnClickListener { regexSearch = !regexSearch; startSearch() } }, LayoutParams(0, -2, 1f))
+        fun filter(label: String, checked: Boolean, toggle: () -> Unit) {
+            filters.addView(text(if (checked) "✓ $label" else label, Ui.TEXT_CAPTION,
+                if (checked) palette.accentText else palette.secondary).apply {
+                minHeight = dp(Ui.CONTROL_NORMAL)
+                setOnClickListener { toggle(); startSearch() }
+            }, LayoutParams(0, -2, 1f))
+        }
+        filter("正则表达式", options.regex) { options = options.copy(regex = !options.regex) }
+        filter("搜索原文", options.original) { options = options.copy(original = !options.original) }
         val ranges = ContentSearchRange.entries
         filters.addView(disclosureText(context.getString(ContentSearchRange.saved(context).label), Ui.TEXT_CAPTION, dropdown = true).apply {
             setOnClickListener { choose("搜索范围", ranges.map { context.getString(it.label) }) { index ->
@@ -214,8 +231,18 @@ internal class ReaderLibraryPanels(private val host: ReadMenuWorkbench) {
             } }
         })
         body.addView(filters)
-        searchCount = text(searchMessage, Ui.TEXT_CAPTION, palette.secondary)
-        body.addView(searchCount, LayoutParams(-1, dp(31)))
+        searchCount = text(searchMessage, Ui.TEXT_CAPTION, palette.secondary).apply {
+            if (searchResults.size >= ReaderSearchMatches.PREVIEW_LIMIT) {
+                text = "$searchMessage · 查看全部"
+                setTextColor(palette.accentText)
+                setOnClickListener {
+                    if (searchResults.isNotEmpty()) {
+                        dismissMenu { (callbacks as? ReadBookActivity)?.openSearchActivity(query.trim()) }
+                    }
+                }
+            }
+        }
+        body.addView(searchCount, LayoutParams(-1, dp(36)))
         createList(body)
         renderSearchResults()
         if (searchOrigin?.first == ReadBook.book?.bookUrl) button(body, "返回搜索前的阅读位置") {
@@ -229,42 +256,29 @@ internal class ReaderLibraryPanels(private val host: ReadMenuWorkbench) {
         dataJob?.cancel()
         val term = query.trim()
         if (term.isEmpty()) { searchResults = emptyList(); searchMessage = "输入关键词，搜索已缓存的章节"; refresh(); return }
-        val expression = runCatching { if (regexSearch) Regex(term) else null }.getOrElse { searchResults = emptyList(); searchMessage = "正则表达式无效：${it.message}"; refresh(); return }
+        val search = try {
+            ContentSearch(term, options, ContentSearchRange.saved(context), ReadBook.durChapterIndex, ReadBook.durChapterPos)
+        } catch (_: IllegalArgumentException) {
+            searchResults = emptyList()
+            searchMessage = context.getString(R.string.expression_invalid)
+            refresh()
+            return
+        }
         if (searchOrigin == null) searchOrigin = Triple(book.bookUrl, ReadBook.durChapterIndex, ReadBook.durChapterPos)
-        val chapterIndex = ReadBook.durChapterIndex
-        val range = ContentSearchRange.saved(context)
-        val offset = ReadBook.durChapterPos
-        val regex = regexSearch
-        dataJob?.cancel()
-        searchResults = emptyList(); searchMessage = "正在搜索已缓存的章节…"; refresh()
+        searchResults = emptyList()
+        searchMessage = "正在搜索已缓存的章节…"
+        refresh()
         dataJob = scope.launch {
             runCatching {
                 withContext(Dispatchers.IO) {
                     val result = arrayListOf<SearchResult>()
-                    val processor = ContentProcessor.get(book.name, book.origin)
-                    range.chapters(appDb.bookChapterDao.getChapterList(book.bookUrl), chapterIndex).forEach { chapter ->
-                        ensureActive()
-                        if (chapter.isVolume || !BookHelp.hasContent(book, chapter)) return@forEach
-                        val raw = BookHelp.getContent(book, chapter) ?: return@forEach
-                        val value = processor.getContent(book, chapter, raw, useReplace = book.getUseReplaceRule()).toString()
-                        val matches = ReaderSearchMatches.find(value, term, expression).withIndex().toList()
-                        val sorted = if (range == ContentSearchRange.BEFORE) matches.asReversed() else matches
-                        sorted.forEach matchLoop@{ (localIndex, match) ->
-                            if (!range.includes(chapter.index, chapterIndex, match.first, offset)) return@matchLoop
-                            ensureActive()
-                            if (result.size < 5000) {
-                                val start = (match.first - 35).coerceAtLeast(0)
-                                val end = (match.last + 71).coerceAtMost(value.length)
-                                result.add(SearchResult(resultCount = result.size, resultCountWithinChapter = localIndex, resultText = value.substring(start, end).replace('\n', ' '), chapterTitle = chapter.title, query = term, chapterIndex = chapter.index, queryIndexInResult = match.first - start, queryIndexInChapter = match.first, isRegex = regex))
-                            }
-                        }
-                    }
+                    search.scan(book, ReaderSearchMatches.PREVIEW_LIMIT) { result.addAll(it) }
                     result.toList()
                 }
             }.onSuccess {
                 if (ReadBook.book?.bookUrl != book.bookUrl) return@onSuccess
                 searchResults = it
-                searchMessage = if (it.isEmpty()) "已缓存章节中未找到匹配内容" else "${if (it.size >= 5000) "前 " else ""}${it.size} 处匹配 · ${it.map { result -> result.chapterIndex }.distinct().size} 章"
+                searchMessage = if (it.isEmpty()) "已缓存章节中未找到匹配内容" else "${if (it.size >= ReaderSearchMatches.PREVIEW_LIMIT) "前 " else ""}${it.size} 处匹配 · ${it.map { result -> result.chapterIndex }.distinct().size} 章"
                 if (page == Page.SEARCH) refresh()
             }.onFailure { if (it !is kotlinx.coroutines.CancellationException) { searchMessage = "搜索失败，可重试：${it.localizedMessage.orEmpty()}"; searchCount?.text = searchMessage } }
         }
@@ -274,7 +288,7 @@ internal class ReaderLibraryPanels(private val host: ReadMenuWorkbench) {
         listAdapter?.entries = searchResults.mapIndexed { index, result ->
             val value = SpannableString(result.resultText)
             val start = result.queryIndexInResult.coerceIn(0, value.length)
-            val length = if (result.isRegex) runCatching { Regex(result.query).find(value, start)?.value?.length ?: 0 }.getOrDefault(0) else result.query.length
+            val length = result.matchLength
             val end = (start + length).coerceAtMost(value.length)
             if (end > start) {
                 value.setSpan(ForegroundColorSpan(palette.accentText), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
@@ -348,8 +362,8 @@ internal class ReaderLibraryPanels(private val host: ReadMenuWorkbench) {
                 if (page == Page.TOC) {
                     if (locateChapterAfterLoad) {
                         locateChapterAfterLoad = false
-                        if (showChapterSearch || showBookmarks) refresh() else locateCurrentChapter()
-                    } else refresh()
+                        if (showChapterSearch || showBookmarks) renderChapters() else locateCurrentChapter()
+                    } else renderChapters()
                 }
             }.onFailure { if (it !is kotlinx.coroutines.CancellationException) context.toastOnUi("目录加载失败，请重试") }
         }
@@ -372,6 +386,10 @@ internal class ReaderLibraryPanels(private val host: ReadMenuWorkbench) {
                 }
             }
         }
+    }
+
+    fun refreshChapterRows() {
+        if (!showChapterSearch) renderChapters()
     }
 
     private fun renderChapters(): Unit = with(host) {
@@ -422,23 +440,4 @@ internal class ReaderLibraryPanels(private val host: ReadMenuWorkbench) {
         else "$ordinal  $title"
     }
 
-}
-
-internal object ReaderSearchMatches {
-    fun find(content: String, query: String, regex: Regex? = null): Sequence<IntRange> = sequence {
-        if (query.isEmpty()) return@sequence
-        if (regex != null) {
-            regex.findAll(content).filter { it.value.isNotEmpty() }.take(5000).forEach { yield(it.range) }
-        } else {
-            var start = 0
-            var count = 0
-            while (start < content.length && count < 5000) {
-                val index = content.indexOf(query, start)
-                if (index < 0) break
-                yield(index until index + query.length)
-                start = index + query.length
-                count++
-            }
-        }
-    }
 }

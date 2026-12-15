@@ -14,4 +14,7 @@
     <string name="txt_manage_global">Manage shared rules</string>
     <string name="toc_replace_global">Apply replacements to TOC titles (all books)</string>
     <string name="toc_replace_requires_book">TOC replacements require text replacement for this book.</string>
+    <string name="search_original_text">Search before replacements</string>
+    <string name="expression_invalid">Invalid regular expression</string>
+    <string name="reader_search_failed">Search failed. Try again.</string>
 </resources>
