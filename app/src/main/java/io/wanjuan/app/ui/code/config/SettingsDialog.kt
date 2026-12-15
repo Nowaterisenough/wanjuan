@@ -1,10 +1,8 @@
 package io.wanjuan.app.ui.code.config
 
-import android.annotation.SuppressLint
-import android.content.Context
-import android.content.DialogInterface
 import android.os.Bundle
 import android.view.View
+import android.view.ViewGroup
 import io.github.rosemoe.sora.widget.CodeEditor.FLAG_DRAW_LINE_SEPARATOR
 import io.github.rosemoe.sora.widget.CodeEditor.FLAG_DRAW_WHITESPACE_FOR_EMPTY_LINE
 import io.github.rosemoe.sora.widget.CodeEditor.FLAG_DRAW_WHITESPACE_INNER
@@ -19,92 +17,57 @@ import io.wanjuan.app.help.config.AppConfig
 import io.wanjuan.app.ui.widget.number.NumberPickerDialog
 import io.wanjuan.app.utils.putPrefBoolean
 import io.wanjuan.app.utils.putPrefInt
-import io.wanjuan.app.utils.viewbindingdelegate.viewBinding
+import io.wanjuan.app.utils.setLayout
 
-class SettingsDialog(private val context: Context, private val callBack: CallBack) :
-    BaseDialogFragment(R.layout.dialog_edit_settings) {
-    private val binding by viewBinding(DialogEditSettingsBinding::bind)
-    private val editNonPrintable = AppConfig.editNonPrintable
+class SettingsDialog : BaseDialogFragment(R.layout.dialog_edit_settings) {
+    override fun onStart() {
+        super.onStart()
+        setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+    }
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        initData()
-        initView()
-    }
-
-
-    @SuppressLint("SetTextI18n")
-    private fun initData() {
-        binding.run {
-            tvFontSize.text = AppConfig.editFontScale.toFontSizeStr()
-            cbAutoComplete.isChecked = AppConfig.editAutoComplete
-            FLAGDRAWWHITESPACELEADING.isChecked = editNonPrintable and FLAG_DRAW_WHITESPACE_LEADING != 0
-            FLAGDRAWWHITESPACEINNER.isChecked = editNonPrintable and FLAG_DRAW_WHITESPACE_INNER != 0
-            FLAGDRAWWHITESPACETRAILING.isChecked = editNonPrintable and FLAG_DRAW_WHITESPACE_TRAILING != 0
-            FLAGDRAWWHITESPACEFOREMPTYLINE.isChecked = editNonPrintable and FLAG_DRAW_WHITESPACE_FOR_EMPTY_LINE != 0
-            FLAGDRAWLINESEPARATOR.isChecked = editNonPrintable and FLAG_DRAW_LINE_SEPARATOR != 0
-            FLAGDRAWWHITESPACEINSELECTION.isChecked = editNonPrintable and FLAG_DRAW_WHITESPACE_IN_SELECTION != 0
-        }
-    }
-
-    @SuppressLint("SetTextI18n")
-    private fun initView() {
-        binding.run {
+        val editor = requireActivity() as CallBack
+        DialogEditSettingsBinding.bind(view).run {
+            fun setFontSize(size: Int) {
+                putPrefInt(PreferKey.editFontScale, size)
+                editor.upEdit(fontSize = size)
+                tvFontSize.text = getString(R.string.font_size, size)
+            }
+            tvFontSize.text = getString(R.string.font_size, AppConfig.editFontScale)
             tvFontSize.setOnClickListener {
                 NumberPickerDialog(requireContext())
                     .setTitle(getString(R.string.font_scale))
                     .setMaxValue(36)
                     .setMinValue(9)
                     .setValue(AppConfig.editFontScale)
-                    .setCustomButton((R.string.btn_default_s)) {
-                        putPrefInt(PreferKey.editFontScale, 16)
-                        callBack.upEdit(fontSize = 16)
-                        tvFontSize.text = 16.toFontSizeStr()
-                    }
-                    .show {
-                        putPrefInt(PreferKey.editFontScale, it)
-                        callBack.upEdit(fontSize = it)
-                        tvFontSize.text = it.toFontSizeStr()
-                    }
+                    .setCustomButton(R.string.btn_default_s) { setFontSize(16) }
+                    .show(::setFontSize)
             }
-            cbAutoComplete.setOnCheckedChangeListener { _, isChecked ->
-                putPrefBoolean(PreferKey.editAutoComplete, isChecked)
-                callBack.upEdit(autoComplete = isChecked)
+            cbAutoComplete.isChecked = AppConfig.editAutoComplete
+            cbAutoComplete.setOnCheckedChangeListener { _, checked ->
+                putPrefBoolean(PreferKey.editAutoComplete, checked)
+                editor.upEdit(autoComplete = checked)
             }
-        }
-    }
-
-    override fun onDismiss(dialog: DialogInterface) {
-        super.onDismiss(dialog)
-        binding.run {
-            var editNonPrintable = 0
-            if (FLAGDRAWWHITESPACELEADING.isChecked) {
-                editNonPrintable = editNonPrintable or FLAG_DRAW_WHITESPACE_LEADING
-            }
-            if (FLAGDRAWWHITESPACEINNER.isChecked) {
-                editNonPrintable = editNonPrintable or FLAG_DRAW_WHITESPACE_INNER
-            }
-            if (FLAGDRAWWHITESPACETRAILING.isChecked) {
-                editNonPrintable = editNonPrintable or FLAG_DRAW_WHITESPACE_TRAILING
-            }
-            if (FLAGDRAWWHITESPACEFOREMPTYLINE.isChecked) {
-                editNonPrintable = editNonPrintable or FLAG_DRAW_WHITESPACE_FOR_EMPTY_LINE
-            }
-            if (FLAGDRAWLINESEPARATOR.isChecked) {
-                editNonPrintable = editNonPrintable or FLAG_DRAW_LINE_SEPARATOR
-            }
-            if (FLAGDRAWWHITESPACEINSELECTION.isChecked) {
-                editNonPrintable = editNonPrintable or FLAG_DRAW_WHITESPACE_IN_SELECTION
-            }
-            if (editNonPrintable != this@SettingsDialog.editNonPrintable) {
-                putPrefInt(PreferKey.editNonPrintable, editNonPrintable)
-                callBack.upEdit(editNonPrintable = editNonPrintable)
+            val controls = listOf(
+                flagDrawWhitespaceLeading to FLAG_DRAW_WHITESPACE_LEADING,
+                flagDrawWhitespaceInner to FLAG_DRAW_WHITESPACE_INNER,
+                flagDrawWhitespaceTrailing to FLAG_DRAW_WHITESPACE_TRAILING,
+                flagDrawWhitespaceForEmptyLine to FLAG_DRAW_WHITESPACE_FOR_EMPTY_LINE,
+                flagDrawLineSeparator to FLAG_DRAW_LINE_SEPARATOR,
+                flagDrawWhitespaceInSelection to FLAG_DRAW_WHITESPACE_IN_SELECTION
+            )
+            controls.forEach { (control, flag) ->
+                control.isChecked = AppConfig.editNonPrintable and flag != 0
+                control.setOnCheckedChangeListener { _, checked ->
+                    val current = AppConfig.editNonPrintable
+                    val flags = if (checked) current or flag else current and flag.inv()
+                    putPrefInt(PreferKey.editNonPrintable, flags)
+                    editor.upEdit(editNonPrintable = flags)
+                }
             }
         }
     }
 
-    private fun Int.toFontSizeStr(): String {
-        return context.getString(R.string.font_size, this)
-    }
     interface CallBack {
         fun upEdit(fontSize: Int? = null, autoComplete: Boolean? = null, autoWarp: Boolean? = null, editNonPrintable: Int? = null)
     }

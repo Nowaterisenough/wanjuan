@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="?attr/selectableItemBackground"
+    android:gravity="center_vertical"
+    android:minHeight="58dp"
+    android:paddingHorizontal="8dp">
+
+    <ImageView
+        android:id="@+id/drag_handle"
+        style="@style/AppListAction"
+        android:background="@null"
+        android:contentDescription="@string/read_record_drag_sort"
+        android:src="@drawable/ic_lucide_grip" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical"
+        android:paddingVertical="8dp">
+
+        <TextView
+            android:id="@+id/key_label"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="2"
+            android:textColor="@color/primaryText"
+            android:textSize="15sp" />
+
+        <TextView
+            android:id="@+id/key_value"
+            style="@style/AppCaption"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:ellipsize="end"
+            android:maxLines="2" />
+    </LinearLayout>
+
+    <ImageButton
+        android:id="@+id/iv_delete"
+        style="@style/AppListAction"
+        android:contentDescription="@string/delete"
+        android:src="@drawable/ic_lucide_trash" />
+</LinearLayout>

@@ -22,8 +22,6 @@ import io.wanjuan.app.databinding.ActivityBookSourceEditBinding
 import io.wanjuan.app.lib.dialogs.SelectItem
 import io.wanjuan.app.lib.dialogs.alert
 import io.wanjuan.app.lib.dialogs.selector
-import io.wanjuan.app.lib.theme.accentColor
-import io.wanjuan.app.lib.theme.backgroundColor
 import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.ui.about.AppLogDialog
 import io.wanjuan.app.ui.book.search.SearchActivity
@@ -35,11 +33,8 @@ import io.wanjuan.app.ui.widget.recycler.NoChildScrollLinearLayoutManager
 import io.wanjuan.app.ui.widget.text.EditEntity
 import io.wanjuan.app.utils.launch
 import io.wanjuan.app.utils.GSON
-import io.wanjuan.app.utils.imeHeight
-import io.wanjuan.app.utils.navigationBarHeight
 import io.wanjuan.app.utils.sendToClip
 import io.wanjuan.app.utils.setEdgeEffectColor
-import io.wanjuan.app.utils.setOnApplyWindowInsetsListenerCompat
 import io.wanjuan.app.utils.share
 import io.wanjuan.app.utils.shareWithQr
 import io.wanjuan.app.utils.showDialogFragment
@@ -48,7 +43,6 @@ import io.wanjuan.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import splitties.views.bottomPadding
 
 class BookSourceEditActivity :
     BaseSourceEditActivity<ActivityBookSourceEditBinding, BookSourceEditViewModel>("ruleHelp"),
@@ -151,14 +145,6 @@ class BookSourceEditActivity :
         if (adapter.editEntityMaxLine < 999) {
             binding.recyclerView.layoutManager = NoChildScrollLinearLayoutManager(this) //启用后会阻止RecyclerView跟随光标滚动,行数少时,用的TextView跟随
         }
-        binding.recyclerView.adapter = adapter
-        binding.recyclerView.viewTreeObserver.addOnGlobalFocusChangeListener { _, newFocus ->
-            if (newFocus is EditText) {
-                newFocus.postDelayed({ sendText("") }, 120)
-            }
-        }
-        binding.tabLayout.setBackgroundColor(backgroundColor)
-        binding.tabLayout.setSelectedTabIndicatorColor(accentColor)
         binding.tabLayout.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
             override fun onTabReselected(tab: TabLayout.Tab?) {
 
@@ -172,22 +158,14 @@ class BookSourceEditActivity :
                 setEditEntities(tab?.position)
             }
         })
-        binding.recyclerView.setOnApplyWindowInsetsListenerCompat { view, windowInsets ->
-            val navigationBarHeight = windowInsets.navigationBarHeight
-            val imeHeight = windowInsets.imeHeight
-            view.bottomPadding = if (imeHeight == 0) navigationBarHeight else 0
-            softKeyboardTool.initialPadding = imeHeight
-            windowInsets
-        }
     }
 
     override fun finish() {
         val source = getSource()
         if (!source.equal(viewModel.bookSource ?: BookSource())) {
-            alert(R.string.exit) {
-                setMessage(R.string.exit_no_save)
-                positiveButton(R.string.yes)
-                negativeButton(R.string.no) {
+            alert(R.string.editor_unsaved) {
+                positiveButton(R.string.editor_continue)
+                negativeButton(R.string.editor_discard) {
                     super.finish()
                 }
             }

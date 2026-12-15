@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical">
@@ -10,188 +9,119 @@
         android:id="@+id/title_bar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        app:title="@string/edit_code"
-        app:opaque="true" />
+        app:title="@string/edit_code" />
 
     <io.github.rosemoe.sora.widget.CodeEditor
         android:id="@+id/editText"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        app:textSize="18sp"
-        tools:text="Hello, world!" />
+        app:textSize="18sp" />
 
-    <LinearLayout
+    <androidx.core.widget.NestedScrollView
         android:id="@+id/search_group"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_gravity="bottom"
         android:background="@color/background_card"
-        android:orientation="vertical"
-        android:paddingStart="12dp"
-        android:paddingEnd="12dp"
-        android:visibility="gone"
-        tools:visibility="visible">
+        android:visibility="gone">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:gravity="center_vertical">
+            android:orientation="vertical"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="8dp">
 
-            <TextView
-                android:id="@+id/tv_search_result_label"
-                android:layout_width="wrap_content"
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/search_result"
-                android:textSize="14sp" />
-
-            <TextView
-                android:id="@+id/tv_search_result"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:text="0"
-                android:textSize="14sp" />
-
-            <Space
-                android:layout_width="0dp"
-                android:layout_height="0dp"
-                android:layout_weight="1" />
-
-            <Switch
-                android:id="@+id/switch_regex"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:checked="true"
-                android:text="@string/regex"
-                tools:ignore="UseSwitchCompatOrMaterialXml" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:clipChildren="false"
-            android:clipToPadding="false"
-            android:gravity="center_vertical">
-
-            <TextView
-                android:id="@+id/tv_find_label"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/find"
-                android:textColor="@color/primaryText"
-                android:textSize="14sp" />
-
-            <com.google.android.material.textfield.TextInputLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                app:boxBackgroundMode="none">
+                android:gravity="center_vertical">
 
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/et_find"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content" />
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:hint="@string/find"
+                    android:inputType="textMultiLine|textNoSuggestions"
+                    android:maxLines="3" />
 
-            </com.google.android.material.textfield.TextInputLayout>
+                <ImageButton
+                    android:id="@+id/btn_previous"
+                    style="@style/AppListAction"
+                    android:contentDescription="@string/editor_previous"
+                    android:src="@drawable/ic_lucide_chevron_up" />
 
+                <ImageButton
+                    android:id="@+id/btn_next"
+                    style="@style/AppListAction"
+                    android:contentDescription="@string/editor_next"
+                    android:src="@drawable/ic_lucide_chevron_down" />
 
-            <ImageView
-                android:id="@+id/btn_close_find"
-                android:layout_width="wrap_content"
+                <ImageButton
+                    android:id="@+id/btn_close_find"
+                    style="@style/AppListAction"
+                    android:contentDescription="@string/editor_close_find"
+                    android:src="@drawable/ic_lucide_x" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/replace_group"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:contentDescription="@string/close"
-                android:padding="8dp"
-                android:src="@drawable/ic_baseline_close" />
-
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/replace_group"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:visibility="gone"
-            tools:visibility="visible">
-
-            <TextView
-                android:id="@+id/tv_replace_label"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/replace"
-                android:textColor="@color/primaryText"
-                android:textSize="14sp" />
-
-            <com.google.android.material.textfield.TextInputLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                app:boxBackgroundMode="none">
+                android:layout_marginTop="6dp"
+                android:gravity="center_vertical"
+                android:visibility="gone">
 
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/et_replace"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content" />
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:hint="@string/replace"
+                    android:inputType="textMultiLine|textNoSuggestions"
+                    android:maxLines="3" />
 
-            </com.google.android.material.textfield.TextInputLayout>
+                <ImageButton
+                    android:id="@+id/btn_close_replace"
+                    style="@style/AppListAction"
+                    android:contentDescription="@string/editor_close_replace"
+                    android:src="@drawable/ic_lucide_x" />
+            </LinearLayout>
 
-
-            <ImageView
-                android:id="@+id/btn_close_replace"
-                android:layout_width="wrap_content"
+            <com.google.android.flexbox.FlexboxLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:contentDescription="@string/close"
-                android:padding="8dp"
-                android:src="@drawable/ic_baseline_close" />
+                android:layout_marginTop="4dp"
+                app:alignItems="center"
+                app:flexWrap="wrap">
+
+                <io.wanjuan.app.lib.theme.view.ThemeCheckBox
+                    android:id="@+id/switch_regex"
+                    style="@style/SourceOption"
+                    android:text="@string/regex" />
+
+                <TextView
+                    android:id="@+id/tv_search_result"
+                    style="@style/AppCaption"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:accessibilityLiveRegion="polite"
+                    android:paddingEnd="4dp"
+                    app:layout_flexGrow="1" />
+
+                <TextView
+                    android:id="@+id/btn_replace"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/replace" />
+
+                <TextView
+                    android:id="@+id/btn_replace_all"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/editor_replace_all" />
+            </com.google.android.flexbox.FlexboxLayout>
         </LinearLayout>
-
-        <LinearLayout
-            style="?android:attr/buttonBarStyle"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal">
-
-            <Button
-                android:id="@+id/btn_previous"
-                style="?android:attr/buttonBarButtonStyle"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="@string/btn_previous"
-                android:textColor="@color/primaryText"
-                android:textSize="14sp" />
-
-            <Button
-                android:id="@+id/btn_next"
-                style="?android:attr/buttonBarButtonStyle"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="@string/btn_next"
-                android:textColor="@color/primaryText"
-                android:textSize="14sp" />
-
-            <Button
-                android:id="@+id/btn_replace"
-                style="?android:attr/buttonBarButtonStyle"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="@string/replace"
-                android:textColor="@color/primaryText"
-                android:textSize="14sp" />
-
-            <Button
-                android:id="@+id/btn_replace_all"
-                style="?android:attr/buttonBarButtonStyle"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:enabled="false"
-                android:text="@string/replace_all"
-                android:textColor="@color/selector_btn_text_color"
-                android:textSize="14sp" />
-        </LinearLayout>
-    </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
 </LinearLayout>
-

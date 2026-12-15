@@ -12,114 +12,114 @@
         android:layout_height="wrap_content"
         app:title="@string/edit_book_source" />
 
-    <HorizontalScrollView
+    <LinearLayout
+        android:id="@+id/source_header"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:scrollbars="none">
+        android:orientation="vertical"
+        android:paddingHorizontal="16dp">
 
-        <LinearLayout
-            android:layout_width="wrap_content"
+        <com.google.android.flexbox.FlexboxLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_gravity="center_vertical"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingHorizontal="8dp"
-            tools:ignore="VisualLintBounds">
+            app:alignItems="center"
+            app:flexWrap="wrap"
+            app:justifyContent="space_between">
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical">
+
+                <TextView
+                    style="@style/AppCaption"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:labelFor="@id/sp_type"
+                    android:text="@string/book_type" />
+
+                <androidx.appcompat.widget.AppCompatSpinner
+                    android:id="@+id/sp_type"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:entries="@array/book_type"
+                    android:minHeight="48dp"
+                    android:theme="@style/Spinner" />
+            </LinearLayout>
+
+            <io.wanjuan.app.lib.theme.view.ThemeSwitch
+                android:id="@+id/cb_is_enable"
+                style="@style/WindowSwitchRow"
+                android:layout_width="wrap_content"
+                android:checked="true"
+                android:text="@string/is_enable"
+                android:minHeight="48dp" />
 
             <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="match_parent"
-                android:gravity="center"
-                android:text="@string/book_type"
-                tools:ignore="RtlHardcoded" />
-
-            <androidx.appcompat.widget.AppCompatSpinner
-                android:id="@+id/sp_type"
+                android:id="@+id/more_options"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:entries="@array/book_type"
-                android:theme="@style/Spinner"
-                tools:ignore="TouchTargetSizeCheck" />
+                android:drawablePadding="4dp"
+                android:focusable="true" />
+        </com.google.android.flexbox.FlexboxLayout>
 
-            <io.wanjuan.app.lib.theme.view.ThemeCheckBox
-                android:id="@+id/cb_is_enable"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:checked="true"
-                android:text="@string/is_enable" />
+        <com.google.android.flexbox.FlexboxLayout
+            android:id="@+id/source_options"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:visibility="gone"
+            app:alignItems="center"
+            app:flexWrap="wrap">
 
             <io.wanjuan.app.lib.theme.view.ThemeCheckBox
                 android:id="@+id/cb_is_enable_explore"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                style="@style/SourceOption"
                 android:checked="true"
                 android:text="@string/discovery" />
 
             <io.wanjuan.app.lib.theme.view.ThemeCheckBox
                 android:id="@+id/cb_is_enable_cookie"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                style="@style/SourceOption"
                 android:checked="true"
                 android:text="@string/auto_save_cookie" />
 
             <io.wanjuan.app.lib.theme.view.ThemeCheckBox
                 android:id="@+id/cb_is_enable_review"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:checked="false"
-                android:text="@string/review"
-                android:visibility="gone" />
-
-        </LinearLayout>
-
-    </HorizontalScrollView>
-
-    <HorizontalScrollView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:scrollbars="none">
-
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center_vertical"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingHorizontal="8dp"
-            tools:ignore="VisualLintBounds">
+                style="@style/SourceOption"
+                android:visibility="gone"
+                android:text="@string/review" />
 
             <io.wanjuan.app.lib.theme.view.ThemeCheckBox
                 android:id="@+id/cb_is_event_listener"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:checked="false"
+                style="@style/SourceOption"
                 android:text="@string/is_event_listener" />
 
             <io.wanjuan.app.lib.theme.view.ThemeCheckBox
                 android:id="@+id/cb_is_custom_button"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:checked="false"
+                style="@style/SourceOption"
                 android:text="@string/custom_button" />
-
-        </LinearLayout>
-
-    </HorizontalScrollView>
+        </com.google.android.flexbox.FlexboxLayout>
+    </LinearLayout>
 
     <com.google.android.material.tabs.TabLayout
         android:id="@+id/tab_layout"
         android:layout_width="match_parent"
-        android:layout_height="36dp"
-        android:background="@color/background"
-        android:elevation="3dp"
-        tools:ignore="SpeakableTextPresentCheck" />
+        android:layout_height="wrap_content"
+        android:minHeight="48dp"
+        app:tabIndicatorFullWidth="false"
+        app:tabMinWidth="48dp"
+        app:tabMode="auto"
+        app:tabPaddingEnd="10dp"
+        app:tabPaddingStart="10dp" />
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/recycler_view"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
         android:clipToPadding="false"
+        android:paddingHorizontal="16dp"
+        android:paddingTop="8dp"
         app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
         tools:listitem="@layout/item_source_edit" />
-
 </LinearLayout>

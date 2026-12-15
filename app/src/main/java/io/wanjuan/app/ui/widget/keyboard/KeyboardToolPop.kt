@@ -1,8 +1,6 @@
 package io.wanjuan.app.ui.widget.keyboard
 
-import android.annotation.SuppressLint
 import android.content.Context
-import android.graphics.Rect
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
@@ -10,6 +8,9 @@ import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.view.Window
 import android.widget.PopupWindow
+import androidx.appcompat.content.res.AppCompatResources
+import androidx.appcompat.widget.TooltipCompat
+import androidx.core.view.updatePadding
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import io.wanjuan.app.R
@@ -23,17 +24,16 @@ import io.wanjuan.app.databinding.PopupKeyboardToolBinding
 import io.wanjuan.app.help.config.AppConfig
 import io.wanjuan.app.lib.dialogs.SelectItem
 import io.wanjuan.app.lib.dialogs.selector
+import io.wanjuan.app.lib.theme.WindowStyle
 import io.wanjuan.app.utils.activity
+import io.wanjuan.app.utils.dpToPx
 import io.wanjuan.app.utils.showDialogFragment
-import io.wanjuan.app.utils.windowSize
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import splitties.systemservices.layoutInflater
-import splitties.systemservices.windowManager
-import kotlin.math.abs
 
 /**
  * 键盘帮助浮窗
@@ -44,14 +44,10 @@ class KeyboardToolPop(
     private val rootView: View,
     private val callBack: CallBack
 ) : PopupWindow(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
-    ViewTreeObserver.OnGlobalLayoutListener,
-    KeyboardAssistsConfig.CallBack {
-
-    private val helpChar = "❓"
+    ViewTreeObserver.OnGlobalLayoutListener {
 
     private val binding = PopupKeyboardToolBinding.inflate(LayoutInflater.from(context))
     private val adapter = Adapter(context)
-    private var mIsSoftKeyBoardShowing = false
     var initialPadding = 0
 
     init {
@@ -74,60 +70,45 @@ class KeyboardToolPop(
     }
 
     override fun onGlobalLayout() {
-        val rect = Rect()
-        // 获取当前页面窗口的显示范围
-        rootView.getWindowVisibleDisplayFrame(rect)
-        val screenHeight = windowManager.windowSize.heightPixels
-        val keyboardHeight = screenHeight - rect.bottom // 输入法的高度
-        val preShowing = mIsSoftKeyBoardShowing
-        if (abs(keyboardHeight) > screenHeight / 5) {
-            mIsSoftKeyBoardShowing = true // 超过屏幕五分之一则表示弹出了输入法
-            rootView.setPadding(0, 0, 0, initialPadding + contentView.measuredHeight)
-            if (!isShowing) {
-                showAtLocation(rootView, Gravity.BOTTOM, 0, 0)
-            }
-        } else {
-            mIsSoftKeyBoardShowing = false
-            rootView.setPadding(0, 0, 0, 0)
-            if (preShowing) {
-                dismiss()
-            }
+        if (!rootView.isAttachedToWindow) return
+        if (initialPadding == 0) {
+            if (isShowing) dismiss()
+            rootView.updatePadding(bottom = 0)
+            return
         }
+        val grid = binding.recyclerView.layoutManager as GridLayoutManager
+        val rowLimit = ((rootView.height - initialPadding) / 2 / 44.dpToPx()).coerceAtLeast(1)
+        val rows = AppConfig.showBoardLine.coerceIn(1, minOf(5, rowLimit))
+        if (rows != grid.spanCount) grid.spanCount = rows
+        if (!isShowing) showAtLocation(rootView, Gravity.BOTTOM, 0, 0)
+        rootView.updatePadding(bottom = initialPadding + contentView.measuredHeight)
     }
 
-    @SuppressLint("SetTextI18n")
     private fun initRecyclerView() {
-        (binding.recyclerView.layoutManager as GridLayoutManager).spanCount = AppConfig.showBoardLine
         binding.recyclerView.adapter = adapter
-        adapter.addHeaderView {
-            ItemFilletTextBinding.inflate(context.layoutInflater, it, false).apply {
-                textView.text = helpChar
-                root.setOnClickListener {
-                    helpAlert()
+        binding.recyclerView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            if (isShowing) rootView.updatePadding(bottom = initialPadding + contentView.height)
+        }
+        fun addAction(icon: Int, label: Int, action: () -> Unit) {
+            adapter.addHeaderView { parent ->
+                ItemFilletTextBinding.inflate(context.layoutInflater, parent, false).apply {
+                    val drawable = AppCompatResources.getDrawable(context, icon)?.mutate()
+                    drawable?.setTint(WindowStyle.accent(context))
+                    textView.setCompoundDrawablesRelativeWithIntrinsicBounds(drawable, null, null, null)
+                    textView.contentDescription = context.getString(label)
+                    textView.minHeight = 38.dpToPx()
+                    textView.isFocusable = true
+                    TooltipCompat.setTooltipText(textView, textView.contentDescription)
+                    root.setOnClickListener { action() }
                 }
             }
         }
-        // 安卓6以上支持撤销重做
-        adapter.addHeaderView {
-            ItemFilletTextBinding.inflate(context.layoutInflater, it, false).apply {
-                textView.text = "↩\uFE0F"
-                root.setOnClickListener {
-                    callBack.onUndoClicked()
-                }
-            }
-        }
-        adapter.addHeaderView {
-            ItemFilletTextBinding.inflate(context.layoutInflater, it, false).apply {
-                textView.text = "↪\uFE0F"
-                root.setOnClickListener {
-                    callBack.onRedoClicked()
-                }
-            }
-        }
+        addAction(R.drawable.ic_lucide_help, R.string.help, ::helpAlert)
+        addAction(R.drawable.ic_lucide_undo, R.string.tap_undo, callBack::onUndoClicked)
+        addAction(R.drawable.ic_lucide_redo, R.string.editor_redo, callBack::onRedoClicked)
     }
 
-    @Suppress("MemberVisibilityCanBePrivate")
-    fun upAdapterData() {
+    private fun upAdapterData() {
         scope.launch {
             appDb.keyboardAssistsDao.flowByType(0).catch {
                 AppLog.put("键盘帮助浮窗获取数据失败\n${it.localizedMessage}", it)
@@ -151,12 +132,7 @@ class KeyboardToolPop(
     }
 
     private fun config() {
-        contentView.activity?.showDialogFragment(KeyboardAssistsConfig(this))
-    }
-
-    override fun requestLayout() {
-        (binding.recyclerView.layoutManager as GridLayoutManager).spanCount = AppConfig.showBoardLine
-        binding.recyclerView.layoutManager?.requestLayout()
+        contentView.activity?.showDialogFragment(KeyboardAssistsConfig())
     }
 
     inner class Adapter(context: Context) :
@@ -185,6 +161,7 @@ class KeyboardToolPop(
             payloads: MutableList<Any>
         ) {
             binding.run {
+                textView.minHeight = 38.dpToPx()
                 textView.text = item.key
             }
         }

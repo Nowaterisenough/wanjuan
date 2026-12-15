@@ -2,16 +2,13 @@ package io.wanjuan.app.ui.code
 
 import android.annotation.SuppressLint
 import android.content.Intent
-import android.os.Build
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
-import android.view.View
 import androidx.activity.viewModels
-import androidx.annotation.RequiresApi
-import androidx.core.view.isGone
 import androidx.core.view.isVisible
-import androidx.core.widget.addTextChangedListener
+import androidx.core.view.updatePadding
+import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.textfield.TextInputEditText
 import io.github.rosemoe.sora.event.PublishSearchResultEvent
@@ -29,16 +26,20 @@ import io.wanjuan.app.help.config.AppConfig
 import io.wanjuan.app.help.config.ThemeConfig
 import io.wanjuan.app.lib.dialogs.SelectItem
 import io.wanjuan.app.lib.dialogs.alert
+import io.wanjuan.app.lib.theme.WindowStyle
+import io.wanjuan.app.lib.theme.secondaryTextColor
 import io.wanjuan.app.ui.about.AppLogDialog
 import io.wanjuan.app.ui.code.config.ChangeThemeDialog
 import io.wanjuan.app.ui.code.config.SettingsDialog
 import io.wanjuan.app.ui.widget.keyboard.KeyboardToolPop
 import io.wanjuan.app.utils.imeHeight
+import io.wanjuan.app.utils.navigationBarHeight
 import io.wanjuan.app.utils.putPrefBoolean
 import io.wanjuan.app.utils.setOnApplyWindowInsetsListenerCompat
 import io.wanjuan.app.utils.showDialogFragment
 import io.wanjuan.app.utils.showHelp
 import io.wanjuan.app.utils.viewbindingdelegate.viewBinding
+import java.util.regex.PatternSyntaxException
 
 class CodeEditActivity :
     VMBaseActivity<ActivityCodeEditBinding, CodeEditViewModel>(),
@@ -56,7 +57,6 @@ class CodeEditActivity :
     }
     private val editor: CodeEditor by lazy { binding.editText }
     private val editorSearcher: EditorSearcher by lazy { editor.searcher }
-    private var searchOptions: SearchOptions? = null
     private var menuSaveBtn: MenuItem? = null
 
     private val isDark
@@ -80,6 +80,7 @@ class CodeEditActivity :
                 editorReady = true
                 editable = viewModel.writable
                 menuSaveBtn?.isVisible = viewModel.writable
+                invalidateOptionsMenu()
                 requestFocus()
                 postDelayed({
                     val pos = cursor.indexer.getCharPosition(viewModel.cursorPosition)
@@ -91,8 +92,10 @@ class CodeEditActivity :
     }
 
     private fun initView() {
+        initSearch()
         binding.root.setOnApplyWindowInsetsListenerCompat { _, windowInsets ->
             softKeyboardTool.initialPadding = windowInsets.imeHeight
+            binding.searchGroup.updatePadding(bottom = windowInsets.navigationBarHeight)
             windowInsets
         }
     }
@@ -107,6 +110,7 @@ class CodeEditActivity :
     }
 
     override fun onDestroy() {
+        softKeyboardTool.dismiss()
         super.onDestroy()
         editorSearcher.stopSearch()
         editor.release()
@@ -135,10 +139,9 @@ class CodeEditActivity :
                 super.finish()
             }
             check -> {
-                alert(R.string.exit) {
-                    setMessage(R.string.exit_no_save)
-                    positiveButton(R.string.yes)
-                    negativeButton(R.string.no) {
+                alert(R.string.editor_unsaved) {
+                    positiveButton(R.string.editor_continue)
+                    negativeButton(R.string.editor_discard) {
                         if (cursorPos > 0) {
                             val result = fieldResult().apply {
                                 putExtra("cursorPosition", cursorPos)
@@ -208,136 +211,125 @@ class CodeEditActivity :
     }
 
     override fun onPrepareOptionsMenu(menu: Menu): Boolean {
+        menu.findItem(R.id.menu_format_code)?.isVisible = viewModel.writable
         menu.findItem(R.id.menu_auto_wrap)?.isChecked = AppConfig.editAutoWrap
         return super.onPrepareOptionsMenu(menu)
     }
 
-    private fun setSearchOptions() {
-        searchOptions =  SearchOptions(
-            if (isRegex) SearchOptions.TYPE_REGULAR_EXPRESSION else SearchOptions.TYPE_NORMAL,
-            !isRegex,
-            RegexBackrefGrammar.DEFAULT
-        )
-    }
-
-    private fun search() {
-        if (binding.searchGroup.isVisible) return
-        binding.switchRegex.run {
-            isChecked = isRegex
-            setSearchOptions()
-            setOnCheckedChangeListener { _, isChecked ->
-                isRegex = isChecked
-                setSearchOptions()
-                searchTxt(binding.etFind.text.toString())
-            }
+    private fun initSearch() = binding.run {
+        listOf(btnPrevious, btnNext, btnCloseFind, btnCloseReplace).forEach {
+            it.setColorFilter(secondaryTextColor)
         }
-        val receiptSearch =
-            editor.subscribeEvent(PublishSearchResultEvent::class.java) { event, _ ->
-                if (event.editor == editor) {
-                    updateSearchResults()
-                }
-            }
-        val receiptChange = editor.subscribeEvent(SelectionChangeEvent::class.java) { event, _ ->
-            if (event.cause == SelectionChangeEvent.CAUSE_SEARCH) {
+        WindowStyle.field(etFind)
+        WindowStyle.field(etReplace)
+        WindowStyle.action(btnReplace, WindowStyle.Action.LINK)
+        WindowStyle.action(btnReplaceAll, WindowStyle.Action.PRIMARY)
+        switchRegex.isChecked = isRegex
+        switchRegex.setOnCheckedChangeListener { _, checked ->
+            isRegex = checked
+            runSearch()
+        }
+        etFind.setText(findText)
+        etReplace.setText(replaceText)
+        etFind.doAfterTextChanged {
+            findText = it.toString()
+            runSearch()
+        }
+        etReplace.doAfterTextChanged { replaceText = it.toString() }
+        editor.subscribeEvent(PublishSearchResultEvent::class.java) { _, _ ->
+            if (searchGroup.isVisible) updateSearchResults()
+        }
+        editor.subscribeEvent(SelectionChangeEvent::class.java) { event, _ ->
+            if (searchGroup.isVisible && event.cause == SelectionChangeEvent.CAUSE_SEARCH) {
                 updateSearchResults()
             }
         }
-        binding.searchGroup.visibility = View.VISIBLE
-        binding.btnCloseFind.setOnClickListener {
-            binding.searchGroup.visibility = View.GONE
-            editorSearcher.stopSearch()
-            receiptSearch.unsubscribe()
-            receiptChange.unsubscribe()
-            editor.requestFocus()
-            editor.invalidate()
+        btnCloseFind.setOnClickListener { closeSearch() }
+        btnPrevious.setOnClickListener { editorSearcher.gotoPrevious() }
+        btnNext.setOnClickListener { editorSearcher.gotoNext() }
+        btnReplace.setOnClickListener {
+            if (!replaceGroup.isVisible) {
+                replaceGroup.isVisible = true
+                updateSearchResults()
+                etReplace.requestFocus()
+            } else if (editorSearcher.hasQuery()) {
+                editorSearcher.replaceCurrentMatch(etReplace.text.toString())
+            }
         }
-        searchTxt(findText)
-        binding.etFind.run {
-            requestFocus()
-            setText(findText)
-            addTextChangedListener { text ->
-                if (!text.isNullOrEmpty()) {
-                    findText = text.toString()
-                    searchTxt(findText)
-                } else {
-                    editorSearcher.stopSearch()
-                    editor.invalidate()
+        btnCloseReplace.setOnClickListener {
+            replaceGroup.isVisible = false
+            updateSearchResults()
+            etFind.requestFocus()
+        }
+        btnReplaceAll.setOnClickListener {
+            val count = editorSearcher.matchedPositionCount
+            val replacement = etReplace.text.toString()
+            alert(getString(R.string.editor_replace_confirm, count)) {
+                cancelButton()
+                positiveButton(R.string.editor_replace_all) {
+                    if (editorSearcher.hasQuery()) editorSearcher.replaceAll(replacement)
                 }
-            }
-
-        }
-        binding.etReplace.run {
-            setText(replaceText)
-            addTextChangedListener { text ->
-                if (!text.isNullOrEmpty()) {
-                    replaceText = text.toString()
-                }
-            }
-        }
-        binding.btnPrevious.setOnClickListener {
-            if (editorSearcher.hasQuery()) {
-                editorSearcher.gotoPrevious()
-            }
-        }
-        binding.btnNext.setOnClickListener {
-            if (editorSearcher.hasQuery()) {
-                editorSearcher.gotoNext()
-            }
-        }
-        binding.btnReplace.setOnClickListener {
-            if (binding.replaceGroup.isGone) {
-                binding.replaceGroup.visibility = View.VISIBLE
-                binding.btnReplaceAll.isEnabled = true
-                binding.etReplace.requestFocus()
-            } else {
-                if (editorSearcher.hasQuery()) {
-                    editorSearcher.replaceCurrentMatch(binding.etReplace.text.toString())
-                }
-            }
-        }
-        binding.btnCloseReplace.setOnClickListener {
-            binding.replaceGroup.visibility = View.GONE
-            binding.btnReplaceAll.isEnabled = false
-            binding.etFind.requestFocus()
-        }
-        binding.btnReplaceAll.setOnClickListener {
-            if (editorSearcher.hasQuery()) {
-                editorSearcher.replaceAll(binding.etReplace.text.toString())
             }
         }
     }
 
-    private fun searchTxt(txt: String) {
-        if (txt.isNotEmpty()) {
-            try {
-                searchOptions?.let {
-                    editorSearcher.search(txt, it)
-                }
-            } catch (_: java.util.regex.PatternSyntaxException) {
-                // 忽略正则表达式语法错误
-                editorSearcher.stopSearch()
-                editor.invalidate()
-            }
+    private fun search() = binding.run {
+        searchGroup.isVisible = true
+        btnReplace.isVisible = viewModel.writable
+        replaceGroup.isVisible = false
+        etFind.requestFocus()
+        etFind.selectAll()
+        runSearch()
+    }
+
+    private fun closeSearch() {
+        binding.searchGroup.isVisible = false
+        editorSearcher.stopSearch()
+        editor.requestFocus()
+        editor.invalidate()
+    }
+
+    private fun runSearch() {
+        if (!binding.searchGroup.isVisible) return
+        val text = binding.etFind.text.toString()
+        editorSearcher.stopSearch()
+        editor.invalidate()
+        updateSearchResults()
+        if (text.isEmpty()) return
+        val mode = if (isRegex) SearchOptions.TYPE_REGULAR_EXPRESSION else SearchOptions.TYPE_NORMAL
+        try {
+            editorSearcher.search(text, SearchOptions(mode, !isRegex, RegexBackrefGrammar.DEFAULT))
+        } catch (_: PatternSyntaxException) {
+            editorSearcher.stopSearch()
+            updateSearchResults(invalid = true)
         }
     }
 
     @SuppressLint("SetTextI18n")
-    private fun updateSearchResults() {
-        if (editorSearcher.hasQuery()) {
-            val totalResults = editorSearcher.matchedPositionCount
-            val currentPosition = editorSearcher.currentMatchedPositionIndex + 1
-            binding.tvSearchResult.text =
-                "${if (currentPosition > 0) "$currentPosition/" else ""}$totalResults"
+    private fun updateSearchResults(invalid: Boolean = false) = binding.run {
+        val total = if (editorSearcher.hasQuery()) editorSearcher.matchedPositionCount else 0
+        val current = if (total > 0) editorSearcher.currentMatchedPositionIndex + 1 else 0
+        tvSearchResult.text = when {
+            invalid -> getString(R.string.editor_invalid_regex)
+            current > 0 -> "$current/$total"
+            else -> total.toString()
         }
+        btnPrevious.isEnabled = total > 0
+        btnNext.isEnabled = total > 0
+        btnPrevious.alpha = if (total > 0) 1f else .4f
+        btnNext.alpha = btnPrevious.alpha
+        btnReplace.isEnabled = !replaceGroup.isVisible || total > 0
+        btnReplaceAll.isVisible = replaceGroup.isVisible && viewModel.writable
+        btnReplaceAll.isEnabled = total > 0
     }
 
     override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
             R.id.menu_search -> search()
             R.id.menu_save -> save(false)
-            R.id.menu_format_code -> viewModel.formatCode(editor)
+            R.id.menu_format_code -> if (viewModel.writable) viewModel.formatCode(editor)
             R.id.menu_change_theme -> showDialogFragment(ChangeThemeDialog())
-            R.id.menu_config_settings -> showDialogFragment(SettingsDialog(this, this))
+            R.id.menu_config_settings -> showDialogFragment(SettingsDialog())
             R.id.menu_auto_wrap -> {
                 item.isChecked = !AppConfig.editAutoWrap
                 upEdit(autoWarp = !AppConfig.editAutoWrap)
@@ -349,7 +341,7 @@ class CodeEditActivity :
     }
 
     override fun finish() {
-        save(true)
+        if (binding.searchGroup.isVisible) closeSearch() else save(true)
     }
 
     override fun helpActions(): List<SelectItem<String>> {
@@ -389,18 +381,20 @@ class CodeEditActivity :
                 }
             }
         }
-        else {
+        else if (viewModel.writable) {
             editor.insertText(text, text.length)
         }
     }
 
-    @RequiresApi(Build.VERSION_CODES.M)
     override fun onUndoClicked() {
-        editor.undo()
+        val input = currentFocus as? TextInputEditText
+        if (input != null) input.onTextContextMenuItem(android.R.id.undo)
+        else if (viewModel.writable) editor.undo()
     }
 
-    @RequiresApi(Build.VERSION_CODES.M)
     override fun onRedoClicked() {
-        editor.redo()
+        val input = currentFocus as? TextInputEditText
+        if (input != null) input.onTextContextMenuItem(android.R.id.redo)
+        else if (viewModel.writable) editor.redo()
     }
 }

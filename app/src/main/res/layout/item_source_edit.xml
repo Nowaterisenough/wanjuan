@@ -4,13 +4,19 @@
     android:id="@+id/text_input_layout"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:paddingTop="3dp">
+    android:paddingTop="4dp"
+    android:paddingBottom="4dp">
 
     <io.wanjuan.app.ui.widget.code.CodeView
         android:id="@+id/editText"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:inputType="textMultiLine"
+        android:gravity="start|center_vertical"
+        android:inputType="textMultiLine|textNoSuggestions"
+        android:minHeight="48dp"
+        android:paddingHorizontal="13dp"
+        android:paddingVertical="11dp"
+        android:textSize="15sp"
         tools:ignore="SpeakableTextPresentCheck,TouchTargetSizeCheck" />
 
 </io.wanjuan.app.ui.widget.text.TextInputLayout>

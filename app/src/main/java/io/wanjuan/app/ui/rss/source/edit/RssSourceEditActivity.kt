@@ -18,8 +18,6 @@ import io.wanjuan.app.data.entities.RssSource
 import io.wanjuan.app.databinding.ActivityRssSourceEditBinding
 import io.wanjuan.app.lib.dialogs.SelectItem
 import io.wanjuan.app.lib.dialogs.alert
-import io.wanjuan.app.lib.theme.accentColor
-import io.wanjuan.app.lib.theme.backgroundColor
 import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.ui.about.AppLogDialog
 import io.wanjuan.app.ui.login.SourceLoginActivity
@@ -29,12 +27,9 @@ import io.wanjuan.app.ui.widget.dialog.VariableDialog
 import io.wanjuan.app.ui.widget.text.EditEntity
 import io.wanjuan.app.utils.launch
 import io.wanjuan.app.utils.GSON
-import io.wanjuan.app.utils.imeHeight
 import io.wanjuan.app.utils.isTrue
-import io.wanjuan.app.utils.navigationBarHeight
 import io.wanjuan.app.utils.sendToClip
 import io.wanjuan.app.utils.setEdgeEffectColor
-import io.wanjuan.app.utils.setOnApplyWindowInsetsListenerCompat
 import io.wanjuan.app.utils.share
 import io.wanjuan.app.utils.shareWithQr
 import io.wanjuan.app.utils.showDialogFragment
@@ -43,7 +38,6 @@ import io.wanjuan.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import splitties.views.bottomPadding
 import kotlin.text.isNotEmpty
 
 class RssSourceEditActivity :
@@ -77,10 +71,9 @@ class RssSourceEditActivity :
     override fun finish() {
         val source = getRssSource()
         if (!source.equal(viewModel.rssSource ?: RssSource())) {
-            alert(R.string.exit) {
-                setMessage(R.string.exit_no_save)
-                positiveButton(R.string.yes)
-                negativeButton(R.string.no) {
+            alert(R.string.editor_unsaved) {
+                positiveButton(R.string.editor_continue)
+                negativeButton(R.string.editor_discard) {
                     super.finish()
                 }
             }
@@ -143,7 +136,7 @@ class RssSourceEditActivity :
             setText(R.string.source_tab_list)
         })
         binding.tabLayout.addTab(binding.tabLayout.newTab().apply {
-            text = "WEB_VIEW"
+            setText(R.string.editor_webtab)
         })
         binding.recyclerView.setEdgeEffectColor(primaryColor)
         val createSpanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
@@ -166,14 +159,6 @@ class RssSourceEditActivity :
             }
         }
         binding.recyclerView.layoutManager = gridLayoutManager
-        binding.recyclerView.adapter = adapter
-        binding.recyclerView.viewTreeObserver.addOnGlobalFocusChangeListener { _, newFocus ->
-            if (newFocus is EditText) {
-                newFocus.postDelayed({ sendText("") }, 120)
-            }
-        }
-        binding.tabLayout.setBackgroundColor(backgroundColor)
-        binding.tabLayout.setSelectedTabIndicatorColor(accentColor)
         binding.tabLayout.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
             override fun onTabReselected(tab: TabLayout.Tab?) {
 
@@ -187,13 +172,6 @@ class RssSourceEditActivity :
                 setEditEntities(tab?.position)
             }
         })
-        binding.recyclerView.setOnApplyWindowInsetsListenerCompat { view, windowInsets ->
-            val navigationBarHeight = windowInsets.navigationBarHeight
-            val imeHeight = windowInsets.imeHeight
-            view.bottomPadding = if (imeHeight == 0) navigationBarHeight else 0
-            softKeyboardTool.initialPadding = imeHeight
-            windowInsets
-        }
     }
 
     private fun setEditEntities(tabPosition: Int?) {

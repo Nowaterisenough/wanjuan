@@ -2,6 +2,8 @@ package io.wanjuan.app.ui.code
 
 import android.app.Application
 import android.content.Intent
+import androidx.annotation.ColorInt
+import androidx.annotation.StringRes
 import io.github.rosemoe.sora.langs.textmate.TextMateLanguage
 import io.github.rosemoe.sora.langs.textmate.registry.FileProviderRegistry
 import io.github.rosemoe.sora.langs.textmate.registry.GrammarRegistry
@@ -9,6 +11,7 @@ import io.github.rosemoe.sora.langs.textmate.registry.ThemeRegistry
 import io.github.rosemoe.sora.langs.textmate.registry.model.ThemeModel
 import io.github.rosemoe.sora.langs.textmate.registry.provider.AssetsFileResolver
 import io.github.rosemoe.sora.widget.CodeEditor
+import io.wanjuan.app.R
 import io.wanjuan.app.base.BaseViewModel
 import io.wanjuan.app.constant.AppLog
 import io.wanjuan.app.help.CacheManager
@@ -21,17 +24,23 @@ import org.eclipse.tm4e.core.registry.IThemeSource
 import org.jsoup.Jsoup
 import splitties.init.appCtx
 
+// Ordinals are persisted separately for day and night. Keep the existing order.
+internal enum class EditorTheme(val file: String, @StringRes val label: Int, @ColorInt val background: Int) {
+    DIMMED("d_monokai_dimmed", R.string.edit_theme_monokai_dimmed, 0xff1e1e1e.toInt()),
+    MONOKAI("d_monokai", R.string.edit_theme_monokai, 0xff272822.toInt()),
+    MODERN_DARK("d_modern", R.string.edit_theme_modern_dark, 0xff1f1f1f.toInt()),
+    MODERN_LIGHT("l_modern", R.string.edit_theme_modern_light, 0xffffffff.toInt()),
+    SOLARIZED_DARK("d_solarized", R.string.edit_theme_solarized_dark, 0xff002b36.toInt()),
+    SOLARIZED_LIGHT("l_solarized", R.string.edit_theme_solarized_light, 0xfffdf6e3.toInt()),
+    ABYSS("d_abyss", R.string.edit_theme_abyss, 0xff000c18.toInt()),
+    QUIET("l_quiet", R.string.edit_theme_quiet_light, 0xfff5f5f5.toInt());
+
+    companion object {
+        fun fromIndex(index: Int) = entries.getOrElse(index) { MONOKAI }
+    }
+}
+
 class CodeEditViewModel(application: Application) : BaseViewModel(application) {
-    private val themeFileNames = arrayOf(
-        "d_monokai_dimmed",
-        "d_monokai",
-        "d_modern",
-        "l_modern",
-        "d_solarized",
-        "l_solarized",
-        "d_abyss",
-        "l_quiet"
-    )
 
     var workingText: String? = null
     var initialText = ""
@@ -86,7 +95,7 @@ class CodeEditViewModel(application: Application) : BaseViewModel(application) {
     }
 
     fun loadTextMateThemes(index: Int) {
-        val theme = themeFileNames.getOrElse(index) { "d_monokai" }
+        val theme = EditorTheme.fromIndex(index).file
         val themeModel = themeRegistry.findThemeByFileName(theme)
         if (themeModel == null) {
             val themeAssetsPath = "textmate/$theme.json"

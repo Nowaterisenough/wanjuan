@@ -11,12 +11,9 @@
         android:id="@+id/check_box"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:paddingVertical="12dp"
+        android:minHeight="48dp"
+        android:textSize="15sp"
+        android:paddingVertical="8dp"
         tools:ignore="TouchTargetSizeCheck,VisualLintButtonSize" />
-
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="@color/secondaryText"/>
 
 </LinearLayout>
