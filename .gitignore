@@ -34,5 +34,10 @@ docs/superpowers/
 .claude/
 CLAUDE.md
 tests/
+!/tests/
+/tests/*
+!/tests/fixtures/
+/tests/fixtures/*
+!/tests/fixtures/comment-indicators.json
 !tools/tests/
 __pycache__/
