@@ -35,14 +35,6 @@ inline fun <reified T : DialogFragment> AppCompatActivity.showDialogFragment(
     dialog.show(supportFragmentManager, T::class.simpleName)
 }
 
-inline fun <reified T : DialogFragment> AppCompatActivity.dismissDialogFragment() {
-    supportFragmentManager.fragments.forEach {
-        if (it is T) {
-            it.dismissAllowingStateLoss()
-        }
-    }
-}
-
 fun AppCompatActivity.showDialogFragment(dialogFragment: DialogFragment) {
     dialogFragment.show(supportFragmentManager, dialogFragment::class.simpleName)
 }

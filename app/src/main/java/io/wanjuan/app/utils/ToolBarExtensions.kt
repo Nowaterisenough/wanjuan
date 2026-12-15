@@ -5,7 +5,6 @@ package io.wanjuan.app.utils
 import android.annotation.SuppressLint
 import android.graphics.drawable.Drawable
 import androidx.annotation.ColorInt
-import androidx.appcompat.content.res.AppCompatResources
 import androidx.appcompat.view.menu.MenuItemImpl
 import androidx.appcompat.widget.Toolbar
 import androidx.core.view.children
@@ -16,11 +15,6 @@ import io.wanjuan.app.lib.theme.primaryTextColor
 /**
  * Apply the shared top bar icon family, size, and tint.
  */
-fun Toolbar.setMoreIconColor(color: Int) {
-    overflowIcon = AppCompatResources.getDrawable(context, R.drawable.ic_lucide_more_vertical)
-    applyTopBarIconMetrics(color)
-}
-
 @SuppressLint("RestrictedApi")
 fun Toolbar.applyTopBarIconMetrics(@ColorInt tintColor: Int? = null) {
     val iconSize = resources.getDimensionPixelSize(R.dimen.read_top_bar_icon_size)

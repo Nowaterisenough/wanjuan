@@ -240,17 +240,6 @@ class MangaAdapter(private val context: Context) :
      */
     fun getActualItemCount() = getItems().size
 
-    @Synchronized
-    fun removeFooterView(footer: ((parent: ViewGroup) -> ViewBinding)) {
-        kotlin.runCatching {
-            val index = footerItems.indexOfValue(footer)
-            if (index >= 0) {
-                footerItems.remove(index)
-                notifyItemRemoved(getActualItemCount() + index - 2)
-            }
-        }
-    }
-
     override fun getPreloadItems(position: Int): List<Any> {
         if (isEmpty() || position >= getItems().size) {
             return emptyList()
