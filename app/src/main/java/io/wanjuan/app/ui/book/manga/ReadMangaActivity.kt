@@ -4,7 +4,6 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
-import android.view.Gravity
 import android.view.KeyEvent
 import android.view.Menu
 import android.view.MenuItem
@@ -13,7 +12,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.animation.LinearInterpolator
-import android.widget.FrameLayout
 import android.widget.LinearLayout
 import androidx.activity.viewModels
 import androidx.appcompat.app.AlertDialog
@@ -22,7 +20,6 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnPreDraw
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
-import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.PagerSnapHelper
@@ -31,7 +28,6 @@ import androidx.recyclerview.widget.StaggeredGridLayoutManager
 import androidx.viewbinding.ViewBinding
 import com.bumptech.glide.Glide
 import com.bumptech.glide.request.target.Target
-import io.wanjuan.app.BuildConfig
 import io.wanjuan.app.R
 import io.wanjuan.app.base.VMBaseActivity
 import io.wanjuan.app.constant.BookType
@@ -50,6 +46,7 @@ import io.wanjuan.app.help.source.getSourceType
 import io.wanjuan.app.lib.dialogs.alert
 import io.wanjuan.app.model.ReadManga
 import io.wanjuan.app.ui.book.changesource.ChangeBookSourceDialog
+import io.wanjuan.app.ui.book.constrainProgressMinimapPanel
 import io.wanjuan.app.ui.book.info.BookInfoActivity
 import io.wanjuan.app.ui.book.manga.config.MangaColorFilterConfig
 import io.wanjuan.app.ui.book.manga.config.MangaColorFilterDialog
@@ -72,10 +69,8 @@ import io.wanjuan.app.ui.browser.WebViewActivity
 import io.wanjuan.app.ui.widget.number.NumberPickerDialog
 import io.wanjuan.app.ui.widget.recycler.LoadMoreView
 import io.wanjuan.app.utils.GSON
-import io.wanjuan.app.utils.NetworkUtils
 import io.wanjuan.app.utils.StartActivityContract
 import io.wanjuan.app.utils.canScroll
-import io.wanjuan.app.utils.dpToPx
 import io.wanjuan.app.utils.fastBinarySearch
 import io.wanjuan.app.utils.findCenterViewPosition
 import io.wanjuan.app.utils.fromJsonObject
@@ -91,7 +86,6 @@ import io.wanjuan.app.utils.viewbindingdelegate.viewBinding
 import io.wanjuan.app.utils.visible
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.text.DecimalFormat
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -128,7 +122,6 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
     private val mLabelBuilder by lazy { StringBuilder() }
 
     private var mMenu: Menu? = null
-
 
     private var contentSubmission = 0L
     private var triedPreviousAtEdge = false
@@ -892,78 +885,23 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
             }
             return true
         }
-        val gap = 8.dpToPx()
-        val topLimit = minimapTopLimit(
+        return constrainProgressMinimapPanel(
             root = root,
-            topBar = binding.mangaMenu.findViewById(R.id.title_bar_shell),
-            fallbackTop = 96.dpToPx(),
-            gap = gap
-        )
-        val bottomLimit = minimapBottomLimit(
-            root = root,
-            bottomBar = binding.mangaMenu.findViewById(R.id.bottom_menu),
+            menu = binding.mangaMenu,
+            panel = binding.mangaProgressMinimapPanel,
+            controls = binding.mangaProgressMinimapControls,
+            host = binding.mangaProgressMinimapHost,
+            track = binding.mangaProgressMinimap,
+            controlsWidth = binding.mangaProgressMinimapPanel.width,
             fallbackBottom = ViewCompat.getRootWindowInsets(root)
                 ?.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-                ?.bottom ?: 0,
-            gap = gap
-        )
-        val availableHeight = (bottomLimit - topLimit).coerceAtLeast(0)
-        val controlsTopMargin = (binding.mangaProgressMinimapControls.layoutParams as? ViewGroup.MarginLayoutParams)
-            ?.topMargin ?: 0
-        binding.mangaProgressMinimapControls.measure(
-            View.MeasureSpec.makeMeasureSpec(binding.mangaProgressMinimapPanel.width, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
-        )
-        val controlsHeight = binding.mangaProgressMinimapControls.measuredHeight
-        val maxMinimapHeight = availableHeight - controlsTopMargin - controlsHeight
-        val minimumMinimapHeight = 96.dpToPx()
-        if (maxMinimapHeight < minimumMinimapHeight) {
-            return false
+                ?.bottom ?: 0
+        ) { maxHeight ->
+            val desiredHeight = resources.getDimensionPixelSize(R.dimen.manga_minimap_max_height)
+            val height = binding.mangaProgressMinimap.desiredHeightWithin(maxHeight.coerceAtMost(desiredHeight))
+            binding.mangaProgressMinimap.setMaxAvailableHeight(maxHeight)
+            height
         }
-        val desiredHeight = resources.getDimensionPixelSize(R.dimen.manga_minimap_max_height)
-        val minimapHeight = binding.mangaProgressMinimap.desiredHeightWithin(maxMinimapHeight.coerceAtMost(desiredHeight))
-        val panelHeight = minimapHeight + controlsTopMargin + controlsHeight
-        binding.mangaProgressMinimap.setMaxAvailableHeight(maxMinimapHeight)
-        binding.mangaProgressMinimapHost.updateLayoutParams<ViewGroup.LayoutParams> {
-            height = minimapHeight
-        }
-        binding.mangaProgressMinimap.updateLayoutParams<ViewGroup.LayoutParams> {
-            height = minimapHeight
-        }
-        binding.mangaProgressMinimapPanel.updateLayoutParams<FrameLayout.LayoutParams> {
-            gravity = Gravity.END or Gravity.TOP
-            topMargin = centeredMinimapPanelTopMargin(topLimit, availableHeight, panelHeight)
-            height = ViewGroup.LayoutParams.WRAP_CONTENT
-        }
-        return true
-    }
-
-    private fun centeredMinimapPanelTopMargin(topLimit: Int, availableHeight: Int, panelHeight: Int): Int {
-        return topLimit + ((availableHeight - panelHeight).coerceAtLeast(0) / 2)
-    }
-
-    private fun minimapTopLimit(root: View, topBar: View?, fallbackTop: Int, gap: Int): Int {
-        val topBarBottom = topBar
-            ?.takeIf { it.isVisible && it.height > 0 }
-            ?.let { viewTopInRoot(root, it) + it.height }
-            ?: fallbackTop
-        return (topBarBottom + gap).coerceIn(0, root.height)
-    }
-
-    private fun minimapBottomLimit(root: View, bottomBar: View?, fallbackBottom: Int, gap: Int): Int {
-        val bottomBarTop = bottomBar
-            ?.takeIf { it.isVisible && it.height > 0 }
-            ?.let { viewTopInRoot(root, it) }
-            ?: (root.height - fallbackBottom)
-        return (bottomBarTop - gap).coerceIn(0, root.height)
-    }
-
-    private fun viewTopInRoot(root: View, view: View): Int {
-        val rootLocation = IntArray(2)
-        val viewLocation = IntArray(2)
-        root.getLocationOnScreen(rootLocation)
-        view.getLocationOnScreen(viewLocation)
-        return viewLocation[1] - rootLocation[1]
     }
 
     private fun updateMangaMinimapCurrentChapterButton() {

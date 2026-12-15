@@ -1101,7 +1101,7 @@ class TestReadMenuLayout {
         val readActivity = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadBookActivity.kt").readText()
         assertTrue(readActivity.contains("val shouldShow = show && !binding.readMenu.isExpandedPanelVisible"))
         assertTrue(readActivity.contains("binding.chapterProgressMinimapPanel.gone(!shouldShow || pageCount <= 1)"))
-        assertTrue(readActivity.contains("desiredHeight.coerceAtMost(maxMinimapHeight)"))
+        assertTrue(readActivity.contains("getDimensionPixelSize(R.dimen.reader_minimap_height).coerceAtMost(maxHeight)"))
     }
 
     @Test
@@ -1435,24 +1435,17 @@ class TestReadMenuLayout {
     }
 
     @Test
-    fun mangaMinimapPanelConstrainsTrackHeightBeforeChapterButtons() {
-        val mangaActivity = repoFile("app/src/main/java/io/wanjuan/app/ui/book/manga/ReadMangaActivity.kt").readText()
-        val constrainBody = mangaActivity
-            .substringAfter("private fun constrainMangaProgressMinimapPanel(): Boolean")
-            .substringBefore("private fun centeredMinimapPanelTopMargin")
-
-        assertTrue(
-            "Manga minimap host height must be constrained so previous/current/next buttons stay inside the panel budget",
-            constrainBody.contains("binding.mangaProgressMinimapHost.updateLayoutParams<ViewGroup.LayoutParams>")
-        )
-        assertTrue(
-            "Manga minimap view height must match the calculated panel budget",
-            constrainBody.contains("binding.mangaProgressMinimap.updateLayoutParams<ViewGroup.LayoutParams>")
-        )
-        assertTrue(
-            "Manga minimap height synchronization should use the calculated minimapHeight",
-            constrainBody.contains("height = minimapHeight")
-        )
+    fun bothReadersReserveSpaceForChapterButtonsBeforeSizingTheMinimap() {
+        val panel = repoFile("app/src/main/java/io/wanjuan/app/ui/book/ProgressMinimapPanel.kt").readText()
+        assertTrue(panel.contains("bottomLimit - topLimit - controlsMargin - controls.measuredHeight"))
+        assertTrue(panel.contains("host.updateLayoutParams<ViewGroup.LayoutParams> { height = minimapHeight }"))
+        assertTrue(panel.contains("track.updateLayoutParams<ViewGroup.LayoutParams> { height = minimapHeight }"))
+        for ((file, prefix) in listOf("read/ReadBookActivity" to "chapter", "manga/ReadMangaActivity" to "manga")) {
+            val source = repoFile("app/src/main/java/io/wanjuan/app/ui/book/$file.kt").readText()
+            assertTrue(source.contains("return constrainProgressMinimapPanel("))
+            assertTrue(source.contains("host = binding.${prefix}ProgressMinimapHost"))
+            assertTrue(source.contains("track = binding.${prefix}ProgressMinimap,"))
+        }
     }
 
     private fun readerSource(name: String): String =

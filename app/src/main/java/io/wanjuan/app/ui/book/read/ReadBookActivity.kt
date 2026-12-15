@@ -12,18 +12,14 @@ import android.view.Menu
 import android.view.MenuItem
 import android.view.MotionEvent
 import android.view.View
-import android.view.ViewGroup
 import android.widget.PopupWindow
-import android.widget.FrameLayout
 import androidx.activity.addCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
-import androidx.core.view.ViewCompat
 import androidx.core.view.doOnPreDraw
 import androidx.core.view.get
 import androidx.core.view.isVisible
 import androidx.core.view.size
-import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.lifecycleScope
 import com.jaredrummler.android.colorpicker.ColorPickerDialogListener
 import io.wanjuan.app.BuildConfig
@@ -51,7 +47,6 @@ import io.wanjuan.app.help.book.isLocal
 import io.wanjuan.app.help.book.isLocalTxt
 import io.wanjuan.app.help.book.isMobi
 import io.wanjuan.app.help.book.removeType
-import io.wanjuan.app.help.book.update
 import io.wanjuan.app.help.config.AppConfig
 import io.wanjuan.app.help.config.ReadBookConfig
 import io.wanjuan.app.help.config.ReadTipConfig
@@ -68,7 +63,6 @@ import io.wanjuan.app.model.analyzeRule.AnalyzeRule.Companion.setChapter
 import io.wanjuan.app.model.analyzeRule.AnalyzeRule.Companion.setCoroutineContext
 import io.wanjuan.app.utils.GSON
 import io.wanjuan.app.utils.fromJsonObject
-import io.wanjuan.app.utils.isJsonObject
 import io.wanjuan.app.sync.SyncManager
 import io.wanjuan.app.model.localBook.EpubFile
 import io.wanjuan.app.model.localBook.MobiFile
@@ -78,6 +72,7 @@ import io.wanjuan.app.ui.about.AppLogDialog
 import io.wanjuan.app.ui.book.bookmark.BookmarkDialog
 import io.wanjuan.app.ui.book.changesource.ChangeBookSourceDialog
 import io.wanjuan.app.ui.book.changesource.ChangeChapterSourceDialog
+import io.wanjuan.app.ui.book.constrainProgressMinimapPanel
 import io.wanjuan.app.ui.book.info.BookInfoActivity
 import io.wanjuan.app.ui.book.read.config.BgTextConfigDialog.Companion.BG_COLOR
 import io.wanjuan.app.ui.book.read.config.BgTextConfigDialog.Companion.TEXT_ACCENT_COLOR
@@ -113,7 +108,6 @@ import io.wanjuan.app.ui.widget.dialog.PhotoDialog
 import io.wanjuan.app.utils.ACache
 import io.wanjuan.app.utils.Debounce
 import io.wanjuan.app.utils.LogUtils
-import io.wanjuan.app.utils.NetworkUtils
 import io.wanjuan.app.utils.StartActivityContract
 import io.wanjuan.app.utils.buildMainHandler
 import io.wanjuan.app.utils.dpToPx
@@ -143,9 +137,6 @@ import io.wanjuan.app.utils.toastOnUi
 import io.wanjuan.app.utils.visible
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.Dispatchers.Main
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.core.net.toUri
@@ -1294,75 +1285,18 @@ class ReadBookActivity : BaseReadBookActivity(),
             }
             return true
         }
-        val gap = 8.dpToPx()
-        val topLimit = minimapTopLimit(
+        return constrainProgressMinimapPanel(
             root = root,
-            topBar = binding.readMenu.findViewById(R.id.title_bar_shell),
-            fallbackTop = 96.dpToPx(),
-            gap = gap
-        )
-        val bottomLimit = minimapBottomLimit(
-            root = root,
-            bottomBar = binding.readMenu.findViewById(R.id.bottom_menu),
-            fallbackBottom = 80.dpToPx(),
-            gap = gap
-        )
-        val availableHeight = (bottomLimit - topLimit).coerceAtLeast(0)
-        val controlsTopMargin = (binding.chapterProgressMinimapControls.layoutParams as? ViewGroup.MarginLayoutParams)
-            ?.topMargin ?: 0
-        binding.chapterProgressMinimapControls.measure(
-            View.MeasureSpec.makeMeasureSpec(resources.getDimensionPixelSize(R.dimen.reader_minimap_width), View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
-        )
-        val controlsHeight = binding.chapterProgressMinimapControls.measuredHeight
-        val maxMinimapHeight = availableHeight - controlsTopMargin - controlsHeight
-        val minimumMinimapHeight = 96.dpToPx()
-        if (maxMinimapHeight < minimumMinimapHeight) {
-            return false
+            menu = binding.readMenu,
+            panel = binding.chapterProgressMinimapPanel,
+            controls = binding.chapterProgressMinimapControls,
+            host = binding.chapterProgressMinimapHost,
+            track = binding.chapterProgressMinimap,
+            controlsWidth = resources.getDimensionPixelSize(R.dimen.reader_minimap_width),
+            fallbackBottom = 80.dpToPx()
+        ) { maxHeight ->
+            resources.getDimensionPixelSize(R.dimen.reader_minimap_height).coerceAtMost(maxHeight)
         }
-        val desiredHeight = resources.getDimensionPixelSize(R.dimen.reader_minimap_height)
-        val minimapHeight = desiredHeight.coerceAtMost(maxMinimapHeight)
-        val panelHeight = minimapHeight + controlsTopMargin + controlsHeight
-        binding.chapterProgressMinimapHost.updateLayoutParams<ViewGroup.LayoutParams> {
-            height = minimapHeight
-        }
-        binding.chapterProgressMinimap.updateLayoutParams<ViewGroup.LayoutParams> {
-            height = minimapHeight
-        }
-        binding.chapterProgressMinimapPanel.updateLayoutParams<FrameLayout.LayoutParams> {
-            gravity = Gravity.END or Gravity.TOP
-            topMargin = centeredMinimapPanelTopMargin(topLimit, availableHeight, panelHeight)
-            height = ViewGroup.LayoutParams.WRAP_CONTENT
-        }
-        return true
-    }
-
-    private fun centeredMinimapPanelTopMargin(topLimit: Int, availableHeight: Int, panelHeight: Int): Int {
-        return topLimit + ((availableHeight - panelHeight).coerceAtLeast(0) / 2)
-    }
-
-    private fun minimapTopLimit(root: View, topBar: View?, fallbackTop: Int, gap: Int): Int {
-        val topBarBottom = topBar
-            ?.takeIf { it.isVisible && it.height > 0 }
-            ?.let { viewTopInRoot(root, it) + it.height }
-            ?: fallbackTop
-        return (topBarBottom + gap).coerceIn(0, root.height)
-    }
-
-    private fun minimapBottomLimit(root: View, bottomBar: View?, fallbackBottom: Int, gap: Int): Int {
-        val bottomBarTop = bottomBar
-            ?.takeIf { it.isVisible && it.height > 0 }
-            ?.let { viewTopInRoot(root, it) }
-            ?: (root.height - fallbackBottom)
-        return (bottomBarTop - gap).coerceIn(0, root.height)
-    }
-
-    private fun viewTopInRoot(root: View, view: View): Int {
-        val rootLocation = IntArray(2)
-        val viewLocation = IntArray(2)
-        root.getLocationOnScreen(rootLocation)
-        view.getLocationOnScreen(viewLocation)
-        return viewLocation[1] - rootLocation[1]
     }
 
     private fun previewChapterProgressMinimap(ratio: Float) {
