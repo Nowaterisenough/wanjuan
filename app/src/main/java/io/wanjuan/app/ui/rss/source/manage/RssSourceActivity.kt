@@ -1,6 +1,6 @@
 package io.wanjuan.app.ui.rss.source.manage
 
-import android.annotation.SuppressLint
+import io.wanjuan.app.ui.association.promptOnlineImport
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
@@ -28,7 +28,6 @@ import io.wanjuan.app.ui.widget.SelectActionBar
 import io.wanjuan.app.ui.widget.recycler.DragSelectTouchHelper
 import io.wanjuan.app.ui.widget.recycler.ItemTouchCallback
 import io.wanjuan.app.ui.widget.recycler.VerticalDivider
-import io.wanjuan.app.utils.ACache
 import io.wanjuan.app.utils.applyTint
 import io.wanjuan.app.utils.isAbsUrl
 import io.wanjuan.app.utils.launch
@@ -37,7 +36,6 @@ import io.wanjuan.app.utils.setEdgeEffectColor
 import io.wanjuan.app.utils.share
 import io.wanjuan.app.utils.showDialogFragment
 import io.wanjuan.app.utils.showHelp
-import io.wanjuan.app.utils.splitNotBlank
 import io.wanjuan.app.utils.startActivity
 import io.wanjuan.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers.IO
@@ -273,36 +271,9 @@ class RssSourceActivity : VMBaseActivity<ActivityRssSourceBinding, RssSourceView
         )
     }
 
-    @SuppressLint("InflateParams")
     private fun showImportDialog() {
-        val aCache = ACache.get(cacheDir = false)
-        val cacheUrls: MutableList<String> = aCache
-            .getAsString(importRecordKey)
-            ?.splitNotBlank(",")
-            ?.toMutableList() ?: mutableListOf()
-        alert(titleResource = R.string.import_on_line) {
-            val alertBinding = DialogEditTextBinding.inflate(layoutInflater).apply {
-                editView.hint = "url"
-                editView.setFilterValues(cacheUrls)
-                editView.delCallBack = {
-                    cacheUrls.remove(it)
-                    aCache.put(importRecordKey, cacheUrls.joinToString(","))
-                }
-            }
-            customView { alertBinding.root }
-            okButton {
-                val text = alertBinding.editView.text?.toString()
-                text?.let {
-                    if (it.isAbsUrl() && !cacheUrls.contains(it)) {
-                        cacheUrls.add(0, it)
-                        aCache.put(importRecordKey, cacheUrls.joinToString(","))
-                    }
-                    showDialogFragment(
-                        ImportRssSourceDialog(it)
-                    )
-                }
-            }
-            cancelButton()
+        promptOnlineImport(importRecordKey) {
+            showDialogFragment(ImportRssSourceDialog(it))
         }
     }
 
