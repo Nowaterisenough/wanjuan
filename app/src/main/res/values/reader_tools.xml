@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="this_book_marks">This book’s bookmarks</string>
+    <string name="mark_search">Search chapters, excerpts or notes</string>
+    <string name="all_mark_search">Search books, authors, chapters, excerpts or notes</string>
+    <string name="mark_count">%1$d of %2$d bookmarks</string>
+    <string name="mark_delete">Delete this bookmark and its note?</string>
+</resources>

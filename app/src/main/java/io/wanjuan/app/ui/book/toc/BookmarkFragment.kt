@@ -1,5 +1,9 @@
 package io.wanjuan.app.ui.book.toc
 
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import io.wanjuan.app.ui.book.bookmark.filterBookmarks
+import io.wanjuan.app.ui.book.bookmark.BookmarkAdapter
 import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
@@ -20,12 +24,10 @@ import io.wanjuan.app.utils.applyNavigationBarPadding
 import io.wanjuan.app.utils.setEdgeEffectColor
 import io.wanjuan.app.utils.showDialogFragment
 import io.wanjuan.app.utils.viewbindingdelegate.viewBinding
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 
 class BookmarkFragment : VMBaseFragment<TocViewModel>(R.layout.fragment_bookmark),
@@ -35,15 +37,32 @@ class BookmarkFragment : VMBaseFragment<TocViewModel>(R.layout.fragment_bookmark
     private val binding by viewBinding(FragmentBookmarkBinding::bind)
     private val mLayoutManager by lazy { UpLinearLayoutManager(requireContext()) }
     private val adapter by lazy { BookmarkAdapter(requireContext(), this) }
-    private var durChapterIndex = 0
+    private val query = MutableStateFlow("")
+    private var bookJob: Job? = null
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
         viewModel.bookMarkCallBack = this
         initRecyclerView()
-        viewModel.bookData.observe(this) {
-            durChapterIndex = it.durChapterIndex
-            upBookmark(null)
+        viewModel.bookData.observe(viewLifecycleOwner) { book ->
+            bookJob?.cancel()
+            bookJob = viewLifecycleOwner.lifecycleScope.launch {
+                appDb.bookmarkDao.flowByBook(book.name, book.author).filterBookmarks(query)
+                    .catch { AppLog.put("目录界面获取书签数据失败", it) }
+                    .flowOn(IO).collect { rows ->
+                        adapter.setItems(rows)
+                        val target = if (query.value.isBlank())
+                            rows.indexOfLast { it.chapterIndex < book.durChapterIndex }.coerceAtLeast(0)
+                        else 0
+                        if (rows.isNotEmpty()) mLayoutManager.scrollToPositionWithOffset(target, 0)
+                    }
+            }
         }
+    }
+
+    override fun onDestroyView() {
+        if (viewModel.bookMarkCallBack === this) viewModel.bookMarkCallBack = null
+        binding.recyclerView.adapter = null
+        super.onDestroyView()
     }
 
     private fun initRecyclerView() {
@@ -55,31 +74,10 @@ class BookmarkFragment : VMBaseFragment<TocViewModel>(R.layout.fragment_bookmark
     }
 
     override fun upBookmark(searchKey: String?) {
-        val book = viewModel.bookData.value ?: return
-        lifecycleScope.launch {
-            when {
-                searchKey.isNullOrBlank() -> appDb.bookmarkDao.flowByBook(book.name, book.author)
-                else -> appDb.bookmarkDao.flowSearch(book.name, book.author, searchKey)
-            }.catch {
-                AppLog.put("目录界面获取书签数据失败\n${it.localizedMessage}", it)
-            }.flowOn(IO).collect {
-                adapter.setItems(it)
-                var scrollPos = 0
-                withContext(Dispatchers.Default) {
-                    adapter.getItems().forEachIndexed { index, bookmark ->
-                        if (bookmark.chapterIndex >= durChapterIndex) {
-                            return@withContext
-                        }
-                        scrollPos = index
-                    }
-                }
-                mLayoutManager.scrollToPositionWithOffset(scrollPos, 0)
-            }
-        }
+        query.value = searchKey.orEmpty()
     }
 
-
-    override fun onClick(bookmark: Bookmark) {
+    override fun onItemClick(bookmark: Bookmark, position: Int) {
         activity?.run {
             setResult(Activity.RESULT_OK, Intent().apply {
                 putExtra("index", bookmark.chapterIndex)
@@ -89,8 +87,9 @@ class BookmarkFragment : VMBaseFragment<TocViewModel>(R.layout.fragment_bookmark
         }
     }
 
-    override fun onLongClick(bookmark: Bookmark, pos: Int) {
-        showDialogFragment(BookmarkDialog(bookmark, pos))
+    override fun onItemLongClick(bookmark: Bookmark, position: Int): Boolean {
+        showDialogFragment(BookmarkDialog(bookmark, position))
+        return true
     }
 
 }

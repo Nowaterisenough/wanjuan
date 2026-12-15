@@ -65,6 +65,13 @@ class TocActivity : VMBaseActivity<ActivityChapterListBinding, TocViewModel>(),
         tabLayout.setupWithViewPager(binding.viewPager)
         tabLayout.tabGravity = TabLayout.GRAVITY_CENTER
         setupCenteredTabs()
+        binding.viewPager.addOnPageChangeListener(object : androidx.viewpager.widget.ViewPager.SimpleOnPageChangeListener() {
+            override fun onPageSelected(position: Int) {
+                searchView?.queryHint = getString(if (position == 1) R.string.mark_search else R.string.search)
+                val query = searchView?.query?.toString().orEmpty()
+                if (position == 1) viewModel.startBookmarkSearch(query) else viewModel.startChapterListSearch(query)
+            }
+        })
         viewModel.bookData.observe(this) {
             menu?.setGroupVisible(R.id.menu_group_text, it.isLocalTxt)
         }
@@ -76,7 +83,7 @@ class TocActivity : VMBaseActivity<ActivityChapterListBinding, TocViewModel>(),
     private fun setupCenteredTabs() {
         for (index in 0 until tabLayout.tabCount) {
             val title = when (index) {
-                1 -> getString(R.string.bookmark)
+                1 -> getString(R.string.this_book_marks)
                 else -> getString(R.string.chapter_list)
             }
             tabLayout.getTabAt(index)?.customView = TextView(this).apply {
@@ -104,7 +111,10 @@ class TocActivity : VMBaseActivity<ActivityChapterListBinding, TocViewModel>(),
                 tabLayout.visible()
                 false
             }
-            setOnSearchClickListener { tabLayout.gone() }
+            setOnSearchClickListener {
+                queryHint = getString(if (tabLayout.selectedTabPosition == 1) R.string.mark_search else R.string.search)
+                tabLayout.gone()
+            }
             setOnQueryTextListener(object : SearchView.OnQueryTextListener {
                 override fun onQueryTextSubmit(query: String): Boolean {
                     viewModel.searchKey = query
@@ -236,7 +246,7 @@ class TocActivity : VMBaseActivity<ActivityChapterListBinding, TocViewModel>(),
 
         override fun getPageTitle(position: Int): CharSequence {
             return when (position) {
-                1 -> getString(R.string.bookmark)
+                1 -> getString(R.string.this_book_marks)
                 else -> getString(R.string.chapter_list)
             }
         }

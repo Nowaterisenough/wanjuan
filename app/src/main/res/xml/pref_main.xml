@@ -23,7 +23,7 @@
         android:icon="@drawable/ic_bookmark"
         android:key="bookmark"
         android:summary="@string/all_bookmark"
-        android:title="@string/bookmark"
+        android:title="@string/all_bookmark"
         app:iconSpaceReserved="false" />
 
     <androidx.preference.Preference

@@ -1,5 +1,7 @@
 package io.wanjuan.app.ui.book.bookmark
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import androidx.appcompat.widget.SearchView
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
@@ -33,6 +35,7 @@ class AllBookmarkActivity : VMBaseActivity<ActivityAllBookmarkBinding, AllBookma
     private val adapter by lazy {
         BookmarkAdapter(this, this)
     }
+    private val keyword = MutableStateFlow("")
     private val exportDir = registerForActivityResult(HandleFileContract()) {
         it.uri?.let { uri ->
             when (it.requestCode) {
@@ -46,7 +49,7 @@ class AllBookmarkActivity : VMBaseActivity<ActivityAllBookmarkBinding, AllBookma
     override fun onActivityCreated(savedInstanceState: Bundle?) {
         initView()
         lifecycleScope.launch {
-            appDb.bookmarkDao.flowAll().catch {
+            appDb.bookmarkDao.flowAll().filterBookmarks(keyword, acrossBooks = true).catch {
                 AppLog.put("所有书签界面获取数据失败\n${it.localizedMessage}", it)
             }.flowOn(IO).collect {
                 adapter.setItems(it)
@@ -62,6 +65,24 @@ class AllBookmarkActivity : VMBaseActivity<ActivityAllBookmarkBinding, AllBookma
 
     override fun onCompatCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.bookmark, menu)
+        (menu.findItem(R.id.menu_search).actionView as SearchView).apply {
+            queryHint = getString(R.string.all_mark_search)
+            if (keyword.value.isNotBlank()) {
+                isIconified = false
+                setQuery(keyword.value, false)
+                clearFocus()
+            }
+            setOnQueryTextListener(object : SearchView.OnQueryTextListener {
+                override fun onQueryTextSubmit(text: String?): Boolean {
+                    clearFocus()
+                    return true
+                }
+                override fun onQueryTextChange(text: String?): Boolean {
+                    keyword.value = text.orEmpty()
+                    return true
+                }
+            })
+        }
         menu.findItem(R.id.menu_auto_md).isChecked = BookmarkMarkdownSync.enabled
         return super.onCompatCreateOptionsMenu(menu)
     }

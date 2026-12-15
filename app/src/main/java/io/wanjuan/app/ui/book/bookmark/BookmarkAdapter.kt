@@ -32,21 +32,20 @@ class BookmarkAdapter(context: Context, val callback: Callback) :
 
     override fun registerListener(holder: ItemViewHolder, binding: ItemBookmarkBinding) {
         binding.root.onClick {
-            getItemByLayoutPosition(holder.layoutPosition)?.let {
-                callback.onItemClick(it, holder.layoutPosition)
+            getItemByLayoutPosition(holder.bindingAdapterPosition)?.let {
+                callback.onItemClick(it, holder.bindingAdapterPosition)
             }
         }
         binding.root.onLongClick {
-            getItemByLayoutPosition(holder.layoutPosition)?.let {
-                callback.onItemLongClick(it, holder.layoutPosition)
+            getItemByLayoutPosition(holder.bindingAdapterPosition)?.let {
+                callback.onItemLongClick(it, holder.bindingAdapterPosition)
             } ?: false
         }
     }
 
     fun getHeaderText(position: Int): String {
-        return with(getItem(position)) {
-            "${this?.bookName ?: ""}(${this?.bookAuthor ?: ""})"
-        }
+        val mark = getItem(position) ?: return ""
+        return listOf(mark.bookName, mark.bookAuthor).filter { it.isNotBlank() }.joinToString(" · ")
     }
 
     fun isItemHeader(position: Int): Boolean {

@@ -1,5 +1,6 @@
 package io.wanjuan.app.ui.book.bookmark
 
+import io.wanjuan.app.lib.dialogs.alert
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
@@ -66,11 +67,14 @@ class BookmarkDialog() : BaseDialogFragment(R.layout.dialog_bookmark, true) {
                 }
             }
             tvFooterLeft.setOnClickListener {
-                lifecycleScope.launch {
-                    withContext(IO) {
-                        appDb.bookmarkDao.delete(bookmark)
+                requireContext().alert(R.string.delete, R.string.mark_delete) {
+                    cancelButton()
+                    okButton {
+                        lifecycleScope.launch {
+                            withContext(IO) { appDb.bookmarkDao.delete(bookmark) }
+                            dismiss()
+                        }
                     }
-                    dismiss()
                 }
             }
         }

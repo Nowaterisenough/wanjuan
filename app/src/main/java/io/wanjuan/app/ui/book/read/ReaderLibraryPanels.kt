@@ -1,5 +1,9 @@
 package io.wanjuan.app.ui.book.read
 
+import kotlinx.coroutines.flow.catch
+import io.wanjuan.app.utils.showDialogFragment
+import io.wanjuan.app.ui.book.bookmark.BookmarkDialog
+import io.wanjuan.app.ui.book.bookmark.matchesBookmark
 import io.wanjuan.app.ui.book.searchContent.ReaderSearchMatches
 import io.wanjuan.app.ui.book.searchContent.ContentSearchOptions
 import io.wanjuan.app.ui.book.searchContent.ContentSearch
@@ -53,6 +57,7 @@ internal class ReaderLibraryPanels(private val host: ReadMenuWorkbench) {
     private var cachedChapters = emptySet<Int>()
     private val downloadingChapters = mutableSetOf<Int>()
     private var chapterCount: TextView? = null
+    private var bookmarkJob: Job? = null
     private var bookmarks = emptyList<Bookmark>()
     private var showBookmarks = false
     private var chapterQuery = ""
@@ -67,6 +72,8 @@ internal class ReaderLibraryPanels(private val host: ReadMenuWorkbench) {
     fun enter(next: Page, bookChanged: Boolean) {
         dataJob?.cancel()
         dataJob = null
+        bookmarkJob?.cancel()
+        bookmarkJob = null
         locateChapterAfterLoad = next == Page.TOC
         if (next == Page.TOC) {
             tocExpanded = false
@@ -103,7 +110,7 @@ internal class ReaderLibraryPanels(private val host: ReadMenuWorkbench) {
                 }, LayoutParams(dp(58), dp(Ui.CONTROL_NORMAL)))
             }
             header.addView(View(context), LayoutParams(0, 1, 1f))
-            header.addView(icon(R.drawable.ic_lucide_search, "查找章节") {
+            header.addView(icon(R.drawable.ic_lucide_search, if (showBookmarks) context.getString(R.string.mark_search) else "查找章节") {
                 showChapterSearch = !showChapterSearch
                 if (!showChapterSearch) {
                     hideKeyboard()
@@ -147,6 +154,7 @@ internal class ReaderLibraryPanels(private val host: ReadMenuWorkbench) {
         val detail: CharSequence = "",
         val selected: Boolean = false,
         val download: BookChapter? = null,
+        val onLongClick: (() -> Unit)? = null,
         val onClick: () -> Unit
     )
     private inner class RowsAdapter : RecyclerView.Adapter<RowsAdapter.Holder>() {
@@ -189,6 +197,9 @@ internal class ReaderLibraryPanels(private val host: ReadMenuWorkbench) {
                 entry.download?.let { chapter -> setOnClickListener { cacheChapter(chapter) } }
             }
             holder.root.setOnClickListener { entry.onClick() }
+            holder.root.setOnLongClickListener(null)
+            holder.root.isLongClickable = false
+            entry.onLongClick?.let { edit -> holder.root.setOnLongClickListener { edit(); true } }
         }
     }
 
@@ -300,7 +311,7 @@ internal class ReaderLibraryPanels(private val host: ReadMenuWorkbench) {
 
     fun buildToc(body: LinearLayout): Unit = with(host) {
         if (showChapterSearch) {
-            val filter = input("查找章节名称或序号", chapterQuery)
+            val filter = input(if (showBookmarks) context.getString(R.string.mark_search) else "查找章节名称或序号", chapterQuery)
             body.addView(filter, LayoutParams(-1, dp(Ui.CONTROL_NORMAL)))
             filter.setSelection(filter.length())
             filter.doAfterTextChanged { chapterQuery = it?.toString().orEmpty(); renderChapters() }
@@ -352,13 +363,23 @@ internal class ReaderLibraryPanels(private val host: ReadMenuWorkbench) {
 
     fun loadChapters(): Unit = with(host) {
         val book = ReadBook.book ?: return
+        bookmarkJob?.cancel()
+        bookmarkJob = scope.launch {
+            appDb.bookmarkDao.flowByBook(book.name, book.author)
+                .catch { context.toastOnUi(it.localizedMessage.orEmpty()) }
+                .collect { rows ->
+                    if (ReadBook.book?.bookUrl != book.bookUrl || page != Page.TOC) return@collect
+                    bookmarks = rows
+                    if (showBookmarks) renderChapters()
+                }
+        }
         dataJob = scope.launch {
             runCatching { withContext(Dispatchers.IO) {
                 val values = appDb.bookChapterDao.getChapterList(book.bookUrl)
-                Triple(values, values.filter { !it.isVolume && BookHelp.hasContent(book, it) }.map { it.index }.toSet(), appDb.bookmarkDao.getByBook(book.name, book.author))
+                values to values.filter { !it.isVolume && BookHelp.hasContent(book, it) }.map { it.index }.toSet()
             } }.onSuccess {
                 if (ReadBook.book?.bookUrl != book.bookUrl) return@onSuccess
-                chapters = it.first; cachedChapters = it.second; bookmarks = it.third
+                chapters = it.first; cachedChapters = it.second
                 if (page == Page.TOC) {
                     if (locateChapterAfterLoad) {
                         locateChapterAfterLoad = false
@@ -393,14 +414,18 @@ internal class ReaderLibraryPanels(private val host: ReadMenuWorkbench) {
     }
 
     private fun renderChapters(): Unit = with(host) {
+        val matches = if (showBookmarks) bookmarks.filter { it.matchesBookmark(chapterQuery) } else emptyList()
         chapterCount?.text = when {
             showBookmarks && bookmarks.isEmpty() -> context.getString(R.string.read_menu_bookmark_empty)
-            showBookmarks -> "共 ${bookmarks.size} 个书签"
+            showBookmarks -> context.getString(R.string.mark_count, matches.size, bookmarks.size)
             else -> "共 ${chapters.count { !it.isVolume }} 章 · 已缓存 ${cachedChapters.size} 章"
         }
         listAdapter?.entries = if (showBookmarks) {
-            bookmarks.filter { chapterQuery.isBlank() || it.chapterName.contains(chapterQuery, true) }.map { bookmark ->
-                Entry(bookmark.chapterName, bookmark.bookText) { dismissMenu { ReadBook.openChapter(bookmark.chapterIndex, bookmark.chapterPos) } }
+            matches.mapIndexed { index, bookmark ->
+                val snippet = listOf(bookmark.bookText, bookmark.content).filter { it.isNotBlank() }.joinToString("\n")
+                Entry(bookmark.chapterName, snippet, onLongClick = {
+                    (callbacks as? ReadBookActivity)?.showDialogFragment(BookmarkDialog(bookmark, index))
+                }) { dismissMenu { ReadBook.openChapter(bookmark.chapterIndex, bookmark.chapterPos) } }
             }
         } else {
             var folded = false
