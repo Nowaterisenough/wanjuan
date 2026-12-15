@@ -39,7 +39,7 @@ class ReadRecordDialog(private val origin: String? = null) : BaseDialogFragment(
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
         binding.run {
             toolBar.setBackgroundColor(primaryColor)
-            toolBar.setTitle(R.string.read_record)
+            toolBar.setTitle(R.string.rss_article_history)
             toolBar.inflateMenu(R.menu.rss_read_record)
             toolBar.setOnMenuItemClickListener(this@ReadRecordDialog)
             recyclerView.layoutManager = LinearLayoutManager(requireContext())
@@ -58,7 +58,7 @@ class ReadRecordDialog(private val origin: String? = null) : BaseDialogFragment(
             R.id.menu_clear -> {
                 alert(R.string.draw) {
                     val countRead = viewModel.countRecords(origin)
-                    setMessage(getString(R.string.sure_del) + "\n" + countRead + " " + getString(R.string.read_record))
+                    setMessage(getString(R.string.sure_del) + "\n" + countRead + " " + getString(R.string.rss_article_history))
                     noButton()
                     yesButton {
                         viewModel.deleteAllRecord(origin)

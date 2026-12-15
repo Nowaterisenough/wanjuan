@@ -30,4 +30,5 @@
     <string name="manga_color_normal">Original</string>
     <string name="manga_color_grey">Grayscale</string>
     <string name="manga_color_mode_value">Display mode · %1$s</string>
+    <string name="rss_article_history">Subscription history</string>
 </resources>

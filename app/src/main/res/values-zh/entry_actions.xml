@@ -30,4 +30,5 @@
     <string name="manga_color_normal">原色</string>
     <string name="manga_color_grey">灰度</string>
     <string name="manga_color_mode_value">显示模式 · %1$s</string>
+    <string name="rss_article_history">订阅浏览历史</string>
 </resources>

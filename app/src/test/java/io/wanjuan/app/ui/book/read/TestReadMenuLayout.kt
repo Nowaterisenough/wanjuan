@@ -143,7 +143,7 @@ class TestReadMenuLayout {
     }
 
     @Test
-    fun readRecordOpensFromBookshelfShortcutWithActivityBackInsteadOfBottomTab() {
+    fun readRecordOpensFromSettingsWithActivityBackInsteadOfBottomTab() {
         val mainMenu = parseXml(repoFile("app/src/main/res/menu/main_bnv.xml"))
         val mainActivity = repoFile("app/src/main/java/io/wanjuan/app/ui/main/MainActivity.kt").readText()
         val readRecordLayout = parseXml(repoFile("app/src/main/res/layout/activity_read_record.xml"))
@@ -153,7 +153,11 @@ class TestReadMenuLayout {
         assertFalse(bottomItemIds.contains("@+id/menu_read_record"))
         assertFalse(mainActivity.contains("val showReadRecord = AppConfig.showReadRecord"))
         assertFalse(mainActivity.contains("realPositions[index] = idReadRecord"))
-        assertTrue(mainActivity.contains("fun openReadRecordPage() {\n        startActivity(Intent(this, ReadRecordActivity::class.java))\n    }"))
+        val settings = repoFile("app/src/main/java/io/wanjuan/app/ui/main/my/MyFragment.kt").readText()
+        val navIcons = repoFile("app/src/main/java/io/wanjuan/app/help/config/NavigationBarIconConfig.kt").readText()
+        assertTrue(settings.contains("startActivity<ReadRecordActivity>()"))
+        assertFalse(navIcons.contains("R.id.menu_read_record"))
+        assertFalse(mainActivity.contains("R.id.menu_read_record"))
         assertEquals("@string/read_record", readRecordLayout.elementById("title_bar").appAttr("title"))
         assertTrue(readRecordActivity.contains("binding.titleBar.setNavigationOnClickListener"))
         assertTrue(readRecordActivity.contains("finish()"))
@@ -531,8 +535,7 @@ class TestReadMenuLayout {
         assertTrue(style2Fragment.contains("binding.btnBookshelfAiSeries.setOnClickListener"))
         assertTrue(style1Fragment.contains("organizeShelfSeries()"))
         assertTrue(style2Fragment.contains("organizeShelfSeries()"))
-        assertTrue(mainActivity.contains("fun openReadRecordPage()"))
-        assertTrue(mainActivity.contains("ReadRecordActivity::class.java"))
+        assertFalse(mainActivity.contains("R.id.menu_read_record"))
     }
 
     @Test

@@ -67,7 +67,6 @@ import io.wanjuan.app.lib.theme.bottomBackground
 import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.service.BaseReadAloudService
 import io.wanjuan.app.ui.about.CrashLogsDialog
-import io.wanjuan.app.ui.about.ReadRecordActivity
 import io.wanjuan.app.ui.about.ReadRecordWidgetStore
 import io.wanjuan.app.ui.about.loadReadRecordAvatar
 import io.wanjuan.app.ui.association.ImportBookSourceDialog
@@ -272,9 +271,6 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
             R.id.menu_rss ->
                 viewPagerMain.setCurrentItem(realPositions.indexOf(idRss), false)
 
-            R.id.menu_read_record ->
-                openReadRecordPage()
-
             R.id.menu_my_config ->
                 viewPagerMain.setCurrentItem(realPositions.indexOf(idMy), false)
         }
@@ -282,10 +278,6 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
             closeSideNavigation()
         }
         return false
-    }
-
-    fun openReadRecordPage() {
-        startActivity(Intent(this, ReadRecordActivity::class.java))
     }
 
     override fun onNavigationItemReselected(item: MenuItem) {
@@ -575,7 +567,6 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
             R.id.menu_bookshelf to sideNavBookshelf,
             R.id.menu_discovery to sideNavDiscovery,
             R.id.menu_rss to sideNavRss,
-            R.id.menu_read_record to sideNavReadRecord,
             R.id.menu_my_config to sideNavMyConfig
         )
     }
@@ -585,7 +576,6 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
             R.id.menu_bookshelf to sideNavBookshelfRow,
             R.id.menu_discovery to sideNavDiscoveryRow,
             R.id.menu_rss to sideNavRssRow,
-            R.id.menu_read_record to sideNavReadRecordRow,
             R.id.menu_my_config to sideNavMyConfigRow
         )
     }
@@ -595,7 +585,6 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
             R.id.menu_bookshelf to sideNavBookshelfText,
             R.id.menu_discovery to sideNavDiscoveryText,
             R.id.menu_rss to sideNavRssText,
-            R.id.menu_read_record to sideNavReadRecordText,
             R.id.menu_my_config to sideNavMyConfigText
         )
     }
@@ -609,7 +598,7 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
             sideNavigationRowMap()[itemId]?.isVisible = visible
             button.isVisible = visible
             button.isSelected = itemId == selectedItemId
-            val title = sideNavigationTitle(itemId, menuItem?.title)
+            val title = menuItem?.title ?: ""
             button.contentDescription = title
             button.setImageDrawable(menuItem?.icon?.constantState?.newDrawable()?.mutate() ?: menuItem?.icon)
             button.imageTintList = null
@@ -623,13 +612,6 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
         sideNavAi.imageTintList = bottomNavigationView.createThemeColorStateList()
         sideNavAi.contentDescription = getString(R.string.side_nav_assistant)
         sideNavAiText.text = getString(R.string.side_nav_assistant)
-    }
-
-    private fun sideNavigationTitle(itemId: Int, fallback: CharSequence?): CharSequence {
-        return when (itemId) {
-            R.id.menu_read_record -> getString(R.string.side_nav_stats)
-            else -> fallback ?: ""
-        }
     }
 
     private fun renderSideBookshelfGroups() = binding.run {
@@ -1684,7 +1666,6 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
         binding.bottomNavigationView.menu.let { menu ->
             menu.findItem(R.id.menu_discovery).isVisible = showDiscovery || (mergedDiscovery && showRss)
             menu.findItem(R.id.menu_rss)?.isVisible = showRss && !mergedDiscovery
-            menu.findItem(R.id.menu_read_record)?.isVisible = false
             if (mergedDiscovery) {
                 if (resolveDiscoveryNavTarget() == idRss) {
                     menu.findItem(R.id.menu_discovery).setIcon(R.drawable.ic_bottom_rss_feed)
