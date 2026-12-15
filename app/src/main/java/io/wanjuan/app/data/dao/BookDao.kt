@@ -172,6 +172,9 @@ interface BookDao {
     @Query("UPDATE books SET seriesName = :name WHERE bookUrl IN (:urls)")
     fun assignSeries(urls: List<String>, name: String?)
 
+    @Query("UPDATE books SET customTag = :tags WHERE bookUrl = :url")
+    fun updateTags(url: String, tags: String?)
+
     @Update
     fun update(vararg book: Book)
 

@@ -27,7 +27,6 @@ import io.wanjuan.app.help.ai.AiSeriesOrganizer
 import io.wanjuan.app.ui.config.ConfigActivity
 import io.wanjuan.app.ui.config.ConfigTag
 import io.wanjuan.app.help.DirectLinkUpload
-import io.wanjuan.app.help.book.BookTagHelper
 import io.wanjuan.app.help.config.AppConfig
 import io.wanjuan.app.lib.dialogs.alert
 import io.wanjuan.app.ui.about.AppLogDialog
@@ -52,7 +51,6 @@ import io.wanjuan.app.utils.sendToClip
 import io.wanjuan.app.utils.showDialogFragment
 import io.wanjuan.app.utils.startActivity
 import io.wanjuan.app.utils.toastOnUi
-import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -287,44 +285,6 @@ abstract class BaseBookshelfFragment(layoutId: Int) : VMBaseFragment<BookshelfVi
     }
 
     @SuppressLint("InflateParams")
-    protected open fun showBookTagManageAlert() {
-        val targetBooks = books
-        val tags = targetBooks
-            .flatMap { BookTagHelper.parse(it.customTag) }
-            .distinct()
-            .sorted()
-        if (tags.isEmpty()) {
-            toastOnUi(R.string.bookshelf_tag_none)
-            return
-        }
-        val checked = BooleanArray(tags.size) { true }
-        val labels = tags.map { tag ->
-            "$tag (${targetBooks.count { BookTagHelper.has(it.customTag, tag) }})"
-        }.toTypedArray()
-        alert(titleResource = R.string.bookshelf_tag_manage) {
-            setMessage(getString(R.string.bookshelf_tag_manage_hint))
-            multiChoiceItems(labels, checked) { _, which, isChecked ->
-                checked[which] = isChecked
-            }
-            okButton {
-                val keepTags = tags.filterIndexed { index, _ -> checked[index] }.toSet()
-                lifecycleScope.launch(IO) {
-                    targetBooks.forEach { book ->
-                        val normalized = BookTagHelper.join(
-                            BookTagHelper.parse(book.customTag).filter { it in keepTags }
-                        )
-                        if (normalized != book.customTag) {
-                            book.customTag = normalized
-                            appDb.bookDao.update(book)
-                        }
-                    }
-                    postEvent(EventBus.BOOKSHELF_REFRESH, "")
-                }
-            }
-            cancelButton()
-        }
-    }
-
     protected fun initBookGroupData() {
         groupsLiveData?.removeObservers(viewLifecycleOwner)
         groupsLiveData = appDb.bookGroupDao.show.apply {

@@ -135,7 +135,7 @@ class BookInfoEditActivity :
     private fun showTagEditDialog(book: Book) {
         viewModel.loadTagCandidates(book) { candidates ->
             val currentTags = BookTagHelper.parse(book.customTag)
-            val allTags = (currentTags + candidates).distinct()
+            val allTags = BookTagHelper.merge(currentTags, candidates)
             val checkBoxes = mutableListOf<Pair<String, CheckBox>>()
             val container = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL

@@ -1,10 +1,10 @@
 package io.wanjuan.app.ui.main.bookshelf
 
+import io.wanjuan.app.help.book.isNotShelf
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.text.InputType
 import android.view.Gravity
-import android.view.View
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -47,25 +47,16 @@ class BookshelfTagManageActivity : BaseActivity<ActivityBookshelfTagManageBindin
     private fun loadTags() {
         lifecycleScope.launch {
             val data = withContext(IO) {
-                val books = appDb.bookDao.all
+                val books = appDb.bookDao.all.filterNot { it.isNotShelf }
+                val configured = AppConfig.bookshelfGroupTags
                 val groups = appDb.bookGroupDao.all
                     .filter { it.groupId >= 0 || it.groupId == BookGroup.IdAll }
                     .sortedWith(compareBy<BookGroup> { if (it.groupId == focusGroupId) 0 else 1 }
                         .thenBy { it.order })
                 groups.mapNotNull { group ->
                     val groupBooks = booksInGroup(group, books)
-                    val existingTags = groupBooks.flatMap { BookTagHelper.parse(it.customTag) }
-                        .distinct()
-                        .sorted()
-                    val configuredTags = AppConfig.bookshelfGroupTags[group.groupId].orEmpty()
-                    val tags = configuredTags.ifEmpty {
-                        if (existingTags.isNotEmpty()) {
-                            val map = AppConfig.bookshelfGroupTags.toMutableMap()
-                            map[group.groupId] = existingTags
-                            AppConfig.bookshelfGroupTags = map
-                        }
-                        existingTags
-                    }
+                    val tags = BookTagHelper.merge(configured[group.groupId].orEmpty(),
+                        groupBooks.flatMap { BookTagHelper.parse(it.customTag) })
                     GroupTags(group, groupBooks, tags)
                 }
             }
@@ -131,6 +122,11 @@ class BookshelfTagManageActivity : BaseActivity<ActivityBookshelfTagManageBindin
                 setPadding(0, 8.dpToPx(), 0, 8.dpToPx())
             })
         }
+        if (groupTags.tags.isNotEmpty()) card.addView(TextView(context).apply {
+            setText(R.string.tag_scope_help)
+            setTextColor(secondaryTextColor)
+            textSize = 12f
+        })
         groupTags.tags.forEach { tag ->
             val row = LinearLayout(this@BookshelfTagManageActivity).apply {
                 gravity = Gravity.CENTER_VERTICAL
@@ -139,7 +135,7 @@ class BookshelfTagManageActivity : BaseActivity<ActivityBookshelfTagManageBindin
             }
             val checkBox = CheckBox(this@BookshelfTagManageActivity).apply {
                 text = "$tag (${groupTags.books.count { BookTagHelper.has(it.customTag, tag) }})"
-                isChecked = tag !in hiddenTags
+                isChecked = hiddenTags.none { it.equals(tag, true) }
                 setTextColor(primaryTextColor)
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                 setOnCheckedChangeListener { _, isChecked ->
@@ -148,7 +144,7 @@ class BookshelfTagManageActivity : BaseActivity<ActivityBookshelfTagManageBindin
             }
             row.addView(checkBox)
             row.addView(TextView(this@BookshelfTagManageActivity).apply {
-                text = getString(R.string.bookshelf_tag_edit)
+                text = getString(R.string.tag_assign_books)
                 setTextColor(secondaryTextColor)
                 gravity = Gravity.CENTER
                 minWidth = 56.dpToPx()
@@ -156,7 +152,7 @@ class BookshelfTagManageActivity : BaseActivity<ActivityBookshelfTagManageBindin
                 setOnClickListener { showAssignBooksDialog(groupTags, tag) }
             })
             row.addView(TextView(this@BookshelfTagManageActivity).apply {
-                text = getString(R.string.delete)
+                text = getString(R.string.tag_remove)
                 setTextColor(secondaryTextColor)
                 gravity = Gravity.CENTER
                 minWidth = 48.dpToPx()
@@ -175,13 +171,13 @@ class BookshelfTagManageActivity : BaseActivity<ActivityBookshelfTagManageBindin
             setSingleLine(false)
             minLines = 1
         }
-        alert(titleResource = R.string.bookshelf_tag_edit) {
+        alert(titleResource = R.string.tag_new) {
             customView { editText }
             okButton {
                 val newTags = BookTagHelper.parse(editText.text?.toString())
                 if (newTags.isEmpty()) return@okButton
                 val map = AppConfig.bookshelfGroupTags.toMutableMap()
-                map[groupId] = (map[groupId].orEmpty() + newTags).distinct()
+                map[groupId] = BookTagHelper.merge(map[groupId].orEmpty(), newTags)
                 AppConfig.bookshelfGroupTags = map
                 postEvent(EventBus.BOOKSHELF_REFRESH, "")
                 loadTags()
@@ -195,14 +191,16 @@ class BookshelfTagManageActivity : BaseActivity<ActivityBookshelfTagManageBindin
         val checked = BooleanArray(groupTags.books.size) { index ->
             BookTagHelper.has(groupTags.books[index].customTag, tag)
         }
-        val labels = groupTags.books.map { it.name }.toTypedArray()
+        val labels = groupTags.books.map { listOf(it.name, it.author).filter(String::isNotBlank).joinToString(" · ") }.toTypedArray()
         alert(title = "${groupTags.group.groupName} · $tag") {
             multiChoiceItems(labels, checked) { _, which, isChecked ->
                 checked[which] = isChecked
             }
             okButton {
                 lifecycleScope.launch(IO) {
-                    groupTags.books.forEachIndexed { index, book ->
+                    groupTags.books.forEachIndexed { index, original ->
+                        if (checked[index] == BookTagHelper.has(original.customTag, tag)) return@forEachIndexed
+                        val book = appDb.bookDao.getBook(original.bookUrl) ?: return@forEachIndexed
                         val tags = BookTagHelper.parse(book.customTag).toMutableList()
                         val hasTag = tags.any { it.equals(tag, ignoreCase = true) }
                         when {
@@ -211,7 +209,7 @@ class BookshelfTagManageActivity : BaseActivity<ActivityBookshelfTagManageBindin
                             else -> return@forEachIndexed
                         }
                         book.customTag = BookTagHelper.join(tags)
-                        appDb.bookDao.update(book)
+                        appDb.bookDao.updateTags(book.bookUrl, book.customTag)
                     }
                     postEvent(EventBus.BOOKSHELF_REFRESH, "")
                     withContext(kotlinx.coroutines.Dispatchers.Main) {
@@ -227,7 +225,7 @@ class BookshelfTagManageActivity : BaseActivity<ActivityBookshelfTagManageBindin
         val map = AppConfig.bookshelfHiddenTags.toMutableMap()
         val tags = map[groupId].orEmpty().toMutableSet()
         if (visible) {
-            tags.remove(tag)
+            tags.removeAll { it.equals(tag, true) }
         } else {
             tags.add(tag)
         }
@@ -243,17 +241,20 @@ class BookshelfTagManageActivity : BaseActivity<ActivityBookshelfTagManageBindin
     private fun confirmDeleteTag(groupTags: GroupTags, tag: String) {
         alert(
             title = getString(R.string.bookshelf_tag_delete_title),
-            message = getString(R.string.bookshelf_tag_delete_message, tag, groupTags.group.groupName)
+            message = getString(R.string.tag_remove_detail, tag,
+                groupTags.books.count { BookTagHelper.has(it.customTag, tag) }, groupTags.group.groupName)
         ) {
             okButton {
                 lifecycleScope.launch(IO) {
-                    groupTags.books.forEach { book ->
+                    groupTags.books.forEach { original ->
+                        if (!BookTagHelper.has(original.customTag, tag)) return@forEach
+                        val book = appDb.bookDao.getBook(original.bookUrl) ?: return@forEach
                         if (BookTagHelper.has(book.customTag, tag)) {
                             book.customTag = BookTagHelper.join(
                                 BookTagHelper.parse(book.customTag)
                                     .filterNot { it.equals(tag, ignoreCase = true) }
                             )
-                            appDb.bookDao.update(book)
+                            appDb.bookDao.updateTags(book.bookUrl, book.customTag)
                         }
                     }
                     val map = AppConfig.bookshelfHiddenTags.toMutableMap()

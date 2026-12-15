@@ -11,7 +11,6 @@ import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentManager
 import androidx.fragment.app.FragmentStatePagerAdapter
-import androidx.lifecycle.lifecycleScope
 import io.wanjuan.app.R
 import io.wanjuan.app.constant.EventBus
 import io.wanjuan.app.data.appDb
@@ -20,7 +19,6 @@ import io.wanjuan.app.data.entities.BookGroup
 import io.wanjuan.app.databinding.FragmentBookshelf1Binding
 import io.wanjuan.app.help.book.BookTagHelper
 import io.wanjuan.app.help.config.AppConfig
-import io.wanjuan.app.lib.dialogs.alert
 import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.ui.main.bookshelf.BaseBookshelfFragment
 import io.wanjuan.app.ui.main.bookshelf.style1.books.BooksFragment
@@ -29,12 +27,9 @@ import io.wanjuan.app.ui.widget.RoundedTagBarView
 import io.wanjuan.app.utils.applyStatusBarPadding
 import io.wanjuan.app.utils.isCreated
 import io.wanjuan.app.utils.observeEvent
-import io.wanjuan.app.utils.postEvent
 import io.wanjuan.app.utils.setEdgeEffectColor
 import io.wanjuan.app.utils.toastOnUi
 import io.wanjuan.app.utils.viewbindingdelegate.viewBinding
-import kotlinx.coroutines.Dispatchers.IO
-import kotlinx.coroutines.launch
 
 /**
  * 书架界面
@@ -213,21 +208,11 @@ class BookshelfFragment1() : BaseBookshelfFragment(R.layout.fragment_bookshelf1)
     private fun renderBookTags(books: List<Book>) {
         if (!isAdded) return
         val allText = getString(R.string.bookshelf_tag_all)
-        val storedTags = AppConfig.bookshelfGroupTags[groupId].orEmpty()
-        val tags = storedTags.ifEmpty {
-            val migratedTags = books.asSequence()
-                .flatMap { BookTagHelper.parse(it.customTag).asSequence() }
-                .distinct()
-                .sorted()
-                .toList()
-            if (migratedTags.isNotEmpty()) {
-                val map = AppConfig.bookshelfGroupTags.toMutableMap()
-                map[groupId] = migratedTags
-                AppConfig.bookshelfGroupTags = map
-            }
-            migratedTags
-        }
-            .filterNot { it in AppConfig.bookshelfHiddenTags[groupId].orEmpty() }
+        val tags = BookTagHelper.merge(
+            AppConfig.bookshelfGroupTags[groupId].orEmpty(),
+            books.flatMap { BookTagHelper.parse(it.customTag) },
+            AppConfig.bookshelfHiddenTags[groupId].orEmpty()
+        )
         bookTags = listOf("") + tags
         binding.tabBarContainer.isVisible = tags.isNotEmpty()
         binding.tvShelfCount.text = if (books.isEmpty()) "" else getString(R.string.shelf_count, books.size)
@@ -269,45 +254,6 @@ class BookshelfFragment1() : BaseBookshelfFragment(R.layout.fragment_bookshelf1)
         val index = bookGroups.indexOfFirst { it.groupId == groupId }
         if (index >= 0) {
             switchToGroup(index)
-        }
-    }
-
-    override fun showBookTagManageAlert() {
-        val group = selectedGroup ?: return
-        val targetBooks = groupBooksCache[group.groupId].orEmpty()
-        val tags = targetBooks
-            .flatMap { BookTagHelper.parse(it.customTag) }
-            .distinct()
-            .sorted()
-        if (tags.isEmpty()) {
-            toastOnUi(R.string.bookshelf_tag_none)
-            return
-        }
-        val checked = BooleanArray(tags.size) { true }
-        val labels = tags.map { tag ->
-            "$tag (${targetBooks.count { BookTagHelper.has(it.customTag, tag) }})"
-        }.toTypedArray()
-        alert(title = "${group.groupName} · ${getString(R.string.bookshelf_tag_manage)}") {
-            setMessage(getString(R.string.bookshelf_tag_manage_hint))
-            multiChoiceItems(labels, checked) { _, which, isChecked ->
-                checked[which] = isChecked
-            }
-            okButton {
-                val keepTags = tags.filterIndexed { index, _ -> checked[index] }.toSet()
-                lifecycleScope.launch(IO) {
-                    targetBooks.forEach { book ->
-                        val normalized = BookTagHelper.join(
-                            BookTagHelper.parse(book.customTag).filter { it in keepTags }
-                        )
-                        if (normalized != book.customTag) {
-                            book.customTag = normalized
-                            appDb.bookDao.update(book)
-                        }
-                    }
-                    postEvent(EventBus.BOOKSHELF_REFRESH, "")
-                }
-            }
-            cancelButton()
         }
     }
 

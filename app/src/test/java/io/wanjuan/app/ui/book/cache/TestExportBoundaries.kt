@@ -1,5 +1,6 @@
 package io.wanjuan.app.ui.book.cache
 
+import io.wanjuan.app.help.book.BookTagHelper
 import io.wanjuan.app.help.book.ExportFiles
 import io.wanjuan.app.utils.verificationField
 import kotlinx.coroutines.runBlocking
@@ -36,5 +37,12 @@ class TestExportBoundaries {
         for (entry in listOf("0", "2-1", "1,0", "1-", "1,9-3", "999999999999")) {
             assertFalse(entry, verificationField(entry))
         }
+    }
+
+    @Test fun configuredTagsDoNotHideNewBookTags() {
+        val configured = listOf("待读", "AI")
+        val assigned = listOf("科幻", "ai", "待读", "已读")
+        assertEquals(listOf("待读", "AI", "已读", "科幻"), BookTagHelper.merge(configured, assigned))
+        assertEquals(listOf("待读", "科幻"), BookTagHelper.merge(configured, assigned, setOf("ai", "已读")))
     }
 }

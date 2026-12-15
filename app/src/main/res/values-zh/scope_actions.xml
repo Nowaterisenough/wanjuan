@@ -46,6 +46,11 @@
     <string name="export_share_failed_count">无法核对缺失章节</string>
     <string name="download_current_chapter">本章及之后</string>
     <string name="download_every_chapter">全部章节</string>
+    <string name="tag_scope_help">勾选仅控制本组显示。关联或移除标签会影响这些书所在的其他分组。</string>
+    <string name="tag_assign_books">关联书籍</string>
+    <string name="tag_remove">移除标签</string>
+    <string name="tag_remove_detail">移除“%3$s”内 %2$d 本书的“%1$s”标签？这些书在其他分组中也会失去此标签。仅需隐藏时请取消勾选。</string>
+    <string name="tag_new">新增标签</string>
     <string name="export_use_book_rules">导出时应用本书净化</string>
     <string name="epub_range_label">EPUB 选章与分卷</string>
     <string name="export_also_upload">同时上传至 WebDAV</string>
