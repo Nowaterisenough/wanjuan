@@ -1,6 +1,5 @@
 package io.wanjuan.app.web.socket
 
-
 import fi.iki.elonen.NanoHTTPD
 import fi.iki.elonen.NanoWSD
 import io.wanjuan.app.R
@@ -13,13 +12,12 @@ import splitties.init.appCtx
 
 import java.io.IOException
 
-/**
- * web端订阅源调试
- */
-class RssSourceDebugWebSocket(handshakeRequest: NanoHTTPD.IHTTPSession) :
-    NanoWSD.WebSocket(handshakeRequest),
-    CoroutineScope by MainScope(),
-    Debug.Callback {
+internal class SourceDebugWebSocket(
+    handshakeRequest: NanoHTTPD.IHTTPSession,
+    private val source: Source
+) : NanoWSD.WebSocket(handshakeRequest), CoroutineScope by MainScope(), Debug.Callback {
+
+    enum class Source { BOOK, RSS }
 
     private val notPrintState = arrayOf(10, 20, 30, 40)
 
@@ -46,27 +44,37 @@ class RssSourceDebugWebSocket(handshakeRequest: NanoHTTPD.IHTTPSession) :
     override fun onMessage(message: NanoWSD.WebSocketFrame) {
         launch(IO) {
             kotlin.runCatching {
-                if (!message.textPayload.isJson()) {
+                val params = message.textPayload.takeIf { it.isJson() }?.let {
+                    GSON.fromJsonObject<Map<String, String>>(it).getOrNull()
+                }
+                if (params == null) {
                     send("数据必须为Json格式")
-                    close(NanoWSD.WebSocketFrame.CloseCode.NormalClosure, "调试结束", false)
+                    finishDebug()
                     return@launch
                 }
-                val debugBean =
-                    GSON.fromJsonObject<Map<String, String>>(message.textPayload).getOrNull()
-                if (debugBean != null) {
-                    val tag = debugBean["tag"]
-                    if (tag.isNullOrBlank()) {
-                        send(appCtx.getString(R.string.cannot_empty))
-                        close(NanoWSD.WebSocketFrame.CloseCode.NormalClosure, "调试结束", false)
-                        return@launch
+                val tag = params["tag"]
+                val key = params["key"].orEmpty()
+                if (tag.isNullOrBlank() || (source == Source.BOOK && key.isBlank())) {
+                    send(appCtx.getString(R.string.cannot_empty))
+                    finishDebug()
+                    return@launch
+                }
+                when (source) {
+                    Source.BOOK -> appDb.bookSourceDao.getBookSource(tag)?.let {
+                        Debug.callback = this@SourceDebugWebSocket
+                        Debug.startDebug(this, it, key)
                     }
-                    appDb.rssSourceDao.getByKey(tag)?.let {
-                        Debug.callback = this@RssSourceDebugWebSocket
+                    Source.RSS -> appDb.rssSourceDao.getByKey(tag)?.let {
+                        Debug.callback = this@SourceDebugWebSocket
                         Debug.startDebug(this, it)
                     }
                 }
-            }
+            }.onFailure { it.printOnDebug() }
         }
+    }
+
+    private fun finishDebug() {
+        close(NanoWSD.WebSocketFrame.CloseCode.NormalClosure, "调试结束", false)
     }
 
     override fun onPong(pong: NanoWSD.WebSocketFrame) {
@@ -86,7 +94,7 @@ class RssSourceDebugWebSocket(handshakeRequest: NanoHTTPD.IHTTPSession) :
                 send(msg)
                 if (state == -1 || state == 1000) {
                     Debug.cancelDebug(true)
-                    close(NanoWSD.WebSocketFrame.CloseCode.NormalClosure, "调试结束", false)
+                    finishDebug()
                 }
             }.onFailure {
                 it.printOnDebug()

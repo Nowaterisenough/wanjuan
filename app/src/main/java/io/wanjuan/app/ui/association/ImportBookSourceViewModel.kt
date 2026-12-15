@@ -22,33 +22,8 @@ import io.wanjuan.app.utils.isAbsUrl
 import io.wanjuan.app.utils.isUri
 import io.wanjuan.app.utils.splitNotBlank
 
-class ImportBookSourceViewModel(app: Application) : ImportPreviewViewModel<BookSource>(app) {
-    var isAddGroup = false
-    var groupName: String? = null
-
+class ImportBookSourceViewModel(app: Application) : SourceImportViewModel<BookSource>(app) {
     val checkSources = arrayListOf<BookSourcePart?>()
-    val newSourceStatus = arrayListOf<Boolean>()
-    val updateSourceStatus = arrayListOf<Boolean>()
-
-    val isSelectAllNew: Boolean
-        get() {
-            newSourceStatus.forEachIndexed { index, b ->
-                if (b && !selectStatus[index]) {
-                    return false
-                }
-            }
-            return true
-        }
-
-    val isSelectAllUpdate: Boolean
-        get() {
-            updateSourceStatus.forEachIndexed { index, b ->
-                if (b && !selectStatus[index]) {
-                    return false
-                }
-            }
-            return true
-        }
 
     override suspend fun saveSelection() {
         val group = groupName?.trim()
@@ -111,15 +86,11 @@ class ImportBookSourceViewModel(app: Application) : ImportPreviewViewModel<BookS
         allSources.addAll(sources)
         checkSources.clear()
         selectStatus.clear()
-        newSourceStatus.clear()
-        updateSourceStatus.clear()
         val existing = appDb.bookSourceDao.allPart.associateBy { it.bookSourceUrl }
         allSources.forEach {
             val source = existing[it.bookSourceUrl]
             checkSources.add(source)
             selectStatus.add(source == null || source.lastUpdateTime < it.lastUpdateTime)
-            newSourceStatus.add(source == null)
-            updateSourceStatus.add(source != null && source.lastUpdateTime < it.lastUpdateTime)
         }
     }
 

@@ -27,10 +27,7 @@ import io.wanjuan.app.utils.readText
 import io.wanjuan.app.utils.splitNotBlank
 import splitties.init.appCtx
 
-class ImportRssSourceViewModel(app: Application) : ImportPreviewViewModel<RssSource>(app) {
-    var isAddGroup = false
-    var groupName: String? = null
-
+class ImportRssSourceViewModel(app: Application) : SourceImportViewModel<RssSource>(app) {
     val checkSources = arrayListOf<RssSource?>()
 
     override suspend fun saveSelection() {

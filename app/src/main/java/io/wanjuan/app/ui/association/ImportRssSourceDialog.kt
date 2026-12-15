@@ -1,38 +1,14 @@
 package io.wanjuan.app.ui.association
 
-import android.annotation.SuppressLint
-import android.content.Context
 import android.os.Bundle
-import android.view.MenuItem
-import android.view.ViewGroup
-import androidx.appcompat.widget.Toolbar
 import androidx.fragment.app.viewModels
 import io.wanjuan.app.R
-import io.wanjuan.app.base.adapter.ItemViewHolder
-import io.wanjuan.app.base.adapter.RecyclerAdapter
-import io.wanjuan.app.constant.PreferKey
 import io.wanjuan.app.data.appDb
 import io.wanjuan.app.data.entities.RssSource
-import io.wanjuan.app.databinding.DialogCustomGroupBinding
-import io.wanjuan.app.databinding.ItemSourceImportBinding
-import io.wanjuan.app.help.config.AppConfig
-import io.wanjuan.app.lib.dialogs.alert
-import io.wanjuan.app.ui.widget.dialog.CodeDialog
 import io.wanjuan.app.utils.GSON
-import io.wanjuan.app.utils.dpToPx
 import io.wanjuan.app.utils.fromJsonObject
-import io.wanjuan.app.utils.gone
-import io.wanjuan.app.utils.putPrefBoolean
-import io.wanjuan.app.utils.showDialogFragment
-import io.wanjuan.app.utils.visible
-import splitties.views.onClick
 
-/**
- * 导入rss源弹出窗口
- */
-class ImportRssSourceDialog() : ImportPreviewDialog<RssSource>(R.string.import_rss_source),
-    Toolbar.OnMenuItemClickListener,
-    CodeDialog.Callback {
+class ImportRssSourceDialog() : SourceImportDialog<RssSource>(R.string.import_rss_source) {
 
     constructor(source: String, finishOnDismiss: Boolean = false) : this() {
         arguments = Bundle().apply {
@@ -42,156 +18,10 @@ class ImportRssSourceDialog() : ImportPreviewDialog<RssSource>(R.string.import_r
     }
 
     override val viewModel by viewModels<ImportRssSourceViewModel>()
-    override val adapter by lazy { SourcesAdapter(requireContext()) }
 
-    override fun initMenu() {
-        binding.toolBar.setOnMenuItemClickListener(this)
-        binding.toolBar.inflateMenu(R.menu.import_source)
-        binding.toolBar.menu.apply {
-            findItem(R.id.menu_keep_original_name)
-                ?.isChecked = AppConfig.importKeepName
-            findItem(R.id.menu_keep_group)
-                ?.isChecked = AppConfig.importKeepGroup
-            findItem(R.id.menu_keep_enable)
-                ?.isChecked = AppConfig.importKeepEnable
-            findItem(R.id.menu_show_comment)
-                ?.isChecked = AppConfig.importShowComment
-            findItem(R.id.menu_select_new_source)?.isVisible = false // 暂不支持
-            findItem(R.id.menu_select_update_source)?.isVisible = false // 暂不支持
-        }
-    }
-
-    @SuppressLint("InflateParams", "NotifyDataSetChanged")
-    override fun onMenuItemClick(item: MenuItem): Boolean {
-        when (item.itemId) {
-            R.id.menu_new_group -> alertCustomGroup(item)
-            R.id.menu_keep_original_name -> {
-                item.isChecked = !item.isChecked
-                putPrefBoolean(PreferKey.importKeepName, item.isChecked)
-            }
-
-            R.id.menu_keep_group -> {
-                item.isChecked = !item.isChecked
-                putPrefBoolean(PreferKey.importKeepGroup, item.isChecked)
-            }
-
-            R.id.menu_keep_enable -> {
-                item.isChecked = !item.isChecked
-                AppConfig.importKeepEnable = item.isChecked
-            }
-
-            R.id.menu_show_comment -> {
-                item.isChecked = !item.isChecked
-                AppConfig.importShowComment = item.isChecked
-                adapter.notifyDataSetChanged()
-            }
-        }
-        return false
-    }
-
-    private fun alertCustomGroup(item: MenuItem) {
-        alert(R.string.diy_edit_source_group) {
-            val alertBinding = DialogCustomGroupBinding.inflate(layoutInflater).apply {
-                val groups = appDb.rssSourceDao.allGroups()
-                textInputLayout.setHint(R.string.group_name)
-                editView.setFilterValues(groups.toList())
-                editView.dropDownHeight = 180.dpToPx()
-            }
-            customView {
-                alertBinding.root
-            }
-            okButton {
-                viewModel.isAddGroup = alertBinding.swAddGroup.isChecked
-                viewModel.groupName = alertBinding.editView.text?.toString()
-                if (viewModel.groupName.isNullOrBlank()) {
-                    item.title = getString(R.string.diy_source_group)
-                } else {
-                    val group = getString(R.string.diy_edit_source_group_title, viewModel.groupName)
-                    if (viewModel.isAddGroup) {
-                        item.title = "+$group"
-                    } else {
-                        item.title = group
-                    }
-                }
-            }
-            cancelButton()
-        }
-    }
-
-    override fun onCodeSave(code: String, requestId: String?) {
-        requestId?.toInt()?.let {
-            GSON.fromJsonObject<RssSource>(code).getOrNull()?.let { source ->
-                viewModel.allSources[it] = source
-                adapter.setItem(it, source)
-            }
-        }
-    }
-
-    inner class SourcesAdapter(context: Context) :
-        RecyclerAdapter<RssSource, ItemSourceImportBinding>(context) {
-
-        override fun getViewBinding(parent: ViewGroup): ItemSourceImportBinding {
-            return ItemSourceImportBinding.inflate(inflater, parent, false)
-        }
-
-        override fun convert(
-            holder: ItemViewHolder,
-            binding: ItemSourceImportBinding,
-            item: RssSource,
-            payloads: MutableList<Any>
-        ) {
-            binding.apply {
-                cbSourceName.isChecked = viewModel.selectStatus[holder.layoutPosition]
-                cbSourceName.text = item.sourceName
-                if (AppConfig.importShowComment) {
-                    item.sourceComment?.takeIf{ it.isNotBlank() }?.let {
-                        showComment.text = it
-                        showComment.visible()
-                        showComment.setOnClickListener {
-                            if (showComment.maxLines == 3) {
-                                showComment.maxLines = 39
-                            } else {
-                                showComment.maxLines = 3
-                            }
-                        }
-                    } ?: run {
-                        showComment.gone()
-                    }
-                } else {
-                    showComment.gone()
-                }
-                val localSource = viewModel.checkSources[holder.layoutPosition]
-                tvSourceState.text = when {
-                    localSource == null -> "新增"
-                    item.lastUpdateTime > localSource.lastUpdateTime -> "更新"
-                    else -> "已有"
-                }
-            }
-        }
-
-        override fun registerListener(holder: ItemViewHolder, binding: ItemSourceImportBinding) {
-            binding.apply {
-                cbSourceName.setOnUserCheckedChangeListener { isChecked ->
-                    viewModel.selectStatus[holder.layoutPosition] = isChecked
-                    updateSelection()
-                }
-                root.onClick {
-                    cbSourceName.isChecked = !cbSourceName.isChecked
-                    viewModel.selectStatus[holder.layoutPosition] = cbSourceName.isChecked
-                    updateSelection()
-                }
-                tvOpen.setOnClickListener {
-                    val source = viewModel.allSources[holder.layoutPosition]
-                    showDialogFragment(
-                        CodeDialog(
-                            GSON.toJson(source),
-                            disableEdit = false,
-                            requestId = holder.layoutPosition.toString()
-                        )
-                    )
-                }
-            }
-        }
-    }
-
+    override fun groups() = appDb.rssSourceDao.allGroups()
+    override fun parseSource(code: String) = GSON.fromJsonObject<RssSource>(code).getOrNull()
+    override fun comment(item: RssSource) = item.sourceComment
+    override fun updateTime(item: RssSource) = item.lastUpdateTime
+    override fun savedTime(index: Int) = viewModel.checkSources[index]?.lastUpdateTime
 }

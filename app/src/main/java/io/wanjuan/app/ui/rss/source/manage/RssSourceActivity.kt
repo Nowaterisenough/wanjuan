@@ -18,6 +18,7 @@ import io.wanjuan.app.databinding.ActivityRssSourceBinding
 import io.wanjuan.app.databinding.DialogEditTextBinding
 import io.wanjuan.app.help.DirectLinkUpload
 import io.wanjuan.app.lib.dialogs.alert
+import io.wanjuan.app.ui.source.showSourceGroupDialog
 import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.lib.theme.primaryTextColor
 import io.wanjuan.app.ui.association.ImportRssSourceDialog
@@ -30,7 +31,6 @@ import io.wanjuan.app.ui.widget.recycler.ItemTouchCallback
 import io.wanjuan.app.ui.widget.recycler.VerticalDivider
 import io.wanjuan.app.utils.ACache
 import io.wanjuan.app.utils.applyTint
-import io.wanjuan.app.utils.dpToPx
 import io.wanjuan.app.utils.isAbsUrl
 import io.wanjuan.app.utils.launch
 import io.wanjuan.app.utils.sendToClip
@@ -154,8 +154,12 @@ class RssSourceActivity : VMBaseActivity<ActivityRssSourceBinding, RssSourceView
         when (item.itemId) {
             R.id.menu_enable_selection -> viewModel.enableSelection(adapter.selection)
             R.id.menu_disable_selection -> viewModel.disableSelection(adapter.selection)
-            R.id.menu_add_group -> selectionAddToGroups()
-            R.id.menu_remove_group -> selectionRemoveFromGroups()
+            R.id.menu_add_group -> showSourceGroupDialog(R.string.add_group, groups) {
+                viewModel.selectionAddToGroups(adapter.selection, it)
+            }
+            R.id.menu_remove_group -> showSourceGroupDialog(R.string.remove_group, groups) {
+                viewModel.selectionRemoveFromGroups(adapter.selection, it)
+            }
             R.id.menu_top_sel -> viewModel.topSource(*adapter.selection.toTypedArray())
             R.id.menu_bottom_sel -> viewModel.bottomSource(*adapter.selection.toTypedArray())
             R.id.menu_export_selection -> viewModel.saveToFile(adapter.selection) { file, name ->
@@ -224,46 +228,6 @@ class RssSourceActivity : VMBaseActivity<ActivityRssSourceBinding, RssSourceView
                 groups.addAll(it)
                 upGroupMenu()
             }
-        }
-    }
-
-    @SuppressLint("InflateParams")
-    private fun selectionAddToGroups() {
-        alert(titleResource = R.string.add_group) {
-            val alertBinding = DialogEditTextBinding.inflate(layoutInflater).apply {
-                editView.setHint(R.string.group_name)
-                editView.setFilterValues(groups.toList())
-                editView.dropDownHeight = 180.dpToPx()
-            }
-            customView { alertBinding.root }
-            okButton {
-                alertBinding.editView.text?.toString()?.let {
-                    if (it.isNotEmpty()) {
-                        viewModel.selectionAddToGroups(adapter.selection, it)
-                    }
-                }
-            }
-            cancelButton()
-        }
-    }
-
-    @SuppressLint("InflateParams")
-    private fun selectionRemoveFromGroups() {
-        alert(titleResource = R.string.remove_group) {
-            val alertBinding = DialogEditTextBinding.inflate(layoutInflater).apply {
-                editView.setHint(R.string.group_name)
-                editView.setFilterValues(groups.toList())
-                editView.dropDownHeight = 180.dpToPx()
-            }
-            customView { alertBinding.root }
-            okButton {
-                alertBinding.editView.text?.toString()?.let {
-                    if (it.isNotEmpty()) {
-                        viewModel.selectionRemoveFromGroups(adapter.selection, it)
-                    }
-                }
-            }
-            cancelButton()
         }
     }
 

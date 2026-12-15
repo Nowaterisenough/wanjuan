@@ -30,13 +30,13 @@ import io.wanjuan.app.help.DirectLinkUpload
 import io.wanjuan.app.help.config.LocalConfig
 import io.wanjuan.app.help.source.BookSourcePrioritySorter
 import io.wanjuan.app.lib.dialogs.alert
+import io.wanjuan.app.ui.source.showSourceGroupDialog
 import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.lib.theme.primaryTextColor
 import io.wanjuan.app.model.CheckSource
 import io.wanjuan.app.model.Debug
 import io.wanjuan.app.ui.association.ImportBookSourceDialog
 import io.wanjuan.app.ui.book.search.SearchActivity
-import io.wanjuan.app.ui.book.search.SearchScope
 import io.wanjuan.app.ui.book.source.debug.BookSourceDebugActivity
 import io.wanjuan.app.ui.book.source.edit.BookSourceEditActivity
 import io.wanjuan.app.ui.config.CheckSourceConfig
@@ -50,7 +50,6 @@ import io.wanjuan.app.utils.ACache
 import io.wanjuan.app.utils.NetworkUtils
 import io.wanjuan.app.utils.applyTint
 import io.wanjuan.app.utils.cnCompare
-import io.wanjuan.app.utils.dpToPx
 import io.wanjuan.app.utils.flowWithLifecycleAndDatabaseChange
 import io.wanjuan.app.utils.flowWithLifecycleAndDatabaseChangeFirst
 import io.wanjuan.app.utils.isAbsUrl
@@ -289,7 +288,6 @@ class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceV
         searchView.setOnQueryTextListener(this)
     }
 
-
     private fun upBookSource(searchKey: String? = null) {
         sourceFlowJob?.cancel()
         sourceFlowJob = lifecycleScope.launch {
@@ -402,7 +400,6 @@ class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceV
         super.onPause()
     }
 
-
     private fun initLiveDataGroup() {
         lifecycleScope.launch {
             appDb.bookSourceDao.flowGroups()
@@ -474,8 +471,12 @@ class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceV
             R.id.menu_check_source -> checkSource()
             R.id.menu_top_sel -> viewModel.topSource(*adapter.selection.toTypedArray())
             R.id.menu_bottom_sel -> viewModel.bottomSource(*adapter.selection.toTypedArray())
-            R.id.menu_add_group -> selectionAddToGroups()
-            R.id.menu_remove_group -> selectionRemoveFromGroups()
+            R.id.menu_add_group -> showSourceGroupDialog(R.string.add_group, groups) {
+                viewModel.selectionAddToGroups(adapter.selection, it)
+            }
+            R.id.menu_remove_group -> showSourceGroupDialog(R.string.remove_group, groups) {
+                viewModel.selectionRemoveFromGroups(adapter.selection, it)
+            }
             R.id.menu_export_selection -> viewModel.saveToFile(
                 adapter,
                 searchView.query?.toString(),
@@ -545,46 +546,6 @@ class BookSourceActivity : VMBaseActivity<ActivityBookSourceBinding, BookSourceV
         keepScreenOn(true)
         CheckSource.resume(this)
         startCheckMessageRefreshJob(0, 0)
-    }
-
-    @SuppressLint("InflateParams")
-    private fun selectionAddToGroups() {
-        alert(titleResource = R.string.add_group) {
-            val alertBinding = DialogEditTextBinding.inflate(layoutInflater).apply {
-                editView.setHint(R.string.group_name)
-                editView.setFilterValues(groups.toList())
-                editView.dropDownHeight = 180.dpToPx()
-            }
-            customView { alertBinding.root }
-            okButton {
-                alertBinding.editView.text?.toString()?.let {
-                    if (it.isNotEmpty()) {
-                        viewModel.selectionAddToGroups(adapter.selection, it)
-                    }
-                }
-            }
-            cancelButton()
-        }
-    }
-
-    @SuppressLint("InflateParams")
-    private fun selectionRemoveFromGroups() {
-        alert(titleResource = R.string.remove_group) {
-            val alertBinding = DialogEditTextBinding.inflate(layoutInflater).apply {
-                editView.setHint(R.string.group_name)
-                editView.setFilterValues(groups.toList())
-                editView.dropDownHeight = 180.dpToPx()
-            }
-            customView { alertBinding.root }
-            okButton {
-                alertBinding.editView.text?.toString()?.let {
-                    if (it.isNotEmpty()) {
-                        viewModel.selectionRemoveFromGroups(adapter.selection, it)
-                    }
-                }
-            }
-            cancelButton()
-        }
     }
 
     private fun upGroupMenu() = groupMenu?.transaction { menu ->

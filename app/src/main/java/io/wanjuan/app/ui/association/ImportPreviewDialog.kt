@@ -1,6 +1,5 @@
 package io.wanjuan.app.ui.association
 
-import android.annotation.SuppressLint
 import android.content.DialogInterface
 import android.os.Bundle
 import android.view.View
@@ -37,7 +36,6 @@ abstract class ImportPreviewDialog<T>(@StringRes private val titleRes: Int) :
         }
     }
 
-    @SuppressLint("NotifyDataSetChanged")
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
         val source = arguments?.getString("source")
         if (source.isNullOrEmpty()) {
@@ -57,7 +55,7 @@ abstract class ImportPreviewDialog<T>(@StringRes private val titleRes: Int) :
         binding.tvFooterLeft.setOnClickListener {
             val select = viewModel.selectStatus.any { !it }
             viewModel.selectStatus.fill(select)
-            adapter.notifyDataSetChanged()
+            adapter.notifyItemRangeChanged(0, adapter.itemCount)
             updateSelection()
         }
         viewModel.state.observe(viewLifecycleOwner) { state ->

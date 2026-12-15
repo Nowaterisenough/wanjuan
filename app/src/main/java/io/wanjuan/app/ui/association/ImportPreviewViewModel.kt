@@ -52,3 +52,8 @@ abstract class ImportPreviewViewModel<T>(app: Application) : BaseViewModel(app) 
     protected abstract suspend fun preparePreview(text: String)
     protected abstract suspend fun saveSelection()
 }
+
+abstract class SourceImportViewModel<T>(app: Application) : ImportPreviewViewModel<T>(app) {
+    var isAddGroup = false
+    var groupName: String? = null
+}
