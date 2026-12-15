@@ -1,10 +1,10 @@
 package io.wanjuan.app.ui.replace
 
 import io.wanjuan.app.ui.association.promptOnlineImport
+import kotlinx.coroutines.flow.map
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
-import android.view.SubMenu
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.widget.SearchView
@@ -40,7 +40,6 @@ import io.wanjuan.app.utils.sendToClip
 import io.wanjuan.app.utils.setEdgeEffectColor
 import io.wanjuan.app.utils.showDialogFragment
 import io.wanjuan.app.utils.showHelp
-import io.wanjuan.app.utils.transaction
 import io.wanjuan.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.Job
@@ -66,7 +65,6 @@ class ReplaceRuleActivity : VMBaseActivity<ActivityReplaceRuleBinding, ReplaceRu
         binding.titleBar.findViewById(R.id.search_view)
     }
     private var groups = arrayListOf<String>()
-    private var groupMenu: SubMenu? = null
     private var replaceRuleFlowJob: Job? = null
     private var dataInit = false
     private val qrCodeResult = registerForActivityResult(QrCodeResult()) {
@@ -106,7 +104,15 @@ class ReplaceRuleActivity : VMBaseActivity<ActivityReplaceRuleBinding, ReplaceRu
         initRecyclerView()
         initSearchView()
         initSelectActionView()
-        observeReplaceRuleData()
+        binding.sourceFilters.bind(
+            state = savedInstanceState,
+            books = false,
+            rules = true,
+            groups = { groups },
+            manageGroups = { showDialogFragment<GroupManageDialog>() },
+            onAdd = ::onCompatOptionsItemSelected
+        ) { observeReplaceRuleData(searchView.query.toString()) }
+        observeReplaceRuleData(searchView.query.toString())
         observeGroupData()
     }
 
@@ -115,10 +121,9 @@ class ReplaceRuleActivity : VMBaseActivity<ActivityReplaceRuleBinding, ReplaceRu
         return super.onCompatCreateOptionsMenu(menu)
     }
 
-    override fun onPrepareOptionsMenu(menu: Menu): Boolean {
-        groupMenu = menu.findItem(R.id.menu_group)?.subMenu
-        upGroupMenu()
-        return super.onPrepareOptionsMenu(menu)
+    override fun onSaveInstanceState(outState: Bundle) {
+        binding.sourceFilters.save(outState)
+        super.onSaveInstanceState(outState)
     }
 
     private fun initRecyclerView() {
@@ -173,32 +178,16 @@ class ReplaceRuleActivity : VMBaseActivity<ActivityReplaceRuleBinding, ReplaceRu
     private fun observeReplaceRuleData(searchKey: String? = null) {
         dataInit = false
         replaceRuleFlowJob?.cancel()
+        val filter = binding.sourceFilters.selection
         replaceRuleFlowJob = lifecycleScope.launch {
-            when {
-                searchKey.isNullOrEmpty() -> {
-                    appDb.replaceRuleDao.flowAll()
-                }
-
-                searchKey == getString(R.string.enabled) -> {
-                    appDb.replaceRuleDao.flowEnabled()
-                }
-
-                searchKey == getString(R.string.disabled) -> {
-                    appDb.replaceRuleDao.flowDisabled()
-                }
-
-                searchKey == getString(R.string.no_group) -> {
-                    appDb.replaceRuleDao.flowNoGroup()
-                }
-
-                searchKey.startsWith("group:") -> {
-                    val key = searchKey.substringAfter("group:")
-                    appDb.replaceRuleDao.flowGroupSearch("%$key%")
-                }
-
-                else -> {
-                    appDb.replaceRuleDao.flowSearch("%$searchKey%")
-                }
+            val dao = appDb.replaceRuleDao
+            val rules = when {
+                searchKey.isNullOrEmpty() -> dao.flowAll()
+                searchKey.startsWith("group:") -> dao.flowGroupSearch("%${searchKey.substringAfter("group:")}%")
+                else -> dao.flowSearch("%$searchKey%")
+            }
+            rules.map { rows ->
+                rows.filter(filter::matches)
             }.catch {
                 AppLog.put("替换规则管理界面更新数据出错", it)
             }.flowOn(IO).conflate().collect {
@@ -227,7 +216,6 @@ class ReplaceRuleActivity : VMBaseActivity<ActivityReplaceRuleBinding, ReplaceRu
             appDb.replaceRuleDao.flowGroups().collect {
                 groups.clear()
                 groups.addAll(it)
-                upGroupMenu()
             }
         }
     }
@@ -237,14 +225,6 @@ class ReplaceRuleActivity : VMBaseActivity<ActivityReplaceRuleBinding, ReplaceRu
             R.id.menu_add_replace_rule ->
                 editActivity.launch(ReplaceEditActivity.startIntent(this))
 
-            R.id.menu_group_manage -> showDialogFragment<GroupManageDialog>()
-            R.id.menu_enabled_group -> {
-                searchView.setQuery(getString(R.string.enabled), true)
-            }
-
-            R.id.menu_disabled_group -> {
-                searchView.setQuery(getString(R.string.disabled), true)
-            }
             R.id.menu_del_selection -> viewModel.delSelection(adapter.selection)
             R.id.menu_import_onLine -> showImportDialog()
             R.id.menu_import_local -> importDoc.launch {
@@ -254,15 +234,9 @@ class ReplaceRuleActivity : VMBaseActivity<ActivityReplaceRuleBinding, ReplaceRu
 
             R.id.menu_import_qr -> qrCodeResult.launch()
             R.id.menu_help -> showHelp("replaceRuleHelp")
-            R.id.menu_group_null -> {
-                searchView.setQuery(getString(R.string.no_group), true)
-            }
-
-            else -> if (item.groupId == R.id.replace_group) {
-                searchView.setQuery("group:${item.title}", true)
-            }
+            else -> return super.onCompatOptionsItemSelected(item)
         }
-        return super.onCompatOptionsItemSelected(item)
+        return true
     }
 
     override fun onMenuItemClick(item: MenuItem): Boolean {
@@ -281,13 +255,6 @@ class ReplaceRuleActivity : VMBaseActivity<ActivityReplaceRuleBinding, ReplaceRu
             }
         }
         return false
-    }
-
-    private fun upGroupMenu() = groupMenu?.transaction { menu ->
-        menu.removeGroup(R.id.replace_group)
-        groups.forEach {
-            menu.add(R.id.replace_group, Menu.NONE, Menu.NONE, it)
-        }
     }
 
     private fun showImportDialog() {

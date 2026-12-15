@@ -15,6 +15,12 @@
         app:contentLayout="@layout/view_search"
         app:title="@string/replace_purify" />
 
+    <io.wanjuan.app.ui.source.SourceFilterBar
+        android:id="@+id/source_filters"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal" />
+
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"

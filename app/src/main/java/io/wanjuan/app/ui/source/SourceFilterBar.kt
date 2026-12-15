@@ -1,5 +1,6 @@
 package io.wanjuan.app.ui.source
 
+import io.wanjuan.app.data.entities.ReplaceRule
 import android.content.Context
 import android.os.Bundle
 import android.util.AttributeSet
@@ -36,6 +37,8 @@ internal data class SourceFilter(
     fun matches(source: BookSourcePart) = matches(
         source.enabled, source.hasLoginUrl, source.bookSourceGroup, source.enabledExplore
     )
+
+    fun matches(rule: ReplaceRule) = matches(rule.isEnabled, false, rule.group, null)
 
     fun matches(source: RssSource) = matches(
         source.enabled, !source.loginUrl.isNullOrBlank(), source.sourceGroup, null
@@ -82,10 +85,15 @@ class SourceFilterBar(context: Context, attrs: AttributeSet?) : LinearLayout(con
         groups: () -> Collection<String>,
         manageGroups: () -> Unit,
         onAdd: (MenuItem) -> Boolean,
+        rules: Boolean = false,
         onChanged: () -> Unit
     ) {
         val statuses = SourceStatus.entries.filter {
-            books || it != SourceStatus.DISCOVERY_ON && it != SourceStatus.DISCOVERY_OFF
+            when (it) {
+                SourceStatus.DISCOVERY_ON, SourceStatus.DISCOVERY_OFF -> books
+                SourceStatus.LOGIN -> !rules
+                else -> true
+            }
         }
         selection = SourceFilter(statuses.firstOrNull { it.name == state?.getString(STATUS) }
             ?: SourceStatus.ALL, state?.getString(GROUP))
@@ -118,7 +126,11 @@ class SourceFilterBar(context: Context, attrs: AttributeSet?) : LinearLayout(con
         }
         addButton.setOnClickListener {
             popup = ModernActionPopup.showFromMenu(it,
-                if (books) R.menu.add_book_sources else R.menu.add_rss_sources, popup, onClick = onAdd)
+                when {
+                    rules -> R.menu.add_replace_rules
+                    books -> R.menu.add_book_sources
+                    else -> R.menu.add_rss_sources
+                }, popup, onClick = onAdd)
         }
         render()
     }

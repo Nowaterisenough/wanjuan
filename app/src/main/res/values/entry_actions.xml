@@ -12,4 +12,6 @@
     <string name="refresh_clear_range">chapter %1$d through the end (%2$d chapters)</string>
     <string name="txt_select_book_rule">Chapter rule for this book</string>
     <string name="txt_manage_global">Manage shared rules</string>
+    <string name="toc_replace_global">Apply replacements to TOC titles (all books)</string>
+    <string name="toc_replace_requires_book">TOC replacements require text replacement for this book.</string>
 </resources>

@@ -2,6 +2,7 @@
 
 package io.wanjuan.app.ui.book.toc
 
+import io.wanjuan.app.utils.toastOnUi
 import android.content.Intent
 import android.os.Bundle
 import android.view.Menu
@@ -172,6 +173,9 @@ class TocActivity : VMBaseActivity<ActivityChapterListBinding, TocViewModel>(),
 
             R.id.menu_use_replace -> {
                 AppConfig.tocUiUseReplace = !item.isChecked
+                if (AppConfig.tocUiUseReplace && viewModel.bookData.value?.getUseReplaceRule() == false) {
+                    toastOnUi(R.string.toc_replace_requires_book)
+                }
                 viewModel.chapterListCallBack?.clearDisplayTitle()
                 viewModel.chapterListCallBack?.upChapterList(searchView?.query?.toString())
             }

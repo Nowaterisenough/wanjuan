@@ -39,7 +39,7 @@
         <item
             android:id="@+id/menu_use_replace"
             android:checkable="true"
-            android:title="@string/use_replace"
+            android:title="@string/toc_replace_global"
             app:showAsAction="never" />
 
         <item

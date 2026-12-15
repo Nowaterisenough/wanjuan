@@ -1,6 +1,7 @@
 package io.wanjuan.app.ui.source
 
 import io.wanjuan.app.data.entities.BookSourcePart
+import io.wanjuan.app.data.entities.ReplaceRule
 import io.wanjuan.app.data.entities.RssSource
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -26,5 +27,13 @@ class TestSourceFilter {
         assertFalse(SourceFilter(SourceStatus.LOGIN).matches(rss))
         assertTrue(SourceFilter(SourceStatus.LOGIN, "B").matches(rss.copy(loginUrl = "/login")))
         assertFalse(SourceFilter(SourceStatus.DISCOVERY_OFF).matches(rss))
+    }
+
+    @Test fun replacementRuleNameDoesNotOverrideItsStatusOrGroup() {
+        val rule = ReplaceRule(name = "已启用", isEnabled = false, group = "A,B")
+        assertTrue(SourceFilter(SourceStatus.DISABLED, "B").matches(rule))
+        assertFalse(SourceFilter(SourceStatus.ENABLED).matches(rule))
+        assertFalse(SourceFilter(group = "AB").matches(rule))
+        assertTrue(SourceFilter(SourceStatus.UNGROUPED).matches(rule.copy(group = null)))
     }
 }

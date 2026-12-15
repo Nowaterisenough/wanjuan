@@ -12,4 +12,6 @@
     <string name="refresh_clear_range">第 %1$d 章至书末，共 %2$d 章</string>
     <string name="txt_select_book_rule">本书目录规则</string>
     <string name="txt_manage_global">管理全局规则</string>
+    <string name="toc_replace_global">目录标题应用替换（全局）</string>
+    <string name="toc_replace_requires_book">还需在正文设置中开启本书的替换净化，目录标题才会应用替换。</string>
 </resources>
