@@ -9,4 +9,8 @@
         android:title="@string/clear"
         app:showAsAction="always" />
 
+    <item
+        android:id="@+id/menu_history_scope"
+        android:title="@string/rss_all_history"
+        app:showAsAction="never" />
 </menu>

@@ -8,6 +8,7 @@ import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.Espresso.onView
 import io.wanjuan.app.ui.book.changesource.confirmSourceChange
 import io.wanjuan.app.data.entities.SearchBook
+import io.wanjuan.app.ui.rss.article.ReadRecordDialog
 import android.view.View
 import io.wanjuan.app.R
 import io.wanjuan.app.ui.book.toc.rule.TxtTocRuleDialog
@@ -70,6 +71,26 @@ class TestBookActionDialogs {
                 assertTrue(root.findViewById<View>(R.id.tv_manage_rules).hasOnClickListeners())
                 assertTrue(root.findViewById<View>(R.id.tv_ok).hasOnClickListeners())
                 root.findViewById<View>(R.id.tv_cancel).performClick()
+            }
+        }
+    }
+
+    @Test fun historyScopeSurvivesActivityRecreationAndMissingSourceCannotClear() {
+        ActivityScenario.launch(TxtTocRuleActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                ReadRecordDialog("fixture-source", "Demo").showNow(activity.supportFragmentManager, "history")
+            }
+            scenario.recreate()
+            scenario.onActivity { activity ->
+                val manager = activity.supportFragmentManager
+                val restored = manager.findFragmentByTag("history") as ReadRecordDialog
+                assertEquals("fixture-source", restored.requireArguments().getString("origin"))
+                restored.dismissNow()
+                val missing = ReadRecordDialog()
+                missing.showNow(manager, "no-origin")
+                val toolbar = missing.requireView().findViewById<androidx.appcompat.widget.Toolbar>(R.id.tool_bar)
+                assertFalse(toolbar.menu.findItem(R.id.menu_clear).isEnabled)
+                assertFalse(toolbar.menu.findItem(R.id.menu_history_scope).isEnabled)
             }
         }
     }

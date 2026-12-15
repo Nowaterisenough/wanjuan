@@ -285,7 +285,9 @@ class ReadRssActivity : VMBaseActivity<ActivityRssReadBinding, ReadRssViewModel>
                 }
             }
             R.id.menu_log -> showDialogFragment<AppLogDialog>()
-            R.id.menu_read_record -> showDialogFragment(ReadRecordDialog(viewModel.rssSource?.sourceUrl))
+            R.id.menu_read_record -> showDialogFragment(ReadRecordDialog(
+                intent.getStringExtra("origin"), viewModel.rssSource?.sourceName
+            ))
         }
         return super.onCompatOptionsItemSelected(item)
     }

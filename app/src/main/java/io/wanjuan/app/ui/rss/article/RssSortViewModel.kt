@@ -4,7 +4,6 @@ import android.app.Application
 import android.content.Intent
 import io.wanjuan.app.base.BaseViewModel
 import io.wanjuan.app.data.appDb
-import io.wanjuan.app.data.entities.RssReadRecord
 import io.wanjuan.app.data.entities.RssSource
 import io.wanjuan.app.help.source.removeSortCache
 
@@ -67,29 +66,4 @@ class RssSortViewModel(application: Application) : BaseViewModel(application) {
             onFinally.invoke()
         }
     }
-
-    fun getRecords(origin: String? = null): List<RssReadRecord> {
-        origin?.let {
-            return appDb.rssReadRecordDao.getRecordsByOrigin(it)
-        }
-        return appDb.rssReadRecordDao.getRecords()
-    }
-
-    fun countRecords(origin: String? = null) : Int {
-        origin?.let {
-            return appDb.rssReadRecordDao.countRecordsByOrigin(it)
-        }
-        return appDb.rssReadRecordDao.countRecords
-    }
-
-    fun deleteAllRecord(origin: String? = null) {
-        execute {
-            origin?.let {
-                appDb.rssReadRecordDao.deleteRecordsByOrigin(it)
-                return@execute
-            }
-            appDb.rssReadRecordDao.deleteAllRecord()
-        }
-    }
-
 }

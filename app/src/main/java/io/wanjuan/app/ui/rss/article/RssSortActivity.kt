@@ -349,7 +349,9 @@ class RssSortActivity : VMBaseActivity<ActivityRssArtivlesBinding, RssSortViewMo
                 upFragments()
             }
 
-            R.id.menu_read_record -> showDialogFragment(ReadRecordDialog(viewModel.rssSource?.sourceUrl))
+            R.id.menu_read_record -> showDialogFragment(ReadRecordDialog(
+                intent.getStringExtra("sourceUrl"), viewModel.rssSource?.sourceName
+            ))
         }
         return super.onCompatOptionsItemSelected(item)
     }

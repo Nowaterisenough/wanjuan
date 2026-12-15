@@ -1,5 +1,11 @@
 package io.wanjuan.app.ui.rss.article
 
+import io.wanjuan.app.utils.toastOnUi
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import androidx.lifecycle.lifecycleScope
+import io.wanjuan.app.data.appDb
 import android.content.Context
 import android.os.Bundle
 import android.view.MenuItem
@@ -7,7 +13,6 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.Toolbar
-import androidx.fragment.app.viewModels
 import androidx.recyclerview.widget.LinearLayoutManager
 import io.wanjuan.app.R
 import io.wanjuan.app.base.BaseDialogFragment
@@ -22,10 +27,19 @@ import io.wanjuan.app.ui.rss.read.ReadRss
 import io.wanjuan.app.utils.setLayout
 import io.wanjuan.app.utils.viewbindingdelegate.viewBinding
 
-class ReadRecordDialog(private val origin: String? = null) : BaseDialogFragment(R.layout.dialog_recycler_view),
+class ReadRecordDialog() : BaseDialogFragment(R.layout.dialog_recycler_view),
     Toolbar.OnMenuItemClickListener {
 
-    private val viewModel by viewModels<RssSortViewModel>()
+    constructor(origin: String?, sourceName: String?) : this() {
+        arguments = Bundle().apply {
+            putString("origin", origin)
+            putString("name", sourceName)
+        }
+    }
+
+    private val origin get() = arguments?.getString("origin")?.takeIf { it.isNotBlank() }
+    private var allSources = false
+    private var request = 0
     private val binding by viewBinding(DialogRecyclerViewBinding::bind)
     private val adapter by lazy {
         ReadRecordAdapter(requireContext())
@@ -45,7 +59,8 @@ class ReadRecordDialog(private val origin: String? = null) : BaseDialogFragment(
             recyclerView.layoutManager = LinearLayoutManager(requireContext())
             recyclerView.adapter = adapter
         }
-        adapter.setItems(viewModel.getRecords(origin))
+        allSources = savedInstanceState?.getBoolean("allSources") == true && origin != null
+        loadHistory()
         adapter.setOnRecordClickListener(object : OnRecordClickListener {
             override fun onRecordClick(record: RssReadRecord?) {
                 record?.let { ReadRss.readRss(activity as AppCompatActivity, it)}
@@ -53,19 +68,69 @@ class ReadRecordDialog(private val origin: String? = null) : BaseDialogFragment(
         })
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean("allSources", allSources)
+        super.onSaveInstanceState(outState)
+    }
+
+    private fun label(all: Boolean) = if (all) getString(R.string.rss_all_history)
+        else arguments?.getString("name")?.takeIf { it.isNotBlank() } ?: origin.orEmpty()
+
+    private fun loadHistory() {
+        val toolbar = binding.toolBar
+        val source = origin
+        val all = allSources
+        toolbar.menu.findItem(R.id.menu_clear).isEnabled = false
+        toolbar.menu.findItem(R.id.menu_history_scope).apply {
+            isEnabled = source != null
+            setTitle(if (all) R.string.rss_this_history else R.string.rss_all_history)
+        }
+        toolbar.subtitle = if (source == null) getString(R.string.rss_history_missing) else label(all)
+        if (source == null) return
+        val token = ++request
+        viewLifecycleOwner.lifecycleScope.launch {
+            val rows = withContext(Dispatchers.IO) {
+                val dao = appDb.rssReadRecordDao
+                if (all) dao.getRecords() else dao.getRecordsByOrigin(source)
+            }
+            if (request != token) return@launch
+            adapter.setItems(rows)
+            toolbar.menu.findItem(R.id.menu_clear).isEnabled = rows.isNotEmpty()
+        }
+    }
+
     override fun onMenuItemClick(item: MenuItem?): Boolean {
+        val source = origin ?: return false
         when (item?.itemId) {
+            R.id.menu_history_scope -> {
+                allSources = !allSources
+                adapter.clearItems()
+                loadHistory()
+            }
             R.id.menu_clear -> {
-                alert(R.string.draw) {
-                    val countRead = viewModel.countRecords(origin)
-                    setMessage(getString(R.string.sure_del) + "\n" + countRead + " " + getString(R.string.rss_article_history))
+                val all = allSources
+                val count = adapter.itemCount
+                if (count == 0) return false
+                requireContext().alert(getString(R.string.rss_article_history),
+                    getString(R.string.rss_history_clear, label(all), count)) {
                     noButton()
                     yesButton {
-                        viewModel.deleteAllRecord(origin)
-                        adapter.clearItems()
+                        viewLifecycleOwner.lifecycleScope.launch {
+                            runCatching {
+                                withContext(Dispatchers.IO) {
+                                    val dao = appDb.rssReadRecordDao
+                                    if (all) dao.deleteAllRecord() else dao.deleteRecordsByOrigin(source)
+                                }
+                            }.onFailure {
+                                if (it is kotlinx.coroutines.CancellationException) throw it
+                                requireContext().toastOnUi(R.string.rss_history_problem)
+                            }
+                            loadHistory()
+                        }
                     }
                 }
             }
+            else -> return false
         }
         return true
     }
