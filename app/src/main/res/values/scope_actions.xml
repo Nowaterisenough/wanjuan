@@ -21,4 +21,12 @@
     <string name="record_clear_prompt">Clear book totals, daily history and recent books? Reading positions will remain.</string>
     <string name="record_legacy_name">Historical record · author unknown</string>
     <string name="record_open_settings">Open a book to adjust settings (updates recent books)</string>
+    <string name="export_saved_upload_failed">Saved locally. WebDAV upload failed. Tap to retry.</string>
+    <string name="export_saved_upload_ok">Saved locally and uploaded to WebDAV</string>
+    <string name="export_invalid_name">Invalid or duplicate export filename</string>
+    <string name="export_invalid_range">Check the chapter range and chapters per volume</string>
+    <string name="export_share_missing">Download %1$d missing chapters before sharing the full TXT?</string>
+    <string name="export_share_unloaded">Load the catalog and missing chapters to share the full TXT?</string>
+    <string name="export_share_cached">Share the whole book as TXT?</string>
+    <string name="export_share_failed_count">Cannot check missing chapters</string>
 </resources>

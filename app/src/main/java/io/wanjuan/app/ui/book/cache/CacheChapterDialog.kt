@@ -1,5 +1,6 @@
 package io.wanjuan.app.ui.book.cache
 
+import io.wanjuan.app.help.book.isLocal
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
@@ -85,9 +86,11 @@ class CacheChapterDialog :
         }
         btnCacheSelected.setOnClickListener { cacheSelectedChapters() }
         btnDeleteSelected.setOnClickListener { deleteSelectedChapters() }
-        val canExportShare = !book.isAudio && !book.isVideo && !book.isImage
+        val canExportShare = !book.isAudio && !book.isVideo && !book.isImage && !book.isLocal
         btnExportShare.gone(!canExportShare)
-        btnExportShare.setOnClickListener { exportShareBook() }
+        btnExportShare.setOnClickListener {
+            requireContext().confirmTxtShare(viewLifecycleOwner, book) { exportShareBook() }
+        }
         updateFilterButtons()
         updateSelectionBar()
     }
@@ -222,7 +225,7 @@ class CacheChapterDialog :
         binding.btnExportShare.isEnabled = false
         binding.btnExportShare.alpha = 0.45f
         toastOnUi(R.string.cache_manage_export_share_running)
-        exportShareJob = lifecycleScope.launch {
+        exportShareJob = viewLifecycleOwner.lifecycleScope.launch {
             try {
                 val file = viewModel.createDownloadAllTxtShareFile(book)
                 callback?.onCacheChanged()

@@ -1,15 +1,12 @@
 package io.wanjuan.app.sync
 
 import android.net.Uri
-import io.wanjuan.app.constant.AppLog
 import io.wanjuan.app.exception.NoStackTraceException
 import io.wanjuan.app.model.remote.RemoteBookWebDav
 import io.wanjuan.app.sync.remote.WebDavSyncClient
 import io.wanjuan.app.utils.NetworkUtils
 import io.wanjuan.app.utils.UrlUtil
 import io.wanjuan.app.utils.normalizeFileName
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import java.io.File
 
 class SyncAssetCoordinator(
@@ -42,28 +39,19 @@ class SyncAssetCoordinator(
     }
 
     suspend fun uploadExport(uri: Uri, fileName: String) {
-        if (!NetworkUtils.isAvailable()) return
-        try {
-            if (client.authorizationOrNull() == null) return
-            client.ensureDirs()
-            client.upload("$ExportDir/${safeFileName(fileName, "export")}", uri, "text/plain")
-        } catch (e: Exception) {
-            currentCoroutineContext().ensureActive()
-            AppLog.put("WebDav导出失败\n${e.localizedMessage}", e, true)
-        }
+        requireNetworkAndConfiguration()
+        client.ensureDirs()
+        client.upload("$ExportDir/${safeFileName(fileName, "export")}", uri, exportMime(fileName))
     }
 
     suspend fun uploadExport(bytes: ByteArray, fileName: String) {
-        if (!NetworkUtils.isAvailable()) return
-        try {
-            if (client.authorizationOrNull() == null) return
-            client.ensureDirs()
-            client.upload("$ExportDir/${safeFileName(fileName, "export")}", bytes, "text/plain")
-        } catch (e: Exception) {
-            currentCoroutineContext().ensureActive()
-            AppLog.put("WebDav导出失败\n${e.localizedMessage}", e, true)
-        }
+        requireNetworkAndConfiguration()
+        client.ensureDirs()
+        client.upload("$ExportDir/${safeFileName(fileName, "export")}", bytes, exportMime(fileName))
     }
+
+    private fun exportMime(name: String) =
+        if (name.endsWith(".epub", ignoreCase = true)) "application/epub+zip" else "text/plain"
 
     private fun requireNetworkAndConfiguration() {
         if (!NetworkUtils.isAvailable()) throw NoStackTraceException("网络未连接")

@@ -1,5 +1,6 @@
 package io.wanjuan.app.ui.book.read
 
+import io.wanjuan.app.ui.book.cache.confirmTxtShare
 import android.annotation.SuppressLint
 import android.app.DatePickerDialog
 import android.content.pm.ActivityInfo
@@ -293,15 +294,17 @@ abstract class BaseReadBookActivity :
                     }
                 }
                 neutralButton(R.string.cache_manage_export_share) {
-                    toastOnUi(R.string.cache_manage_export_share_running)
-                    lifecycleScope.launch {
-                        try {
-                            val file = cacheManageViewModel.createDownloadAllTxtShareFile(book)
-                            share(file, "text/plain", getString(R.string.cache_manage_export_share))
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Throwable) {
-                            toastOnUi(getString(R.string.cache_manage_export_share_failed, e.localizedMessage))
+                    confirmTxtShare(this@BaseReadBookActivity, book) {
+                        toastOnUi(R.string.cache_manage_export_share_running)
+                        lifecycleScope.launch {
+                            try {
+                                val file = cacheManageViewModel.createDownloadAllTxtShareFile(book)
+                                share(file, "text/plain", getString(R.string.cache_manage_export_share))
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Throwable) {
+                                toastOnUi(getString(R.string.cache_manage_export_share_failed, e.localizedMessage))
+                            }
                         }
                     }
                 }

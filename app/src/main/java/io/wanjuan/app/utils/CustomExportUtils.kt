@@ -23,5 +23,9 @@ fun enableCustomExport(): Boolean {
  * @return 是否正确
  */
 fun verificationField(text: String): Boolean {
-    return text.matches(regexEpisode)
+    return text.matches(regexEpisode) && text.split(',').all { part ->
+        val first = part.substringBefore('-').toIntOrNull() ?: return@all false
+        val last = part.substringAfter('-').toIntOrNull() ?: return@all false
+        first > 0 && first <= last
+    }
 }

@@ -1,5 +1,8 @@
 package io.wanjuan.app.service
 
+import kotlinx.coroutines.withContext
+import io.wanjuan.app.help.book.TxtExportFormatter
+import io.wanjuan.app.help.book.ExportFiles
 import android.annotation.SuppressLint
 import android.content.Intent
 import androidx.core.app.NotificationCompat
@@ -28,18 +31,15 @@ import io.wanjuan.app.model.localBook.LocalBook
 import io.wanjuan.app.ui.book.cache.CacheActivity
 import io.wanjuan.app.utils.FileDoc
 import io.wanjuan.app.utils.FileUtils
-import io.wanjuan.app.utils.HtmlFormatter
 import io.wanjuan.app.utils.MD5Utils
 import io.wanjuan.app.utils.NetworkUtils
 import io.wanjuan.app.utils.activityPendingIntent
 import io.wanjuan.app.utils.cnCompare
 import io.wanjuan.app.utils.createFileIfNotExist
-import io.wanjuan.app.utils.delete
 import io.wanjuan.app.utils.find
 import io.wanjuan.app.utils.list
 import io.wanjuan.app.utils.mapAsync
 import io.wanjuan.app.utils.mapAsyncIndexed
-import io.wanjuan.app.utils.openOutputStream
 import io.wanjuan.app.utils.postEvent
 import io.wanjuan.app.utils.servicePendingIntent
 import io.wanjuan.app.utils.toastOnUi
@@ -79,17 +79,43 @@ class ExportBookService : BaseService() {
     companion object {
         val exportProgress = ConcurrentHashMap<String, Int>()
         val exportMsg = ConcurrentHashMap<String, String>()
+        private val failedUploads = ConcurrentHashMap<String, List<FileDoc>>()
+
+        fun canRetry(url: String) = failedUploads.containsKey(url) && !exportProgress.containsKey(url)
+
+        suspend fun retryUpload(url: String): Boolean = withContext(IO) {
+            val files = failedUploads[url] ?: return@withContext false
+            val remaining = upload(files)
+            if (remaining.isEmpty()) failedUploads.remove(url, files)
+            else failedUploads.replace(url, files, remaining)
+            val result = if (remaining.isEmpty()) R.string.export_saved_upload_ok else R.string.export_saved_upload_failed
+            exportMsg[url] = appCtx.getString(result)
+            remaining.isEmpty()
+        }
+
+        private suspend fun upload(files: List<FileDoc>) = files.filter { file ->
+            try {
+                SyncManager.assets.uploadExport(file.uri, file.name)
+                false
+            } catch (e: Exception) {
+                currentCoroutineContext().ensureActive()
+                AppLog.put("WebDAV 导出失败 " + e.localizedMessage, e)
+                true
+            }
+        }
     }
 
     data class ExportConfig(
         val path: String,
         val type: String,
         val epubSize: Int = 1,
+        val upload: Boolean,
         val epubScope: String? = null
     )
 
     private val groupKey = "${appCtx.packageName}.exportBook"
     private val waitExportBooks = linkedMapOf<String, ExportConfig>()
+    private val published = mutableListOf<FileDoc>()
     private var exportJob: Job? = null
     private var notificationContentText = appCtx.getString(R.string.service_starting)
 
@@ -102,6 +128,7 @@ class ExportBookService : BaseService() {
                     val exportConfig = ExportConfig(
                         path = intent.getStringExtra("exportPath")!!,
                         type = intent.getStringExtra("exportType")!!,
+                        upload = AppConfig.exportToWebDav,
                         epubSize = intent.getIntExtra("epubSize", 1),
                         epubScope = intent.getStringExtra("epubScope")
                     )
@@ -125,7 +152,7 @@ class ExportBookService : BaseService() {
     override fun onDestroy() {
         super.onDestroy()
         exportProgress.clear()
-        exportMsg.clear()
+        waitExportBooks.keys.forEach { exportMsg.remove(it) }
         waitExportBooks.keys.forEach {
             postEvent(EventBus.EXPORT_BOOK, it)
         }
@@ -167,7 +194,7 @@ class ExportBookService : BaseService() {
         if (exportJob?.isActive == true) {
             return
         }
-        exportJob = lifecycleScope.launch(IO) {
+        exportJob = lifecycleScope.launch {
             while (isActive) {
                 val (bookUrl, exportConfig) = waitExportBooks.entries.firstOrNull() ?: let {
                     notificationContentText = "导出完成"
@@ -177,36 +204,48 @@ class ExportBookService : BaseService() {
                 }
                 exportProgress[bookUrl] = 0
                 waitExportBooks.remove(bookUrl)
-                val book = appDb.bookDao.getBook(bookUrl)
-                try {
-                    book ?: throw NoStackTraceException("获取${bookUrl}书籍出错")
-                    refreshChapterList(book)
-                    notificationContentText = getString(
-                        R.string.export_book_notification_content,
-                        book.name,
-                        waitExportBooks.size
-                    )
-                    upExportNotification()
-                    if (exportConfig.type == "epub") {
-                        if (exportConfig.epubScope.isNullOrBlank()) {
-                            exportEpub(exportConfig.path, book)
+                val queuedCount = waitExportBooks.size
+                published.clear()
+                failedUploads.remove(bookUrl)
+                withContext(IO) {
+                    val book = appDb.bookDao.getBook(bookUrl)
+                    try {
+                        book ?: throw NoStackTraceException("获取${bookUrl}书籍出错")
+                        refreshChapterList(book)
+                        notificationContentText = getString(
+                            R.string.export_book_notification_content,
+                            book.name,
+                            queuedCount
+                        )
+                        upExportNotification()
+                        if (exportConfig.type == "epub") {
+                            if (exportConfig.epubScope.isNullOrBlank()) {
+                                exportEpub(exportConfig.path, book)
+                            } else {
+                                CustomExporter(
+                                    exportConfig.epubScope,
+                                    exportConfig.epubSize
+                                ).export(exportConfig.path, book)
+                            }
                         } else {
-                            CustomExporter(
-                                exportConfig.epubScope,
-                                exportConfig.epubSize
-                            ).export(exportConfig.path, book)
+                            exportTxt(exportConfig.path, book)
                         }
-                    } else {
-                        exportTxt(exportConfig.path, book)
+                        check(published.isNotEmpty()) { getString(R.string.export_invalid_range) }
+                        val failures = if (exportConfig.upload) upload(published) else emptyList()
+                        if (failures.isNotEmpty()) failedUploads[bookUrl] = failures
+                        exportMsg[bookUrl] = getString(when {
+                            failures.isNotEmpty() -> R.string.export_saved_upload_failed
+                            exportConfig.upload -> R.string.export_saved_upload_ok
+                            else -> R.string.export_success
+                        })
+                    } catch (e: Throwable) {
+                        ensureActive()
+                        exportMsg[bookUrl] = e.localizedMessage ?: "ERROR"
+                        AppLog.put("导出书籍<${book?.name ?: bookUrl}>出错", e)
+                    } finally {
+                        exportProgress.remove(bookUrl)
+                        postEvent(EventBus.EXPORT_BOOK, bookUrl)
                     }
-                    exportMsg[book.bookUrl] = getString(R.string.export_success)
-                } catch (e: Throwable) {
-                    ensureActive()
-                    exportMsg[bookUrl] = e.localizedMessage ?: "ERROR"
-                    AppLog.put("导出书籍<${book?.name ?: bookUrl}>出错", e)
-                } finally {
-                    exportProgress.remove(bookUrl)
-                    postEvent(EventBus.EXPORT_BOOK, bookUrl)
                 }
             }
         }
@@ -241,11 +280,9 @@ class ExportBookService : BaseService() {
 
     private suspend fun exportTxt(fileDoc: FileDoc, book: Book) {
         val filename = book.getExportFileName("txt")
-        fileDoc.find(filename)?.delete()
-
-        val bookDoc = fileDoc.createFileIfNotExist(filename)
         val charset = Charset.forName(AppConfig.exportCharset)
-        bookDoc.openOutputStream().getOrThrow().bufferedWriter(charset).use { bw ->
+        published += ExportFiles.save(fileDoc, filename) { stream ->
+            val bw = stream.bufferedWriter(charset)
             getAllContents(book) { text, srcList ->
                 bw.write(text)
                 srcList?.forEach {
@@ -262,10 +299,7 @@ class ExportBookService : BaseService() {
                     }
                 }
             }
-        }
-        if (AppConfig.exportToWebDav) {
-            // 导出到webdav
-            SyncManager.assets.uploadExport(bookDoc.uri, filename)
+            bw.flush()
         }
     }
 
@@ -273,17 +307,8 @@ class ExportBookService : BaseService() {
         book: Book,
         append: (text: String, srcList: ArrayList<SrcData>?) -> Unit
     ) = coroutineScope {
-        val useReplace = AppConfig.exportUseReplace && book.getUseReplaceRule()
-        val contentProcessor = ContentProcessor.get(book.name, book.origin)
-        val qy = "${book.name}\n${
-            getString(R.string.author_show, book.getRealAuthor())
-        }\n${
-            getString(
-                R.string.intro_show,
-                "\n" + HtmlFormatter.format(book.getDisplayIntro())
-            )
-        }"
-        append(qy, null)
+        val formatter = TxtExportFormatter(book)
+        append(formatter.header(this@ExportBookService), null)
         val threads = if (AppConfig.parallelExportBook) {
             AppConst.MAX_THREAD
         } else {
@@ -294,7 +319,7 @@ class ExportBookService : BaseService() {
                 emit(chapter)
             }
         }.mapAsync(threads) { chapter ->
-            getExportData(book, chapter, contentProcessor, useReplace)
+            getExportData(book, chapter, formatter)
         }.collectIndexed { index, result ->
             postEvent(EventBus.EXPORT_BOOK, book.bookUrl)
             exportProgress[book.bookUrl] = index
@@ -306,21 +331,10 @@ class ExportBookService : BaseService() {
     private fun getExportData(
         book: Book,
         chapter: BookChapter,
-        contentProcessor: ContentProcessor,
-        useReplace: Boolean
+        formatter: TxtExportFormatter
     ): Pair<String, ArrayList<SrcData>?> {
         val content = BookHelp.getContent(book, chapter)
-        val content1 = contentProcessor
-            .getContent(
-                book,
-                // 不导出vip标识
-                chapter.apply { isVip = false },
-                content ?: if (chapter.isVolume) "" else "null",
-                includeTitle = !AppConfig.exportNoChapterName,
-                useReplace = useReplace,
-                chineseConvert = false,
-                reSegment = false
-            ).toString()
+        val content1 = formatter.chapter(chapter, content ?: if (chapter.isVolume) "" else "null")
         if (AppConfig.exportPictureFile) {
             //txt导出图片文件
             val srcList = arrayListOf<SrcData>()
@@ -333,9 +347,9 @@ class ExportBookService : BaseService() {
                     }
                 }
             }
-            return Pair("\n\n$content1", srcList)
+            return Pair(content1, srcList)
         } else {
-            return Pair("\n\n$content1", null)
+            return Pair(content1, null)
         }
     }
 
@@ -351,7 +365,6 @@ class ExportBookService : BaseService() {
 
     private suspend fun exportEpub(fileDoc: FileDoc, book: Book) {
         val filename = book.getExportFileName("epub")
-        fileDoc.find(filename)?.delete()
 
         val epubBook = EpubBook()
         epubBook.version = "2.0"
@@ -365,14 +378,8 @@ class ExportBookService : BaseService() {
         //设置正文
         setEpubContent(contentModel, book, epubBook)
 
-        val bookDoc = fileDoc.createFileIfNotExist(filename)
-        bookDoc.openOutputStream().getOrThrow().buffered().use { bookOs ->
-            EpubWriter().write(epubBook, bookOs)
-        }
-
-        if (AppConfig.exportToWebDav) {
-            // 导出到webdav
-            SyncManager.assets.uploadExport(bookDoc.uri, filename)
+        published += ExportFiles.save(fileDoc, filename) { stream ->
+            EpubWriter().write(epubBook, stream)
         }
     }
 
@@ -643,9 +650,9 @@ class ExportBookService : BaseService() {
      * @param scope 导出范围
      * @param size epub 文件包含最大章节数
      */
-    inner class CustomExporter(scopeStr: String, private val size: Int) {
+    inner class CustomExporter(private val scopeStr: String, private val size: Int) {
 
-        private var scope = parseScope(scopeStr)
+        private var scope: Set<Int> = emptySet()
 
         /**
          * 导出Epub
@@ -661,7 +668,8 @@ class ExportBookService : BaseService() {
             postEvent(EventBus.EXPORT_BOOK, book.bookUrl)
             val currentTimeMillis = System.currentTimeMillis()
             val count = appDb.bookChapterDao.getChapterCount(book.bookUrl)
-            scope = scope.filter { it < count }.toHashSet()
+            scope = parseScope(scopeStr, count)
+            require(scope.isNotEmpty() && size > 0) { getString(R.string.export_invalid_range) }
 
             val fileDoc = FileDoc.fromDir(path)
 
@@ -790,7 +798,7 @@ class ExportBookService : BaseService() {
             var contentModel = ""
             for (i in 1..paresNumOfEpub) {
                 val filename = book.getExportFileName("epub", i)
-                fileDoc.find(filename)?.delete()
+                require(result.none { it.first == filename }) { getString(R.string.export_invalid_name) }
 
                 val epubBook = EpubBook()
                 epubBook.version = "2.0"
@@ -816,8 +824,7 @@ class ExportBookService : BaseService() {
             fileDoc: FileDoc,
             callback: (total: Int, progress: Int) -> Unit
         ) {
-            val bookDoc = fileDoc.createFileIfNotExist(filename)
-            bookDoc.openOutputStream().getOrThrow().buffered().use { bookOs ->
+            published += ExportFiles.save(fileDoc, filename) { bookOs ->
                 EpubWriter()
                     .setCallback(object : EpubWriterProcessor.Callback {
                         override fun onProgressing(total: Int, progress: Int) {
@@ -827,10 +834,6 @@ class ExportBookService : BaseService() {
                     .write(epubBook, bookOs)
             }
 
-            if (AppConfig.exportToWebDav) {
-                // 导出到webdav
-                SyncManager.assets.uploadExport(bookDoc.uri, filename)
-            }
         }
 
         /**
@@ -857,14 +860,14 @@ class ExportBookService : BaseService() {
          * @since 2023/5/22
          * @author Discut
          */
-        private fun parseScope(scope: String): Set<Int> {
+        private fun parseScope(scope: String, count: Int): Set<Int> {
             val split = scope.split(",")
 
             val result = linkedSetOf<Int>()
             for (s in split) {
                 val v = s.split("-")
                 if (v.size != 2) {
-                    result.add(s.toInt() - 1)
+                    s.toInt().takeIf { it in 1..count }?.let { result.add(it - 1) }
                     continue
                 }
                 val left = v[0].toInt()
@@ -873,7 +876,7 @@ class ExportBookService : BaseService() {
                     AppLog.put("Error expression : $s; left > right")
                     continue
                 }
-                for (i in left..right)
+                for (i in left.coerceAtLeast(1)..minOf(right, count))
                     result.add(i - 1)
             }
             return result

@@ -21,4 +21,12 @@
     <string name="record_clear_prompt">清空书籍时长、每日统计和最近在读？书籍阅读进度将保留。</string>
     <string name="record_legacy_name">旧记录 · 未区分作者</string>
     <string name="record_open_settings">打开书籍调整设置（会更新最近在读）</string>
+    <string name="export_saved_upload_failed">本地已保存，WebDAV 未上传，点此重试</string>
+    <string name="export_saved_upload_ok">已保存并上传至 WebDAV</string>
+    <string name="export_invalid_name">导出文件名无效或重复</string>
+    <string name="export_invalid_range">请检查章节范围和每卷章节数</string>
+    <string name="export_share_missing">分享全书 TXT 前需联网补齐 %1$d 章，是否继续？</string>
+    <string name="export_share_unloaded">需要联网获取目录并补齐缺少的章节，再分享全书 TXT，是否继续？</string>
+    <string name="export_share_cached">确认分享全书 TXT？</string>
+    <string name="export_share_failed_count">无法核对缺失章节</string>
 </resources>

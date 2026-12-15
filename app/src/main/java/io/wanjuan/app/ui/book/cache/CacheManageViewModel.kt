@@ -1,5 +1,7 @@
 package io.wanjuan.app.ui.book.cache
 
+import io.wanjuan.app.help.book.TxtExportFormatter
+import io.wanjuan.app.help.book.ExportFiles
 import android.app.Application
 import android.net.Uri
 import androidx.annotation.StringRes
@@ -29,7 +31,6 @@ import io.wanjuan.app.model.analyzeRule.AnalyzeUrl
 import io.wanjuan.app.model.analyzeRule.AnalyzeUrl.Companion.getMediaRequest
 import io.wanjuan.app.model.webBook.WebBook
 import io.wanjuan.app.utils.GSON
-import io.wanjuan.app.utils.HtmlFormatter
 import io.wanjuan.app.utils.MD5Utils
 import io.wanjuan.app.utils.externalCache
 import io.wanjuan.app.utils.fromJsonArray
@@ -231,23 +232,11 @@ class CacheManageViewModel(application: Application) : BaseViewModel(application
             val outDir = File(appCtx.externalCache, "share_txt").apply {
                 if (!exists()) mkdirs()
             }
-            val outFile = File(outDir, book.getExportFileName("txt")).apply {
-                if (exists()) delete()
-            }
             val charset = Charset.forName(AppConfig.exportCharset)
-            val useReplace = AppConfig.exportUseReplace && book.getUseReplaceRule()
-            val contentProcessor = ContentProcessor.get(book.name, book.origin)
-            outFile.bufferedWriter(charset).use { bw ->
-                bw.write(book.name)
-                bw.newLine()
-                bw.write(context.getString(R.string.author_show, book.getRealAuthor()))
-                bw.newLine()
-                bw.write(
-                    context.getString(
-                        R.string.intro_show,
-                        "\n" + HtmlFormatter.format(book.getDisplayIntro())
-                    )
-                )
+            val formatter = TxtExportFormatter(book, ContentProcessor.get(book.name, book.origin))
+            val outFile = ExportFiles.local(outDir, book.getExportFileName("txt")) { stream ->
+                val bw = stream.bufferedWriter(charset)
+                bw.write(formatter.header(context))
                 chapters.forEach { chapter ->
                     currentCoroutineContext().ensureActive()
                     val content = if (chapter.isVolume) {
@@ -255,18 +244,9 @@ class CacheManageViewModel(application: Application) : BaseViewModel(application
                     } else {
                         ensureTxtChapterContent(source, book, chapter)
                     }
-                    val exportText = contentProcessor.getContent(
-                        book = book,
-                        chapter = chapter.copy(isVip = false),
-                        content = content,
-                        includeTitle = !AppConfig.exportNoChapterName,
-                        useReplace = useReplace,
-                        chineseConvert = false,
-                        reSegment = false
-                    ).toString()
-                    bw.write("\n\n")
-                    bw.write(exportText)
+                    bw.write(formatter.chapter(chapter, content))
                 }
+                bw.flush()
             }
             refreshManifest(book)
             outFile
