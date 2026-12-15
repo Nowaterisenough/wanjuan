@@ -24,7 +24,6 @@ import io.wanjuan.app.lib.dialogs.alert
 import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.ui.main.bookshelf.BaseBookshelfFragment
 import io.wanjuan.app.ui.main.bookshelf.style1.books.BooksFragment
-import io.wanjuan.app.ui.widget.GridColumnsPopup
 import io.wanjuan.app.ui.widget.ModernActionPopup
 import io.wanjuan.app.ui.widget.RoundedTagBarView
 import io.wanjuan.app.utils.applyStatusBarPadding
@@ -57,15 +56,7 @@ class BookshelfFragment1() : BaseBookshelfFragment(R.layout.fragment_bookshelf1)
     private var selectedBookTag = ""
     private val groupBooksCache = hashMapOf<Long, List<Book>>()
     private var currentGroupIndex = 0
-    private var gridColumnsPopup: PopupWindow? = null
     override val groupId: Long get() = selectedGroup?.groupId ?: 0
-
-    private companion object {
-        private const val BOOKSHELF_GRID_COLUMNS_MIN = 2
-        private const val BOOKSHELF_GRID_COLUMNS_MAX = 7
-        private const val BOOKSHELF_GRID_SPACING_MIN = 0
-        private const val BOOKSHELF_GRID_SPACING_MAX = 60
-    }
 
     override val books: List<Book>
         get() {
@@ -92,14 +83,7 @@ class BookshelfFragment1() : BaseBookshelfFragment(R.layout.fragment_bookshelf1)
         binding.btnBookshelfAiSeries.setOnClickListener {
             organizeShelfSeries()
         }
-        binding.btnBookshelfLayoutToggle.setOnClickListener {
-            switchBookshelfLayout()
-        }
-        binding.btnBookshelfLayoutToggle.setOnLongClickListener {
-            showBookshelfGridColumnsPopup(it)
-            true
-        }
-        updateBookshelfLayoutToggleIcon()
+        bindBookshelfLayoutToggle(binding.btnBookshelfLayoutToggle)
         binding.llTitleSelect.setOnClickListener {
             showGroupSwitchMenu(it)
         }
@@ -160,8 +144,6 @@ class BookshelfFragment1() : BaseBookshelfFragment(R.layout.fragment_bookshelf1)
     }
 
     override fun onDestroyView() {
-        gridColumnsPopup?.dismiss()
-        gridColumnsPopup = null
         groupMenuPopup?.dismiss()
         groupMenuPopup = null
         super.onDestroyView()
@@ -186,67 +168,12 @@ class BookshelfFragment1() : BaseBookshelfFragment(R.layout.fragment_bookshelf1)
         adapter.notifyDataSetChanged()
     }
 
-    private fun switchBookshelfLayout() {
-        val currentLayout = AppConfig.bookshelfLayout
-        val targetLayout = if (currentLayout >= 2) {
-            AppConfig.bookshelfGridColumns = currentLayout
-            0
-        } else AppConfig.bookshelfGridColumns
-        if (currentLayout == targetLayout) return
-        AppConfig.bookshelfLayout = targetLayout
-        updateBookshelfLayoutToggleIcon()
-        fragmentMap.values.forEach { fragment ->
-            fragment.updateBookshelfLayout(targetLayout)
-        }
+    override fun updateBookshelfLayout(layout: Int) {
+        fragmentMap.values.forEach { it.updateBookshelfLayout(layout) }
     }
 
-    private fun showBookshelfGridColumnsPopup(anchor: View) {
-        gridColumnsPopup = GridColumnsPopup.show(
-            anchor = anchor,
-            titleRes = R.string.discover_grid_columns,
-            minColumns = BOOKSHELF_GRID_COLUMNS_MIN,
-            maxColumns = BOOKSHELF_GRID_COLUMNS_MAX,
-            initialColumns = AppConfig.bookshelfGridColumns,
-            previousPopup = gridColumnsPopup,
-            onColumnsChanging = ::setBookshelfGridColumns,
-            onColumnsChanged = ::setBookshelfGridColumns,
-            initialSpacing = AppConfig.bookshelfMargin,
-            spacingTitleRes = R.string.margin,
-            minSpacing = BOOKSHELF_GRID_SPACING_MIN,
-            maxSpacing = BOOKSHELF_GRID_SPACING_MAX,
-            onSpacingChanging = ::setBookshelfGridSpacing,
-            onSpacingChanged = ::setBookshelfGridSpacing
-        )
-    }
-
-    private fun setBookshelfGridColumns(columns: Int) {
-        val gridColumns = columns.coerceIn(BOOKSHELF_GRID_COLUMNS_MIN, BOOKSHELF_GRID_COLUMNS_MAX)
-        AppConfig.bookshelfGridColumns = gridColumns
-        if (AppConfig.bookshelfLayout == gridColumns) return
-        AppConfig.bookshelfLayout = gridColumns
-        updateBookshelfLayoutToggleIcon()
-        fragmentMap.values.forEach { fragment ->
-            fragment.updateBookshelfLayout(gridColumns)
-        }
-    }
-
-    private fun setBookshelfGridSpacing(spacing: Int) {
-        val gridSpacing = spacing.coerceIn(BOOKSHELF_GRID_SPACING_MIN, BOOKSHELF_GRID_SPACING_MAX)
-        if (AppConfig.bookshelfMargin == gridSpacing) return
-        AppConfig.bookshelfMargin = gridSpacing
-        fragmentMap.values.forEach { fragment ->
-            fragment.updateBookshelfSpacing(spacing)
-        }
-    }
-
-    private fun updateBookshelfLayoutToggleIcon() {
-        binding.btnBookshelfLayoutToggle.setImageResource(
-            if (AppConfig.bookshelfLayout >= 2) {
-                R.drawable.ic_lucide_layout_list
-            } else {
-                R.drawable.ic_lucide_layout_grid
-            }
-        )
+    override fun updateBookshelfSpacing(spacing: Int) {
+        fragmentMap.values.forEach { it.updateBookshelfSpacing(spacing) }
     }
 
     private fun selectSavedGroup() {

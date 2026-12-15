@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
+import android.widget.ImageView
 import android.widget.PopupWindow
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.widget.ActionMenuView
@@ -39,6 +40,7 @@ import io.wanjuan.app.ui.book.search.SearchActivity
 import io.wanjuan.app.ui.file.HandleFileContract
 import io.wanjuan.app.ui.main.MainFragmentInterface
 import io.wanjuan.app.ui.main.MainViewModel
+import io.wanjuan.app.ui.widget.GridColumnsPopup
 import io.wanjuan.app.ui.widget.ModernActionPopup
 import io.wanjuan.app.ui.widget.dialog.WaitDialog
 import io.wanjuan.app.utils.checkByIndex
@@ -133,6 +135,85 @@ abstract class BaseBookshelfFragment(layoutId: Int) : VMBaseFragment<BookshelfVi
         }
     }
     private var modernMenuPopup: PopupWindow? = null
+
+    private var gridColumnsPopup: PopupWindow? = null
+
+    private companion object {
+        const val GRID_COLUMNS_MIN = 2
+        const val GRID_COLUMNS_MAX = 7
+        const val GRID_SPACING_MIN = 0
+        const val GRID_SPACING_MAX = 60
+    }
+
+    protected abstract fun updateBookshelfLayout(layout: Int)
+    protected abstract fun updateBookshelfSpacing(spacing: Int)
+
+    protected fun bindBookshelfLayoutToggle(toggle: ImageView) {
+        fun updateIcon() {
+            toggle.setImageResource(
+                if (AppConfig.bookshelfLayout >= GRID_COLUMNS_MIN) R.drawable.ic_lucide_layout_list
+                else R.drawable.ic_lucide_layout_grid
+            )
+        }
+
+        fun setLayout(layout: Int) {
+            if (AppConfig.bookshelfLayout == layout) return
+            AppConfig.bookshelfLayout = layout
+            updateIcon()
+            updateBookshelfLayout(layout)
+        }
+
+        fun setColumns(columns: Int) {
+            val count = columns.coerceIn(GRID_COLUMNS_MIN, GRID_COLUMNS_MAX)
+            AppConfig.bookshelfGridColumns = count
+            setLayout(count)
+        }
+
+        fun setSpacing(spacing: Int) {
+            val margin = spacing.coerceIn(GRID_SPACING_MIN, GRID_SPACING_MAX)
+            if (AppConfig.bookshelfMargin == margin) return
+            AppConfig.bookshelfMargin = margin
+            updateBookshelfSpacing(margin)
+        }
+
+        updateIcon()
+        toggle.setOnClickListener {
+            val currentLayout = AppConfig.bookshelfLayout
+            if (currentLayout >= GRID_COLUMNS_MIN) {
+                AppConfig.bookshelfGridColumns = currentLayout
+                setLayout(0)
+            } else {
+                setLayout(AppConfig.bookshelfGridColumns)
+            }
+        }
+        toggle.setOnLongClickListener {
+            gridColumnsPopup = GridColumnsPopup.show(
+                anchor = it,
+                titleRes = R.string.discover_grid_columns,
+                minColumns = GRID_COLUMNS_MIN,
+                maxColumns = GRID_COLUMNS_MAX,
+                initialColumns = AppConfig.bookshelfGridColumns,
+                previousPopup = gridColumnsPopup,
+                onColumnsChanging = ::setColumns,
+                onColumnsChanged = ::setColumns,
+                initialSpacing = AppConfig.bookshelfMargin,
+                spacingTitleRes = R.string.margin,
+                minSpacing = GRID_SPACING_MIN,
+                maxSpacing = GRID_SPACING_MAX,
+                onSpacingChanging = ::setSpacing,
+                onSpacingChanged = ::setSpacing
+            )
+            true
+        }
+    }
+
+    override fun onDestroyView() {
+        gridColumnsPopup?.dismiss()
+        gridColumnsPopup = null
+        modernMenuPopup?.dismiss()
+        modernMenuPopup = null
+        super.onDestroyView()
+    }
 
     abstract fun gotoTop()
 
@@ -378,7 +459,6 @@ abstract class BaseBookshelfFragment(layoutId: Int) : VMBaseFragment<BookshelfVi
             cancelButton()
         }
     }
-
 
     private fun importBookshelfAlert(groupId: Long) {
         alert(titleResource = R.string.import_bookshelf) {

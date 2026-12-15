@@ -1,7 +1,6 @@
 package io.wanjuan.app.ui.main.bookshelf.style1.books
 
 import android.annotation.SuppressLint
-import android.graphics.Rect
 import android.os.Bundle
 import android.view.View
 import android.view.ViewConfiguration
@@ -31,7 +30,7 @@ import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.sync.SyncManager
 import io.wanjuan.app.ui.book.info.BookInfoActivity
 import io.wanjuan.app.ui.main.bookshelf.BookSeries
-import io.wanjuan.app.ui.main.bookshelf.SeriesShelfView
+import io.wanjuan.app.ui.main.bookshelf.ShelfSpacingDecoration
 import io.wanjuan.app.ui.main.bookshelf.ShelfSeries
 import io.wanjuan.app.ui.main.bookshelf.showSeries
 import io.wanjuan.app.ui.main.MainViewModel
@@ -42,7 +41,6 @@ import io.wanjuan.app.utils.observeEvent
 import io.wanjuan.app.utils.setEdgeEffectColor
 import io.wanjuan.app.utils.startActivity
 import io.wanjuan.app.utils.startActivityForBook
-import io.wanjuan.app.utils.toastOnUi
 import io.wanjuan.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -89,8 +87,6 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books),
     private var onlyUpdateRead = false
     private var bookTagFilter = ""
     private var bookshelfMargin = AppConfig.bookshelfMargin
-    private var itemCount = 0
-    private var totalRows = 0
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
         arguments?.let {
@@ -132,68 +128,7 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books),
         updateLayoutManager()
         booksAdapter.stateRestorationPolicy = StateRestorationPolicy.PREVENT_WHEN_EMPTY
         binding.rvBookshelf.adapter = booksAdapter
-        /**
-         * 应该是当初没有使用override val keepScrollPosition = true 加的代码
-         * 最近阅读插入顶部时会造成滚动
-         * 但是采用keepScrollPosition = true复原滚动后,代码就多余了
-         * 采用下面代码反而会向上多滚动一个行
-         * 再加上2025/12/19代码,因为下面的代码会出现很奇怪的自动滚动到顶部现象,没理出原因,注释掉下面代码
-         * **/
-//        booksAdapter.registerAdapterDataObserver(object : RecyclerView.AdapterDataObserver() {
-//            override fun onItemRangeInserted(positionStart: Int, itemCount: Int) {
-//                val layoutManager = binding.rvBookshelf.layoutManager
-//                if (positionStart == 0 && itemCount == 1 && layoutManager is LinearLayoutManager) {
-//                    val scrollTo = layoutManager.findFirstVisibleItemPosition() - itemCount
-//                    binding.rvBookshelf.scrollToPosition(max(0, scrollTo))
-//                }
-//            }
-//
-//            override fun onItemRangeMoved(fromPosition: Int, toPosition: Int, itemCount: Int) {
-//                val layoutManager = binding.rvBookshelf.layoutManager
-//                if (toPosition == 0 && itemCount == 1 && layoutManager is LinearLayoutManager) {
-//                    val scrollTo = layoutManager.findFirstVisibleItemPosition() - itemCount
-//                    binding.rvBookshelf.scrollToPosition(max(0, scrollTo))
-//                }
-//            }
-//        })
-        binding.rvBookshelf.addItemDecoration( object : RecyclerView.ItemDecoration() {
-            override fun getItemOffsets(
-                outRect: Rect,
-                view: View,
-                parent: RecyclerView,
-                state: RecyclerView.State
-            ) {
-                val position = parent.getChildAdapterPosition(view)
-                if (bookshelfLayout >= 2) {
-                    val spanCount = bookshelfLayout
-                    val rowIndex = position / spanCount
-                    when (rowIndex) {
-                        0 -> { //第一行加额外上边距
-                            outRect.set(bookshelfMargin, bookshelfMargin + 24, bookshelfMargin, bookshelfMargin)
-                        }
-                        totalRows - 1 -> { //最后一行加额外下边距
-                            outRect.set(bookshelfMargin, bookshelfMargin, bookshelfMargin, bookshelfMargin)
-                        }
-                        else -> {
-                            outRect.set(bookshelfMargin, bookshelfMargin, bookshelfMargin, bookshelfMargin)
-                        }
-                    }
-                    (view as? SeriesShelfView)?.useGridSideMargins(outRect)
-                } else {
-                    when (position) {
-                        0 -> {
-                            outRect.set(0, bookshelfMargin + 24, 0, bookshelfMargin)
-                        }
-                        itemCount - 1 -> {
-                            outRect.set(0, bookshelfMargin, 0, bookshelfMargin)
-                        }
-                        else -> {
-                            outRect.set(0, bookshelfMargin, 0, bookshelfMargin)
-                        }
-                    }
-                }
-            }
-        })
+        binding.rvBookshelf.addItemDecoration(ShelfSpacingDecoration { bookshelfMargin })
         startLastUpdateTimeJob()
     }
 
@@ -254,7 +189,6 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books),
         }
         bookshelfLayout = newLayout
         if (view == null) return
-        updateTotalRows()
         updateLayoutManager()
         val adapterTypeChanged = oldLayout < 2 || newLayout < 2
         if (adapterTypeChanged && ::booksAdapter.isInitialized) {
@@ -353,22 +287,11 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books),
                 (parentFragment as? io.wanjuan.app.ui.main.bookshelf.style1.BookshelfFragment1)
                     ?.onBooksChanged(groupId, allBooks)
                 visibleBooks = list
-                itemCount = rows.size
-                updateTotalRows()
-                binding.tvEmptyMsg.isGone = itemCount > 0
+                binding.tvEmptyMsg.isGone = rows.isNotEmpty()
                 binding.refreshLayout.isEnabled = enableRefresh || SyncManager.isEnabled
                 booksAdapter.setItems(rows)
                 delay(100)
             }
-        }
-    }
-
-    private fun updateTotalRows() {
-        val spanCount = bookshelfLayout
-        totalRows = if (spanCount >= 2 && itemCount > 0) {
-            if (itemCount % spanCount == 0) itemCount / spanCount else itemCount / spanCount + 1
-        } else {
-            0
         }
     }
 

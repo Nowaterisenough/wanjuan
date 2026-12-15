@@ -1,17 +1,14 @@
 package io.wanjuan.app.ui.main.bookshelf.style2
 
 import android.annotation.SuppressLint
-import android.graphics.Rect
 import android.os.Bundle
 import android.view.View
-import android.widget.PopupWindow
 import androidx.appcompat.widget.SearchView
 import androidx.core.view.isGone
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
 import io.wanjuan.app.R
 import io.wanjuan.app.constant.AppConst
 import io.wanjuan.app.constant.AppLog
@@ -30,11 +27,10 @@ import io.wanjuan.app.ui.book.group.GroupEditDialog
 import io.wanjuan.app.ui.book.info.BookInfoActivity
 import io.wanjuan.app.ui.book.search.SearchActivity
 import io.wanjuan.app.ui.main.bookshelf.BookSeries
-import io.wanjuan.app.ui.main.bookshelf.SeriesShelfView
+import io.wanjuan.app.ui.main.bookshelf.ShelfSpacingDecoration
 import io.wanjuan.app.ui.main.bookshelf.ShelfSeries
 import io.wanjuan.app.ui.main.bookshelf.showSeries
 import io.wanjuan.app.ui.main.bookshelf.BaseBookshelfFragment
-import io.wanjuan.app.ui.widget.GridColumnsPopup
 import io.wanjuan.app.utils.applyMainBottomBarPadding
 import io.wanjuan.app.utils.cnCompare
 import io.wanjuan.app.utils.flowWithLifecycleAndDatabaseChangeFirst
@@ -43,7 +39,6 @@ import io.wanjuan.app.utils.setEdgeEffectColor
 import io.wanjuan.app.utils.showDialogFragment
 import io.wanjuan.app.utils.startActivity
 import io.wanjuan.app.utils.startActivityForBook
-import io.wanjuan.app.utils.toastOnUi
 import io.wanjuan.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -63,13 +58,6 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
     SearchView.OnQueryTextListener,
     BaseBooksAdapter.CallBack {
 
-    private companion object {
-        private const val BOOKSHELF_GRID_COLUMNS_MIN = 2
-        private const val BOOKSHELF_GRID_COLUMNS_MAX = 7
-        private const val BOOKSHELF_GRID_SPACING_MIN = 0
-        private const val BOOKSHELF_GRID_SPACING_MAX = 60
-    }
-
     constructor(position: Int) : this() {
         val bundle = Bundle()
         bundle.putInt("position", position)
@@ -77,7 +65,6 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
     }
 
     private val binding by viewBinding(FragmentBookshelf2Binding::bind)
-    private var gridColumnsPopup: PopupWindow? = null
     private var bookshelfLayout = AppConfig.bookshelfLayout
     private lateinit var booksAdapter: BaseBooksAdapter<*>
     private var bookGroups: List<BookGroup> = emptyList()
@@ -88,8 +75,6 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
     private var enableRefresh = true
     override var onlyUpdateRead = false
     private var bookshelfMargin = AppConfig.bookshelfMargin
-    private var itemCount = 0
-    private var totalRows = 0
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
         setSupportToolbar(binding.titleBar.toolbar)
@@ -99,14 +84,7 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
         binding.btnBookshelfAiSeries.setOnClickListener {
             organizeShelfSeries()
         }
-        binding.btnBookshelfLayoutToggle.setOnClickListener {
-            switchBookshelfLayout()
-        }
-        binding.btnBookshelfLayoutToggle.setOnLongClickListener {
-            showBookshelfGridColumnsPopup(it)
-            true
-        }
-        updateBookshelfLayoutToggleIcon()
+        bindBookshelfLayoutToggle(binding.btnBookshelfLayoutToggle)
         initRecyclerView()
         initBookGroupData()
         initBooksData()
@@ -137,49 +115,8 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
         }
         updateLayoutManager()
         binding.rvBookshelf.adapter = booksAdapter
-        /**
-         * 采用 layoutManager?.onRestoreInstanceState(layoutState)
-         * 恢复滚动位置
-         * **/
-        binding.rvBookshelf.itemAnimator =  null
-        binding.rvBookshelf.addItemDecoration( object : RecyclerView.ItemDecoration() {
-            override fun getItemOffsets(
-                outRect: Rect,
-                view: View,
-                parent: RecyclerView,
-                state: RecyclerView.State
-            ) {
-                val position = parent.getChildAdapterPosition(view)
-                if (bookshelfLayout >= 2) {
-                    val spanCount = bookshelfLayout
-                    val rowIndex = position / spanCount
-                    when (rowIndex) {
-                        0 -> { //第一行加额外上边距
-                            outRect.set(bookshelfMargin, bookshelfMargin + 24, bookshelfMargin, bookshelfMargin)
-                        }
-                        totalRows - 1 -> { //最后一行加额外下边距
-                            outRect.set(bookshelfMargin, bookshelfMargin, bookshelfMargin, bookshelfMargin)
-                        }
-                        else -> {
-                            outRect.set(bookshelfMargin, bookshelfMargin, bookshelfMargin, bookshelfMargin)
-                        }
-                    }
-                    (view as? SeriesShelfView)?.useGridSideMargins(outRect)
-                } else {
-                    when (position) {
-                        0 -> {
-                            outRect.set(0, bookshelfMargin + 24, 0, bookshelfMargin)
-                        }
-                        itemCount - 1 -> {
-                            outRect.set(0, bookshelfMargin, 0, bookshelfMargin)
-                        }
-                        else -> {
-                            outRect.set(0, bookshelfMargin, 0, bookshelfMargin)
-                        }
-                    }
-                }
-            }
-        })
+        binding.rvBookshelf.itemAnimator = null
+        binding.rvBookshelf.addItemDecoration(ShelfSpacingDecoration { bookshelfMargin })
     }
 
     private fun updateLastRefreshTime() {
@@ -224,12 +161,11 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
     }
 
     @SuppressLint("NotifyDataSetChanged")
-    fun updateBookshelfLayout(layout: Int) {
+    override fun updateBookshelfLayout(layout: Int) {
         val newLayout = layout.coerceAtLeast(0)
         if (bookshelfLayout == newLayout) return
         val oldLayout = bookshelfLayout
         bookshelfLayout = newLayout
-        updateTotalRows()
         updateLayoutManager()
         val adapterTypeChanged = oldLayout < 2 || newLayout < 2
         if (adapterTypeChanged && ::booksAdapter.isInitialized) {
@@ -242,77 +178,18 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
         binding.rvBookshelf.invalidateItemDecorations()
     }
 
-    fun updateBookshelfSpacing(spacing: Int) {
-        val newSpacing = spacing.coerceIn(BOOKSHELF_GRID_SPACING_MIN, BOOKSHELF_GRID_SPACING_MAX)
+    override fun updateBookshelfSpacing(spacing: Int) {
+        val newSpacing = spacing.coerceIn(0, 60)
         if (bookshelfMargin == newSpacing) return
         bookshelfMargin = newSpacing
         binding.rvBookshelf.invalidateItemDecorations()
-    }
-
-    private fun switchBookshelfLayout() {
-        val currentLayout = AppConfig.bookshelfLayout
-        val targetLayout = if (currentLayout >= 2) {
-            AppConfig.bookshelfGridColumns = currentLayout
-            0
-        } else AppConfig.bookshelfGridColumns
-        if (currentLayout == targetLayout) return
-        AppConfig.bookshelfLayout = targetLayout
-        updateBookshelfLayoutToggleIcon()
-        updateBookshelfLayout(targetLayout)
-    }
-
-    private fun showBookshelfGridColumnsPopup(anchor: View) {
-        gridColumnsPopup = GridColumnsPopup.show(
-            anchor = anchor,
-            titleRes = R.string.discover_grid_columns,
-            minColumns = BOOKSHELF_GRID_COLUMNS_MIN,
-            maxColumns = BOOKSHELF_GRID_COLUMNS_MAX,
-            initialColumns = AppConfig.bookshelfGridColumns,
-            previousPopup = gridColumnsPopup,
-            onColumnsChanging = ::setBookshelfGridColumns,
-            onColumnsChanged = ::setBookshelfGridColumns,
-            initialSpacing = AppConfig.bookshelfMargin,
-            spacingTitleRes = R.string.margin,
-            minSpacing = BOOKSHELF_GRID_SPACING_MIN,
-            maxSpacing = BOOKSHELF_GRID_SPACING_MAX,
-            onSpacingChanging = ::setBookshelfGridSpacing,
-            onSpacingChanged = ::setBookshelfGridSpacing
-        )
-    }
-
-    private fun setBookshelfGridColumns(columns: Int) {
-        val gridColumns = columns.coerceIn(BOOKSHELF_GRID_COLUMNS_MIN, BOOKSHELF_GRID_COLUMNS_MAX)
-        AppConfig.bookshelfGridColumns = gridColumns
-        if (AppConfig.bookshelfLayout == gridColumns) return
-        AppConfig.bookshelfLayout = gridColumns
-        updateBookshelfLayoutToggleIcon()
-        updateBookshelfLayout(gridColumns)
-    }
-
-    private fun setBookshelfGridSpacing(spacing: Int) {
-        val gridSpacing = spacing.coerceIn(BOOKSHELF_GRID_SPACING_MIN, BOOKSHELF_GRID_SPACING_MAX)
-        if (AppConfig.bookshelfMargin == gridSpacing) return
-        AppConfig.bookshelfMargin = gridSpacing
-        updateBookshelfSpacing(gridSpacing)
-    }
-
-    private fun updateBookshelfLayoutToggleIcon() {
-        binding.btnBookshelfLayoutToggle.setImageResource(
-            if (AppConfig.bookshelfLayout >= 2) {
-                R.drawable.ic_lucide_layout_list
-            } else {
-                R.drawable.ic_lucide_layout_grid
-            }
-        )
     }
 
     override fun upGroup(data: List<BookGroup>) {
         if (data != bookGroups) {
             bookGroups = data
             booksAdapter.updateItems(groupId)
-            itemCount = getItemCount()
-            updateTotalRows()
-            binding.tvEmptyMsg.isGone = itemCount > 0
+            binding.tvEmptyMsg.isGone = getItemCount() > 0
             binding.refreshLayout.isEnabled = enableRefresh || SyncManager.isEnabled
         }
     }
@@ -373,21 +250,10 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
                 books = list
                 shelfRows = rows
                 booksAdapter.updateItems(groupId)
-                itemCount = getItemCount()
-                updateTotalRows()
-                binding.tvEmptyMsg.isGone = itemCount > 0
+                binding.tvEmptyMsg.isGone = getItemCount() > 0
                 binding.refreshLayout.isEnabled = enableRefresh || SyncManager.isEnabled
                 delay(100)
             }
-        }
-    }
-
-    private fun updateTotalRows() {
-        val spanCount = bookshelfLayout
-        totalRows = if (spanCount >= 2 && itemCount > 0) {
-            if (itemCount % spanCount == 0) itemCount / spanCount else itemCount / spanCount + 1
-        } else {
-            0
         }
     }
 
