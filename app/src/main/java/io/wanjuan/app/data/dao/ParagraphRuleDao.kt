@@ -43,17 +43,11 @@ interface ParagraphRuleDao {
     """)
     fun enabledRulesForBook(bookUrl: String): List<ParagraphRule>
 
-    @Query("SELECT * FROM book_paragraph_rules WHERE bookUrl = :bookUrl ORDER BY sortOrder ASC, ruleId ASC")
-    fun bookRules(bookUrl: String): List<BookParagraphRule>
-
     @Query("SELECT ruleId FROM book_paragraph_rules WHERE bookUrl = :bookUrl AND enabled = 1 ORDER BY sortOrder ASC, ruleId ASC")
     fun enabledRuleIdsForBook(bookUrl: String): List<Long>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     fun insertBookRule(rule: BookParagraphRule)
-
-    @Update
-    fun updateBookRule(rule: BookParagraphRule)
 
     @Query("DELETE FROM book_paragraph_rules WHERE bookUrl = :bookUrl AND ruleId = :ruleId")
     fun deleteBookRule(bookUrl: String, ruleId: Long)

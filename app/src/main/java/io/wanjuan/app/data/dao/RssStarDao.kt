@@ -19,9 +19,6 @@ interface RssStarDao {
     @Query("select * from rssStars where origin = :origin and link = :link")
     fun get(origin: String, link: String): RssStar?
 
-    @Query("select * from rssStars order by starTime desc")
-    fun liveAll(): Flow<List<RssStar>>
-
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     fun insert(vararg rssStar: RssStar)
 

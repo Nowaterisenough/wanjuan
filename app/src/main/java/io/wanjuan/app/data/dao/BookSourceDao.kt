@@ -101,17 +101,6 @@ interface BookSourceDao {
     fun getByGroup(group: String): List<BookSource>
 
     @Query(
-        """select * from book_sources 
-        where enabled = 1 
-        and (bookSourceGroup = :group
-            or bookSourceGroup like :group || ',%' 
-            or bookSourceGroup like  '%,' || :group
-            or bookSourceGroup like  '%,' || :group || ',%')
-        order by customOrder asc"""
-    )
-    fun getEnabledByGroup(group: String): List<BookSource>
-
-    @Query(
         """select * from book_sources_part 
         where enabled = 1 
         and (bookSourceGroup = :group
@@ -121,12 +110,6 @@ interface BookSourceDao {
         order by customOrder asc"""
     )
     fun getEnabledPartByGroup(group: String): List<BookSourcePart>
-
-    @Query(
-        """select * from book_sources 
-        where bookUrlPattern != 'NONE' and bookSourceType = :type order by customOrder asc"""
-    )
-    fun getEnabledByType(type: Int): List<BookSource>
 
     @Query("select * from book_sources where enabled = 1 and bookSourceUrl = :baseUrl")
     fun getBookSourceAddBook(baseUrl: String): BookSource?

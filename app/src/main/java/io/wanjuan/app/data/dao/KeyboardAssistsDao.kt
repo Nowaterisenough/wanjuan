@@ -10,9 +10,6 @@ interface KeyboardAssistsDao {
     @get:Query("select * from keyboardAssists order by serialNo")
     val all: List<KeyboardAssist>
 
-    @Query("select * from keyboardAssists where type = :type order by serialNo")
-    fun getByType(type: Int): List<KeyboardAssist>
-
     @get:Query("select * from keyboardAssists order by serialNo")
     val flowAll: Flow<List<KeyboardAssist>>
 

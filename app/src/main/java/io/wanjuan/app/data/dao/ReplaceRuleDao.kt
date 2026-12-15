@@ -49,9 +49,6 @@ interface ReplaceRuleDao {
     @Query("SELECT * FROM replace_rules WHERE id = :id")
     fun findById(id: Long): ReplaceRule?
 
-    @Query("SELECT * FROM replace_rules WHERE id in (:ids)")
-    fun findByIds(vararg ids: Long): List<ReplaceRule>
-
     @Query(
         """SELECT * FROM replace_rules WHERE isEnabled = 1 and scopeContent = 1
         AND (scope LIKE '%' || :name || '%' or scope LIKE '%' || :origin || '%' or scope is null or scope = '')
@@ -76,9 +73,6 @@ interface ReplaceRuleDao {
 
     @get:Query("SELECT COUNT(*) - SUM(isEnabled) FROM replace_rules")
     val summary: Int
-
-    @Query("UPDATE replace_rules SET isEnabled = :enable")
-    fun enableAll(enable: Boolean)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     fun insert(vararg replaceRule: ReplaceRule): List<Long>
