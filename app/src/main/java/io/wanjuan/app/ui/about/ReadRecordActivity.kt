@@ -1,5 +1,6 @@
 package io.wanjuan.app.ui.about
 
+import io.wanjuan.app.data.entities.ReadRecord
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
@@ -26,7 +27,6 @@ import io.wanjuan.app.lib.theme.UiCorner
 import io.wanjuan.app.lib.theme.accentColor
 import io.wanjuan.app.lib.theme.primaryTextColor
 import io.wanjuan.app.lib.theme.secondaryTextColor
-import io.wanjuan.app.ui.book.search.SearchActivity
 import io.wanjuan.app.ui.file.HandleFileContract
 import io.wanjuan.app.ui.image.ImageCropContract
 import io.wanjuan.app.utils.ColorUtils
@@ -126,7 +126,7 @@ class ReadRecordActivity : BaseActivity<ActivityReadRecordBinding>() {
             }
 
             R.id.menu_clear_record -> {
-                alert(R.string.delete, R.string.sure_del) {
+                alert(R.string.read_record_clear_all, R.string.record_clear_prompt) {
                     yesButton {
                         lifecycleScope.launch {
                             withContext(IO) {
@@ -162,7 +162,7 @@ class ReadRecordActivity : BaseActivity<ActivityReadRecordBinding>() {
             ReadRecordRankDialog.show(this, currentRankItems, ::formatDuring) { item ->
                 lifecycleScope.launch {
                     withContext(IO) {
-                        appDb.readRecordDao.deleteByName(item.displayName)
+                        appDb.readRecordDao.deleteBookTime(item.displayName, item.authorKey)
                     }
                     loadData()
                 }
@@ -217,7 +217,7 @@ class ReadRecordActivity : BaseActivity<ActivityReadRecordBinding>() {
         val today = selectedDate
         val month = YearMonth.from(today)
         val records = appDb.readRecordDao.allShow
-        val readRecordMap = records.associateBy { it.bookName }
+        val readRecordMap = records.associateBy { it.bookName to it.authorKey }
         val books = appDb.bookDao.all
         val snapshots = ReadRecordWidgetStore.loadRecentSnapshots()
         val dailyStats = appDb.readRecordDailyDao.allDesc.mapNotNull { record ->
@@ -233,7 +233,7 @@ class ReadRecordActivity : BaseActivity<ActivityReadRecordBinding>() {
             .map { book ->
                 RecentReadBook(
                     book = book,
-                    totalReadTime = readRecordMap[book.name]?.readTime ?: 0L
+                    totalReadTime = readRecordMap[book.name to ReadRecord.authorKey(book.author)]?.readTime ?: 0L
                 )
             }
         val heatmapStart = today.minusDays(111)
@@ -412,7 +412,7 @@ class ReadRecordActivity : BaseActivity<ActivityReadRecordBinding>() {
             itemBinding.tvDaySubtitle.text = buildDaySubtitle(item.date)
             itemBinding.tvDayTime.text = formatDuring(item.readTime)
             itemBinding.root.setOnLongClickListener {
-                alert(getString(R.string.delete), item.date.format(fullDayFormatter)) {
+                alert(item.date.format(fullDayFormatter), getString(R.string.record_daily_remove)) {
                     yesButton {
                         lifecycleScope.launch {
                             withContext(IO) {
@@ -490,11 +490,12 @@ class ReadRecordActivity : BaseActivity<ActivityReadRecordBinding>() {
                 showReadRecordBookActionDialog(
                     title = item.book?.name ?: item.snapshot?.name ?: item.displayName,
                     book = item.book,
-                    fallbackName = item.displayName
+                    fallbackName = item.displayName,
+                    rankAuthor = item.displayAuthor
                 ) {
                     lifecycleScope.launch {
                         withContext(IO) {
-                            appDb.readRecordDao.deleteByName(item.displayName)
+                            appDb.readRecordDao.deleteBookTime(item.displayName, item.authorKey)
                         }
                         loadData()
                     }

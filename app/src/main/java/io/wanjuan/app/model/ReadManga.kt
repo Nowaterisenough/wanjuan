@@ -68,7 +68,6 @@ object ReadManga : CoroutineScope by MainScope() {
     var nextMangaChapter: MangaChapter? = null
     var bookSource: BookSource? = null
     var readStartTime: Long = System.currentTimeMillis()
-    private val readRecord = ReadRecord()
     private val loadingChapters = hashSetOf<String>()
     var simulatedChapterSize = 0
     var mCallback: Callback? = null
@@ -87,8 +86,6 @@ object ReadManga : CoroutineScope by MainScope() {
     fun resetData(book: Book) {
         cancelContentLoadTasks()
         ReadManga.book = book
-        readRecord.bookName = book.name
-        readRecord.readTime = appDb.readRecordDao.getReadTime(book.name) ?: 0
         chapterSize = appDb.bookChapterDao.getChapterCount(book.bookUrl)
         simulatedChapterSize = if (book.readSimulating()) {
             book.simulatedTotalChapterNum()
@@ -145,19 +142,16 @@ object ReadManga : CoroutineScope by MainScope() {
     }
 
     //每次切换章节更新阅读记录
+    @Synchronized
     fun upReadTime() {
-        executor.execute {
-            if (!AppConfig.enableReadRecord) {
-                return@execute
-            }
-            val now = System.currentTimeMillis()
-            val delta = now - readStartTime
-            readRecord.readTime += delta
-            readStartTime = now
-            readRecord.lastRead = now
-            appDb.readRecordDao.insert(readRecord)
-            ReadRecordDailyHelper.record(delta, now)
-        }
+        val now = System.currentTimeMillis()
+        val delta = now - readStartTime
+        readStartTime = now
+        val current = book ?: return
+        if (!AppConfig.enableReadRecord || delta <= 0) return
+        val entry = ReadRecord(bookName = current.name, authorKey = ReadRecord.authorKey(current.author),
+            readTime = delta, lastRead = now)
+        executor.execute { ReadRecordDailyHelper.record(entry) }
     }
 
     private fun chapterLoadKey(bookUrl: String, index: Int, generation: Long): String {

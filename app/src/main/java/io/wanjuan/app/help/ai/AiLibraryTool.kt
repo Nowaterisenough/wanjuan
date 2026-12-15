@@ -213,6 +213,7 @@ object AiLibraryTool {
                 bookRecords.forEach { record ->
                     put(JSONObject().apply {
                         put("bookName", record.bookName)
+                        put("author", record.authorKey.removePrefix(":"))
                         put("readTimeMillis", record.readTime)
                         put("readTimeText", formatDuration(record.readTime))
                         put("lastRead", formatTime(record.lastRead))

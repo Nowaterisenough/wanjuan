@@ -76,7 +76,6 @@ object AudioPlay : CoroutineScope by MainScope() {
     var inBookshelf = false
     var bookSource: BookSource? = null
     val loadingChapters = arrayListOf<Int>()
-    private val readRecord = ReadRecord()
     var readStartTime: Long = System.currentTimeMillis()
     val executor = globalExecutor
 
@@ -108,8 +107,6 @@ object AudioPlay : CoroutineScope by MainScope() {
     fun resetData(book: Book) {
         stop()
         AudioPlay.book = book
-        readRecord.bookName = book.name
-        readRecord.readTime = appDb.readRecordDao.getReadTime(book.name) ?: 0
         chapterSize = appDb.bookChapterDao.getChapterCount(book.bookUrl)
         simulatedChapterSize = if (book.readSimulating()) {
             book.simulatedTotalChapterNum()
@@ -134,19 +131,16 @@ object AudioPlay : CoroutineScope by MainScope() {
         postEvent(EventBus.AUDIO_BUFFER_PROGRESS, 0)
     }
 
+    @Synchronized
     fun upReadTime() {
-        if (!AppConfig.enableReadRecord) {
-            return
-        }
-        executor.execute {
-            val now = System.currentTimeMillis()
-            val delta = now - readStartTime
-            readRecord.readTime += delta
-            readStartTime = now
-            readRecord.lastRead = now
-            appDb.readRecordDao.insert(readRecord)
-            ReadRecordDailyHelper.record(delta, now)
-        }
+        val now = System.currentTimeMillis()
+        val delta = now - readStartTime
+        readStartTime = now
+        val current = book ?: return
+        if (!AppConfig.enableReadRecord || delta <= 0) return
+        val entry = ReadRecord(bookName = current.name, authorKey = ReadRecord.authorKey(current.author),
+            readTime = delta, lastRead = now)
+        executor.execute { ReadRecordDailyHelper.record(entry) }
     }
 
     private fun addLoading(index: Int): Boolean {

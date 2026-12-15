@@ -69,18 +69,25 @@ fun Context.showReadRecordBookActionDialog(
     title: String,
     book: Book?,
     fallbackName: String? = null,
+    rankAuthor: String? = null,
     onDeleteRecord: () -> Unit
 ) {
     alert(title) {
         items(
             listOf(
                 getString(R.string.read_record_open_book_info),
-                getString(R.string.read_record_delete_entry)
+                getString(if (rankAuthor == null) R.string.record_recent_remove else R.string.record_rank_remove)
             )
         ) { _, _, index ->
             when (index) {
                 0 -> openReadRecordBookInfo(book, fallbackName)
-                1 -> onDeleteRecord()
+                1 -> if (rankAuthor == null) onDeleteRecord() else {
+                    val identity = listOf(title, rankAuthor).filter { it.isNotBlank() }.joinToString(" · ")
+                    alert(getString(R.string.record_rank_remove), getString(R.string.record_rank_prompt, identity)) {
+                        cancelButton()
+                        okButton { onDeleteRecord() }
+                    }
+                }
             }
         }
     }
@@ -198,7 +205,8 @@ object ReadRecordRankDialog {
                     context.showReadRecordBookActionDialog(
                         title = item.book?.name ?: item.snapshot?.name ?: item.displayName,
                         book = item.book,
-                        fallbackName = item.displayName
+                        fallbackName = item.displayName,
+                        rankAuthor = item.displayAuthor
                     ) {
                         onDeleteRecord?.invoke(item)
                         val index = rankItems.indexOf(item)

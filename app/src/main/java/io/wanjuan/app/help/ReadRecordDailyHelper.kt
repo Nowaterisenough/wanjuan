@@ -1,5 +1,6 @@
 package io.wanjuan.app.help
 
+import io.wanjuan.app.data.entities.ReadRecord
 import io.wanjuan.app.data.appDb
 import io.wanjuan.app.data.entities.ReadRecordDaily
 import io.wanjuan.app.receiver.ReadGoalWidgetProvider
@@ -14,11 +15,20 @@ object ReadRecordDailyHelper {
     private val dateFormatter: DateTimeFormatter = DateTimeFormatter.ISO_LOCAL_DATE
 
     fun record(
-        readTime: Long,
-        timestamp: Long = System.currentTimeMillis(),
+        entry: ReadRecord,
         forceWidgetUpdate: Boolean = false
     ) {
+        val readTime = entry.readTime
         if (readTime <= 0L) return
+        appDb.runInTransaction {
+            appDb.readRecordDao.addTime(entry)
+            addDailyTime(readTime, entry.lastRead)
+        }
+        ReadGoalWidgetProvider.updateAll(appCtx, force = forceWidgetUpdate)
+        ReadRankWidgetProvider.updateAll(appCtx, force = forceWidgetUpdate)
+    }
+
+    private fun addDailyTime(readTime: Long, timestamp: Long) {
         val dateKey = Instant.ofEpochMilli(timestamp)
             .atZone(ZoneId.systemDefault())
             .toLocalDate()
@@ -37,7 +47,5 @@ object ReadRecordDailyHelper {
             )
         }
         appDb.readRecordDailyDao.insert(record)
-        ReadGoalWidgetProvider.updateAll(appCtx, force = forceWidgetUpdate)
-        ReadRankWidgetProvider.updateAll(appCtx, force = forceWidgetUpdate)
     }
 }

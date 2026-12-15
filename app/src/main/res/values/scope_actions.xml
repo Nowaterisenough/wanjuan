@@ -4,4 +4,12 @@
     <string name="global_source_disable">Disable source for all books</string>
     <string name="confirm_global_delete">Delete “%1$s” and its settings? %2$d books on your shelf use this source. Deletion may sync to other devices.</string>
     <string name="confirm_global_disable">Disable “%1$s” for all books? %2$d books on your shelf use this source.</string>
+    <string name="record_duration">Track reading time</string>
+    <string name="record_recent_remove">Remove from recent books</string>
+    <string name="record_rank_remove">Delete reading time for this book</string>
+    <string name="record_rank_prompt">Remove the recorded time for %1$s from rankings and the cumulative total? Daily history and recent books will remain.</string>
+    <string name="record_daily_remove">Delete daily summary · book totals remain</string>
+    <string name="record_clear_prompt">Clear book totals, daily history and recent books? Reading positions will remain.</string>
+    <string name="record_legacy_name">Historical record · author unknown</string>
+    <string name="record_open_settings">Open a book to adjust settings (updates recent books)</string>
 </resources>

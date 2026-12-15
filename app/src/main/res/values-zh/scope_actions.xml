@@ -4,4 +4,12 @@
     <string name="global_source_disable">全局禁用书源</string>
     <string name="confirm_global_delete">确定删除书源“%1$s”及其配置？书架中有 %2$d 本书使用此源，删除操作可能同步至其他设备。</string>
     <string name="confirm_global_disable">确定为所有书籍禁用“%1$s”？书架中有 %2$d 本书使用此源。</string>
+    <string name="record_duration">统计阅读时长</string>
+    <string name="record_recent_remove">从最近在读移除</string>
+    <string name="record_rank_remove">删除该书时长统计</string>
+    <string name="record_rank_prompt">从排行和累计时长中移除“%1$s”的统计？保留每日历史和最近在读。</string>
+    <string name="record_daily_remove">删除当日摘要，保留各书累计时长</string>
+    <string name="record_clear_prompt">清空书籍时长、每日统计和最近在读？书籍阅读进度将保留。</string>
+    <string name="record_legacy_name">旧记录 · 未区分作者</string>
+    <string name="record_open_settings">打开书籍调整设置（会更新最近在读）</string>
 </resources>

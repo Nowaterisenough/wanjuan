@@ -86,7 +86,6 @@ object ReadBook : CoroutineScope by MainScope() {
     var bookSource: BookSource? = null
     var msg: String? = null
     private val loadingChapters = arrayListOf<Int>()
-    private val readRecord = ReadRecord()
     private val chapterLoadingJobs = ConcurrentHashMap<Int, Coroutine<*>>()
     private val chapterLayoutKeys = ConcurrentHashMap<Int, String>()
     @Volatile
@@ -133,8 +132,6 @@ object ReadBook : CoroutineScope by MainScope() {
         releaseAndCancel()
         ReadBook.book = book
         refreshParagraphRuleLayoutKey()
-        readRecord.bookName = book.name
-        readRecord.readTime = appDb.readRecordDao.getReadTime(book.name) ?: 0
         chapterSize = appDb.bookChapterDao.getChapterCount(book.bookUrl)
         simulatedChapterSize = if (book.readSimulating()) {
             book.simulatedTotalChapterNum()
@@ -321,19 +318,16 @@ object ReadBook : CoroutineScope by MainScope() {
         }
     }
 
+    @Synchronized
     fun upReadTime(forceWidgetUpdate: Boolean = false) {
-        if (!AppConfig.enableReadRecord) {
-            return
-        }
-        executor.execute {
-            val now = System.currentTimeMillis()
-            val delta = now - readStartTime
-            readRecord.readTime += delta
-            readStartTime = now
-            readRecord.lastRead = now
-            appDb.readRecordDao.insert(readRecord)
-            ReadRecordDailyHelper.record(delta, now, forceWidgetUpdate)
-        }
+        val now = System.currentTimeMillis()
+        val delta = now - readStartTime
+        readStartTime = now
+        val current = book ?: return
+        if (!AppConfig.enableReadRecord || delta <= 0) return
+        val entry = ReadRecord(bookName = current.name, authorKey = ReadRecord.authorKey(current.author),
+            readTime = delta, lastRead = now)
+        executor.execute { ReadRecordDailyHelper.record(entry, forceWidgetUpdate) }
     }
 
     fun upMsg(msg: String?) {

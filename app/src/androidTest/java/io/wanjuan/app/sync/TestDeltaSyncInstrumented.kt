@@ -1,5 +1,7 @@
 package io.wanjuan.app.sync
 
+import io.wanjuan.app.data.entities.ReadRecord
+import io.wanjuan.app.data.entities.RssReadRecord
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -301,6 +303,49 @@ class TestDeltaSyncInstrumented {
         assertEquals(123L, db.syncDeltaDao.cursor("test")!!.timestamp)
         db.close()
         context.deleteDatabase(name)
+    }
+
+    @Test fun migrate99PreservesHistoryAndIsolatesAuthorDeviceAndSubscription() {
+        val name = "history-test-${System.nanoTime()}"
+        createOldDatabase(name, 99)
+        try {
+            context.openOrCreateDatabase(name, 0, null).use { old ->
+                old.execSQL("INSERT INTO books (bookUrl,name,author,durChapterPos,customTag) VALUES ('one','Book','A',42,'tag'), ('two','Twin','A',5,''), ('three','Twin','B',6,'')")
+                old.execSQL("INSERT INTO readRecord(deviceId,bookName,readTime) VALUES ('old','Book',10), ('','Book',5), ('','Twin',7)")
+                old.execSQL("INSERT INTO rssReadRecords(record,origin,read,durPos,readTime) VALUES ('same','A',1,91,1)")
+                old.execSQL("INSERT INTO readRecordDaily(date,readTime) VALUES ('2026-10-01',22)")
+            }
+            val db = Room.databaseBuilder(context, AppDatabase::class.java, name)
+                .addMigrations(*DatabaseMigrations.migrations).build()
+            try {
+                val author = ReadRecord.authorKey("A")
+                val times = db.readRecordDao
+                times.addTime(ReadRecord(bookName = "Book", readTime = 2, authorKey = author))
+                assertEquals(17L, times.getReadTime("Book", author))
+                assertEquals(7L, times.getReadTime("Twin", ""))
+                times.addTime(ReadRecord(bookName = "Twin", readTime = 4, authorKey = author))
+                times.addTime(ReadRecord(bookName = "Twin", readTime = 9, authorKey = ReadRecord.authorKey("B")))
+                times.deleteBookTime("Twin", author)
+                assertEquals(9L, times.getReadTime("Twin", ReadRecord.authorKey("B")))
+                assertEquals(7L, times.getReadTime("Twin", ""))
+                assertEquals(22L, db.readRecordDailyDao.get("2026-10-01")?.readTime)
+                val book = db.bookDao.getBook("one")!!
+                assertEquals(42, book.durChapterPos)
+                assertEquals("tag", book.customTag)
+                val rss = db.rssReadRecordDao
+                rss.insertRecord(RssReadRecord(record = "same", origin = "B", readTime = 2))
+                rss.insertRecord(RssReadRecord(record = "same", origin = "A", readTime = 3))
+                assertEquals(2, rss.countRecords)
+                assertEquals("A", rss.getRecords().first().origin)
+                assertEquals(91, rss.getRecord("same", "A")!!.durPos)
+                rss.deleteRecordsByOrigin("A")
+                assertEquals("B", rss.getRecords().single().origin)
+            } finally {
+                db.close()
+            }
+        } finally {
+            context.deleteDatabase(name)
+        }
     }
 
     private fun createOldDatabase(name: String, version: Int) {

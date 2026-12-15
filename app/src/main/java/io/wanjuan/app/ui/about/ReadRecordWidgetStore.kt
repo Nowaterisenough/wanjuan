@@ -1,5 +1,7 @@
 package io.wanjuan.app.ui.about
 
+import io.wanjuan.app.R
+import io.wanjuan.app.data.entities.ReadRecord
 import io.wanjuan.app.constant.PreferKey
 import io.wanjuan.app.data.appDb
 import io.wanjuan.app.data.entities.Book
@@ -38,7 +40,8 @@ data class ReadRecordRankItem(
     val snapshot: ReadRecentVisualSnapshot?,
     val displayName: String,
     val displayAuthor: String,
-    val readTime: Long
+    val readTime: Long,
+    val authorKey: String = ""
 )
 
 internal fun sanitizeRecentVisualSnapshots(
@@ -122,21 +125,20 @@ object ReadRecordWidgetStore {
         snapshots: List<ReadRecentVisualSnapshot> = loadRecentSnapshots()
     ): List<ReadRecordRankItem> {
         val readRecords = records.sortedByDescending { it.readTime }
-        val booksByName = books.groupBy { it.name }.mapValues { entry ->
-            entry.value.maxByOrNull { it.durChapterTime }
-        }
-        val snapshotsByName = snapshots
-            .sortedByDescending { it.lastRead }
-            .associateBy { it.name }
-        val result = readRecords.map { record: ReadRecordShow ->
-            val book = booksByName[record.bookName]
-            val snapshot = snapshotsByName[record.bookName]
+        val byBook = books.groupBy { it.name to ReadRecord.authorKey(it.author) }
+        val bySnapshot = snapshots.groupBy { it.name to ReadRecord.authorKey(it.author) }
+        val result = readRecords.map { record ->
+            val key = record.bookName to record.authorKey
+            val book = byBook[key]?.maxByOrNull { it.durChapterTime }
+            val snapshot = bySnapshot[key]?.maxByOrNull { it.lastRead }
             ReadRecordRankItem(
                 book = book,
                 snapshot = snapshot,
                 displayName = record.bookName,
-                displayAuthor = book?.author ?: snapshot?.author.orEmpty(),
-                readTime = record.readTime
+                displayAuthor = if (record.authorKey.isEmpty()) appCtx.getString(R.string.record_legacy_name)
+                    else book?.author ?: snapshot?.author ?: record.authorKey.removePrefix(":"),
+                readTime = record.readTime,
+                authorKey = record.authorKey
             )
         }
         return if (limit != null) result.take(limit) else result

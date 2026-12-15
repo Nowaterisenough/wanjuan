@@ -335,7 +335,7 @@ class MyFragment() : BaseFragment(R.layout.fragment_my_config), MainFragmentInte
                 }
                 SourceSelectDialog.show(
                     context = requireContext(),
-                    title = getString(R.string.settings_reader_choose) + " · " + match.title,
+                    title = getString(R.string.record_open_settings) + " · " + match.title,
                     items = books,
                     selectedKey = null,
                     displayName = { if (it.author.isBlank()) it.name else "${it.name} · ${it.author}" },

@@ -23,6 +23,7 @@ object ReadRss {
      * 通过RSS历史记录点击阅读
      */
     fun readRss(activity: AppCompatActivity, record: RssReadRecord) {
+        appDb.rssReadRecordDao.touch(record.origin, record.record, System.currentTimeMillis())
         val type = record.type
         if (type == 0) {
             ReadRssActivity.start(

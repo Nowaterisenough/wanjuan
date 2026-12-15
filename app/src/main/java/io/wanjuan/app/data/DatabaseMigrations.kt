@@ -24,8 +24,37 @@ object DatabaseMigrations {
             migration_35_36, migration_36_37, migration_37_38, migration_38_39,
             migration_39_40, migration_40_41, migration_41_42, migration_42_43,
             migration_90_91, migration_91_92, migration_92_93, migration_93_94,
-            migration_94_95, migration_95_96, migration_96_97,
+            migration_94_95, migration_95_96, migration_96_97, migration_99_100,
         )
+    }
+
+    val migration_99_100 = object : Migration(99, 100) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("""CREATE TABLE rssReadRecords_new (
+                record TEXT NOT NULL, title TEXT, readTime INTEGER, read INTEGER NOT NULL,
+                origin TEXT NOT NULL DEFAULT '', sort TEXT NOT NULL DEFAULT '', image TEXT,
+                type INTEGER NOT NULL DEFAULT 0, durPos INTEGER NOT NULL DEFAULT 0, pubDate TEXT,
+                PRIMARY KEY(origin, record))""")
+            db.execSQL("""INSERT INTO rssReadRecords_new
+                SELECT record, title, readTime, read, origin, sort, image, type, durPos, pubDate FROM rssReadRecords""")
+            db.execSQL("DROP TABLE rssReadRecords")
+            db.execSQL("ALTER TABLE rssReadRecords_new RENAME TO rssReadRecords")
+            db.execSQL("CREATE INDEX index_rssReadRecords_origin ON rssReadRecords(origin)")
+
+            db.execSQL("""CREATE TABLE readRecord_new (
+                deviceId TEXT NOT NULL, bookName TEXT NOT NULL, readTime INTEGER NOT NULL DEFAULT 0,
+                lastRead INTEGER NOT NULL DEFAULT 0, authorKey TEXT NOT NULL DEFAULT '',
+                PRIMARY KEY(deviceId, bookName, authorKey))""")
+            // Never split ambiguous historical totals across same-title books.
+            db.execSQL("""INSERT INTO readRecord_new
+                SELECT r.deviceId, r.bookName, r.readTime, r.lastRead, coalesce(b.authorKey, '')
+                FROM readRecord r LEFT JOIN (
+                    SELECT name, ':' || min(trim(author)) AS authorKey FROM books
+                    GROUP BY name HAVING count(DISTINCT trim(author)) = 1
+                ) b ON b.name = r.bookName""")
+            db.execSQL("DROP TABLE readRecord")
+            db.execSQL("ALTER TABLE readRecord_new RENAME TO readRecord")
+        }
     }
 
     private val migration_96_97 = object : Migration(96, 97) {

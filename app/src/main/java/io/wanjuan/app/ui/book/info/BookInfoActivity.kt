@@ -1,5 +1,6 @@
 package io.wanjuan.app.ui.book.info
 
+import io.wanjuan.app.data.entities.ReadRecord
 import io.wanjuan.app.ui.book.IntroWebViewClient
 import io.wanjuan.app.ui.book.confirmShelfRemoval
 import io.wanjuan.app.ui.book.confirmBookCacheClear
@@ -624,7 +625,7 @@ class BookInfoActivity :
         tvAuthor.text = getString(R.string.author_show, book.getRealAuthor())
         tvOrigin.text = getString(R.string.origin_show, book.originName)
         tvLasted.text = getString(R.string.lasted_show, book.latestChapterTitle)
-        upReadTime(book.name)
+        upReadTime(book.name, book.author)
         showBookIntro(book)
         if (book.isWebFile) {
             llToc.gone()
@@ -1141,10 +1142,10 @@ class BookInfoActivity :
         }
     }
 
-    private fun upReadTime(bookName: String) {
+    private fun upReadTime(bookName: String, author: String) {
         lifecycleScope.launch {
             val readTime = withContext(IO) {
-                appDb.readRecordDao.getReadTime(bookName) ?: 0L
+                appDb.readRecordDao.getReadTime(bookName, ReadRecord.authorKey(author)) ?: 0L
             }
             binding.tvReadTime.text = "${getString(R.string.reading_time_tag)} ${formatReadDuration(readTime)}"
         }

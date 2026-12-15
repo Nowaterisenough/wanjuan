@@ -6,8 +6,22 @@ import io.wanjuan.app.data.entities.RssReadRecord
 @Dao
 interface RssReadRecordDao {
 
-    @Insert(onConflict = OnConflictStrategy.IGNORE)
-    fun insertRecord(vararg rssReadRecord: RssReadRecord)
+    @Transaction
+    fun insertRecord(entry: RssReadRecord) {
+        val previous = getRecord(entry.record, entry.origin)
+        saveVisit(if (previous == null) entry else entry.copy(
+            durPos = previous.durPos,
+            title = entry.title ?: previous.title,
+            image = entry.image ?: previous.image,
+            pubDate = entry.pubDate ?: previous.pubDate
+        ))
+    }
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    fun saveVisit(entry: RssReadRecord)
+
+    @Query("update rssReadRecords set readTime = :time where origin = :origin and record = :link")
+    fun touch(origin: String, link: String, time: Long)
 
     @Query("select * from rssReadRecords order by readTime desc")
     fun getRecords(): List<RssReadRecord>

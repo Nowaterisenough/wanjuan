@@ -12,9 +12,9 @@ interface ReadRecordDao {
 
     @get:Query(
         """
-        select bookName, sum(readTime) as readTime, max(lastRead) as lastRead 
-        from readRecord 
-        group by bookName 
+        select bookName, authorKey, sum(readTime) as readTime, max(lastRead) as lastRead
+        from readRecord
+        group by bookName, authorKey
         order by bookName collate localized"""
     )
     val allShow: List<ReadRecordShow>
@@ -24,19 +24,25 @@ interface ReadRecordDao {
 
     @Query(
         """
-        select bookName, sum(readTime) as readTime, max(lastRead) as lastRead 
-        from readRecord 
+        select bookName, authorKey, sum(readTime) as readTime, max(lastRead) as lastRead
+        from readRecord
         where bookName like '%' || :searchKey || '%'
-        group by bookName 
+        group by bookName, authorKey
         order by bookName collate localized"""
     )
     fun search(searchKey: String): List<ReadRecordShow>
 
-    @Query("select sum(readTime) from readRecord where bookName = :bookName")
-    fun getReadTime(bookName: String): Long?
+    @Query("select sum(readTime) from readRecord where bookName = :bookName and authorKey = :authorKey")
+    fun getReadTime(bookName: String, authorKey: String): Long?
 
-    @Query("select readTime from readRecord where deviceId = :androidId and bookName = :bookName")
-    fun getReadTime(androidId: String, bookName: String): Long?
+    @Query("select readTime from readRecord where deviceId = :device and bookName = :name and authorKey = :author")
+    fun deviceTime(device: String, name: String, author: String): Long?
+
+    @Transaction
+    fun addTime(entry: ReadRecord) {
+        val previous = deviceTime(entry.deviceId, entry.bookName, entry.authorKey) ?: 0L
+        insert(entry.copy(readTime = previous + entry.readTime))
+    }
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     fun insert(vararg readRecord: ReadRecord)
@@ -50,6 +56,6 @@ interface ReadRecordDao {
     @Query("delete from readRecord")
     fun clear()
 
-    @Query("delete from readRecord where bookName = :bookName")
-    fun deleteByName(bookName: String)
+    @Query("delete from readRecord where bookName = :bookName and authorKey = :authorKey")
+    fun deleteBookTime(bookName: String, authorKey: String)
 }
