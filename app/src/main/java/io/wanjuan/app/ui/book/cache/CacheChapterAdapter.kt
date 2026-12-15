@@ -97,11 +97,6 @@ class CacheChapterAdapter(
         notifyDataSetChanged()
     }
 
-    fun clearSelection() {
-        selectedKeys.clear()
-        notifyDataSetChanged()
-    }
-
     fun getSelectedItems(): List<CacheChapterItem> {
         if (selectedKeys.isEmpty()) return emptyList()
         return getItems().filter { selectedKeys.contains(it.key) }

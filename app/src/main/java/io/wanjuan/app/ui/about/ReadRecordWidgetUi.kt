@@ -2,7 +2,6 @@ package io.wanjuan.app.ui.about
 
 import android.content.Context
 import android.content.Intent
-import android.graphics.drawable.GradientDrawable
 import android.text.InputType
 import android.view.LayoutInflater
 import android.view.View
@@ -12,20 +11,17 @@ import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
 import androidx.appcompat.app.AlertDialog
-import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
 import io.wanjuan.app.R
 import io.wanjuan.app.data.entities.Book
 import io.wanjuan.app.databinding.ItemReadRecordCoverBinding
 import io.wanjuan.app.databinding.ItemReadRecordRankBinding
 import io.wanjuan.app.lib.dialogs.alert
-import io.wanjuan.app.lib.theme.UiCorner
 import io.wanjuan.app.lib.theme.primaryTextColor
 import io.wanjuan.app.model.BookCover
 import io.wanjuan.app.help.glide.ImageLoader
 import io.wanjuan.app.ui.book.info.BookInfoActivity
 import io.wanjuan.app.ui.book.search.SearchActivity
-import io.wanjuan.app.utils.ColorUtils
 import io.wanjuan.app.utils.applyTint
 import io.wanjuan.app.utils.dpToPx
 import io.wanjuan.app.utils.startActivityForBook
@@ -339,11 +335,4 @@ fun Context.showReadRecordGoalDialog(
             setOnShowListener { applyTint() }
         }
         .show()
-}
-
-fun buildReadRecordPreviewBackground(context: Context, weight: Float = 1f): GradientDrawable {
-    return UiCorner.rounded(
-        ColorUtils.adjustAlpha(ContextCompat.getColor(context, R.color.background_menu), 0.92f),
-        UiCorner.panelRadius(context) * weight.coerceAtLeast(0.8f)
-    )
 }

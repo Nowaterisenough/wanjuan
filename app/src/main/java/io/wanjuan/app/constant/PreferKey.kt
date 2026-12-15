@@ -77,7 +77,6 @@ object PreferKey {
     const val aiApiKey = "aiApiKey"
     const val aiCurrentModel = "aiCurrentModel"
     const val aiModelList = "aiModelList"
-    const val enableReview = "enableReview"
     const val showRss = "showRss"
     const val bookshelfLayout = "bookshelfLayout"
     const val bookshelfSort = "bookshelfSort"

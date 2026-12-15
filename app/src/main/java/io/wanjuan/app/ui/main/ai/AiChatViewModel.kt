@@ -189,15 +189,6 @@ class AiChatViewModel : ViewModel() {
         publish()
     }
 
-    fun clearCurrentSession() {
-        messages.clear()
-        AppConfig.aiChatSessionList =
-            AppConfig.aiChatSessionList.filterNot { it.id == currentSessionId }
-        currentSessionId = UUID.randomUUID().toString()
-        AppConfig.aiCurrentChatSessionId = currentSessionId
-        publish(saveHistory = false)
-    }
-
     fun startNewSession() {
         currentSessionId = UUID.randomUUID().toString()
         AppConfig.aiCurrentChatSessionId = currentSessionId

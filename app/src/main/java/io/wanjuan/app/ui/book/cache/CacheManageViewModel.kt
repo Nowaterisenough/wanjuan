@@ -188,10 +188,6 @@ class CacheManageViewModel(application: Application) : BaseViewModel(application
         }
     }
 
-    suspend fun deleteChapterCache(book: Book, chapter: BookChapter) {
-        deleteChapterCaches(book, listOf(chapter))
-    }
-
     suspend fun deleteChapterCaches(book: Book, chapters: List<BookChapter>) {
         withContext(Dispatchers.IO) {
             if (chapters.isEmpty()) return@withContext

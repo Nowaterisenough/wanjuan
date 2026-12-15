@@ -1027,12 +1027,6 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
     val onlyUpdateRead: Boolean
         get() = appCtx.getPrefBoolean(PreferKey.onlyUpdateRead)
 
-    var enableReview: Boolean
-        get() = BuildConfig.DEBUG && appCtx.getPrefBoolean(PreferKey.enableReview, false)
-        set(value) {
-            appCtx.putPrefBoolean(PreferKey.enableReview, value)
-        }
-
     var threadCount: Int
         get() = appCtx.getPrefInt(PreferKey.threadCount, 16)
         set(value) {

@@ -24,7 +24,6 @@ import androidx.core.view.isVisible
 import androidx.core.view.size
 import androidx.lifecycle.lifecycleScope
 import com.jaredrummler.android.colorpicker.ColorPickerDialogListener
-import io.wanjuan.app.BuildConfig
 import io.wanjuan.app.R
 import io.wanjuan.app.constant.AppConst
 import io.wanjuan.app.constant.AppLog
@@ -485,11 +484,6 @@ class ReadBookActivity : BaseReadBookActivity(),
                 else -> when (item.itemId) {
                     R.id.menu_enable_replace -> item.isChecked = book.getUseReplaceRule()
                     R.id.menu_re_segment -> item.isChecked = book.getReSegment()
-//                    R.id.menu_enable_review -> {
-//                        item.isVisible = BuildConfig.DEBUG
-//                        item.isChecked = AppConfig.enableReview
-//                    }
-
                     R.id.menu_reverse_content -> item.isVisible = onLine
                     R.id.menu_paragraph_rule_manage -> item.isVisible = !book.isEpub
                     R.id.menu_same_title_removed -> item.isChecked = ReadBook.curTextChapter?.sameTitleRemoved == true
@@ -582,12 +576,6 @@ class ReadBookActivity : BaseReadBookActivity(),
                 item.isChecked = it.getReSegment()
                 ReadBook.loadContent(false)
             }
-
-//            R.id.menu_enable_review -> {
-//                AppConfig.enableReview = !AppConfig.enableReview
-//                item.isChecked = AppConfig.enableReview
-//                ReadBook.loadContent(false)
-//            }
 
             R.id.menu_del_ruby_tag -> ReadBook.book?.let {
                 item.isChecked = !item.isChecked

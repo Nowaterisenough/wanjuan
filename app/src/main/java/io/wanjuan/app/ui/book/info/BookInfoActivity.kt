@@ -579,15 +579,6 @@ class BookInfoActivity :
         return super.dispatchTouchEvent(ev)
     }
 
-    private fun isEventInsideView(view: View, event: MotionEvent): Boolean {
-        val location = IntArray(2)
-        view.getLocationOnScreen(location)
-        return event.rawX >= location[0]
-                && event.rawX <= location[0] + view.width
-                && event.rawY >= location[1]
-                && event.rawY <= location[1] + view.height
-    }
-
     private fun refreshBook() {
         upLoading(true)
         showIntroLoading(true)

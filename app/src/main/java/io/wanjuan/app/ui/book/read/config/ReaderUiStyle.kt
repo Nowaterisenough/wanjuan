@@ -8,9 +8,6 @@ import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.view.Window
-import android.view.WindowManager
-import android.widget.FrameLayout
 import android.widget.CompoundButton
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -133,47 +130,6 @@ object ReaderUiStyle {
             intArrayOf(colors.accentColor, colors.stroke)
         )
         view.minHeight = dp(view.context, CONTROL_NORMAL)
-    }
-
-    fun preferenceSheet(context: Context, title: String, close: () -> Unit): View {
-        val colors = ReaderSheetStyle.resolve(context)
-        return LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            background = rounded(context, colors.surface, RADIUS_SHEET, colors.stroke)
-            clipToOutline = true
-            addView(View(context).apply { background = rounded(context, colors.stroke) },
-                LinearLayout.LayoutParams(dp(context, 24), dp(context, 3)).apply {
-                    gravity = Gravity.CENTER_HORIZONTAL
-                    topMargin = dp(context, GAP)
-                })
-            addView(LinearLayout(context).apply {
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(context, INSET), 0, dp(context, GAP), 0)
-                addView(TextView(context).apply {
-                    text = title
-                    textSize = TEXT_TITLE.toFloat()
-                    gravity = Gravity.CENTER_VERTICAL
-                    setTypeface(typeface, Typeface.BOLD)
-                    setTextColor(colors.textColor)
-                }, LinearLayout.LayoutParams(0, dp(context, CONTROL_LARGE), 1f))
-                addView(icon(context, R.drawable.ic_close_x, "关闭", colors.secondaryTextColor).apply {
-                    isFocusable = true
-                    setOnClickListener { close() }
-                }, LinearLayout.LayoutParams(dp(context, CONTROL_NORMAL), dp(context, CONTROL_NORMAL)))
-            })
-            addView(FrameLayout(context).apply { id = R.id.tag1 }, LinearLayout.LayoutParams(-1, 0, 1f))
-        }
-    }
-
-    fun configureSheet(window: Window) {
-        val context = window.context
-        window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-        window.setBackgroundDrawableResource(android.R.color.transparent)
-        window.decorView.setPadding(dp(context, GAP), 0, dp(context, GAP), dp(context, GAP))
-        window.setGravity(Gravity.BOTTOM)
-        val height = (context.resources.displayMetrics.heightPixels * .72f).roundToInt()
-            .coerceAtMost(dp(context, 520))
-        window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, height)
     }
 
     fun styleDialog(dialog: AlertDialog) {
