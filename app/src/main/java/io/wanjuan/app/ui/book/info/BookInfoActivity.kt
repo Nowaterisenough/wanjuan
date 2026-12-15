@@ -1,8 +1,8 @@
 package io.wanjuan.app.ui.book.info
 
+import io.wanjuan.app.ui.book.IntroWebViewClient
 import android.annotation.SuppressLint
 import android.content.Intent
-import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
@@ -20,9 +20,6 @@ import android.view.MotionEvent
 import android.view.View
 import io.wanjuan.app.ui.widget.text.ScrollTextView
 import android.view.textclassifier.TextClassifier
-import android.webkit.WebResourceRequest
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import android.widget.CheckBox
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -69,7 +66,6 @@ import io.wanjuan.app.help.config.LocalConfig
 import io.wanjuan.app.help.source.getSourceType
 import io.wanjuan.app.help.webView.PooledWebView
 import io.wanjuan.app.help.webView.WebJsExtensions
-import io.wanjuan.app.help.webView.WebJsExtensions.Companion.getInjectionString
 import io.wanjuan.app.help.webView.WebJsExtensions.Companion.nameCache
 import io.wanjuan.app.help.webView.WebJsExtensions.Companion.nameJava
 import io.wanjuan.app.help.webView.WebJsExtensions.Companion.nameSource
@@ -98,7 +94,6 @@ import io.wanjuan.app.ui.book.read.ReadBookActivity
 import io.wanjuan.app.ui.book.read.ReadBookActivity.Companion.RESULT_DELETED
 import io.wanjuan.app.ui.book.search.SearchActivity
 import io.wanjuan.app.model.SourceCallBack
-import io.wanjuan.app.ui.association.OnLineImportActivity
 import io.wanjuan.app.ui.browser.WebViewActivity
 import io.wanjuan.app.ui.book.source.edit.BookSourceEditActivity
 import io.wanjuan.app.ui.book.toc.BookTocLoadingActivity
@@ -118,11 +113,9 @@ import io.wanjuan.app.utils.dpToPx
 import io.wanjuan.app.utils.find
 import io.wanjuan.app.utils.gone
 import io.wanjuan.app.utils.getPrefString
-import io.wanjuan.app.utils.longSnackbar
 import io.wanjuan.app.utils.longToastOnUi
 import io.wanjuan.app.utils.observeEvent
 import io.wanjuan.app.utils.openFileUri
-import io.wanjuan.app.utils.openUrl
 import io.wanjuan.app.utils.sendToClip
 import io.wanjuan.app.utils.setHtml
 import io.wanjuan.app.utils.setMarkdown
@@ -651,46 +644,6 @@ class BookInfoActivity :
         updateDetailContentPanelHeight()
     }
 
-    inner class CustomWebViewClient : WebViewClient() {
-        private val jsStr = getInjectionString
-        override fun shouldOverrideUrlLoading(
-            view: WebView?,
-            request: WebResourceRequest?
-        ): Boolean {
-            request?.let {
-                val uri = it.url
-                return when (uri.scheme) {
-                    "http", "https" -> false
-                    "wanjuan", "yuedu" -> {
-                        startActivity<OnLineImportActivity> {
-                            data = uri
-                        }
-                        true
-                    }
-
-                    else -> {
-                        binding.root.longSnackbar(R.string.jump_to_another_app, R.string.confirm) {
-                            openUrl(uri)
-                        }
-                        true
-                    }
-                }
-            }
-            return true
-        }
-        override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
-            super.onPageStarted(view, url, favicon)
-            view?.evaluateJavascript(jsStr, null)
-        }
-        override fun onPageFinished(view: WebView?, url: String?) {
-            super.onPageFinished(view, url)
-            view?.post {
-                binding.tvIntroContainer.requestLayout()
-                updateDetailContentPanelHeight()
-            }
-        }
-    }
-
     private fun showBookIntro(book: Book) {
         introLoadingVisible = false
         introExpanded = false
@@ -709,7 +662,10 @@ class BookInfoActivity :
                 val pooledWebView = WebViewPool.acquire(this)
                 val webView = pooledWebView.realWebView
                 webView.onResume()
-                webView.webViewClient = CustomWebViewClient()
+                webView.webViewClient = IntroWebViewClient(binding.root) {
+                    binding.tvIntroContainer.requestLayout()
+                    updateDetailContentPanelHeight()
+                }
                 webView.addJavascriptInterface(WebCacheManager, nameCache)
                 viewModel.bookSource?.let {
                     webView.addJavascriptInterface(it as BaseSource, nameSource)

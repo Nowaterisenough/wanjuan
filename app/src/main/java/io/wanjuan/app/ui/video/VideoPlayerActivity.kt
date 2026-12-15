@@ -1,10 +1,10 @@
 package io.wanjuan.app.ui.video
 
+import io.wanjuan.app.ui.book.IntroWebViewClient
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
-import android.graphics.Bitmap
 import android.os.Build
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -13,9 +13,6 @@ import android.view.MenuItem
 import android.view.View
 import android.view.WindowManager
 import android.view.textclassifier.TextClassifier
-import android.webkit.WebResourceRequest
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import android.widget.LinearLayout
 import androidx.activity.addCallback
 import androidx.activity.viewModels
@@ -50,7 +47,6 @@ import io.wanjuan.app.help.exoplayer.ExoPlayerHelper
 import io.wanjuan.app.help.gsyVideo.VideoPlayer
 import io.wanjuan.app.help.webView.PooledWebView
 import io.wanjuan.app.help.webView.WebJsExtensions
-import io.wanjuan.app.help.webView.WebJsExtensions.Companion.getInjectionString
 import io.wanjuan.app.help.webView.WebJsExtensions.Companion.nameCache
 import io.wanjuan.app.help.webView.WebJsExtensions.Companion.nameJava
 import io.wanjuan.app.help.webView.WebJsExtensions.Companion.nameSource
@@ -64,7 +60,6 @@ import io.wanjuan.app.model.VideoPlay
 import io.wanjuan.app.service.VideoPlayService
 import io.wanjuan.app.ui.about.AppLogDialog
 import io.wanjuan.app.model.SourceCallBack
-import io.wanjuan.app.ui.association.OnLineImportActivity
 import io.wanjuan.app.ui.book.cache.AudioCacheTaskManager
 import io.wanjuan.app.ui.book.cache.CacheTaskStatus
 import io.wanjuan.app.ui.book.cache.CacheManageViewModel
@@ -83,10 +78,8 @@ import io.wanjuan.app.utils.applyNavigationBarMargin
 import io.wanjuan.app.utils.dpToPx
 import io.wanjuan.app.utils.gone
 import io.wanjuan.app.utils.invisible
-import io.wanjuan.app.utils.longSnackbar
 import io.wanjuan.app.utils.observeEvent
 import io.wanjuan.app.utils.observeEventSticky
-import io.wanjuan.app.utils.openUrl
 import io.wanjuan.app.utils.sendToClip
 import io.wanjuan.app.utils.setHtml
 import io.wanjuan.app.utils.setMarkdown
@@ -497,45 +490,6 @@ class VideoPlayerActivity : VMBaseActivity<ActivityVideoPlayerBinding, VideoPlay
         }
     }
 
-    inner class CustomWebViewClient : WebViewClient() {
-        private val jsStr = getInjectionString
-        override fun shouldOverrideUrlLoading(
-            view: WebView?,
-            request: WebResourceRequest?
-        ): Boolean {
-            request?.let {
-                val uri = it.url
-                return when (uri.scheme) {
-                    "http", "https" -> false
-                    "wanjuan", "yuedu" -> {
-                        startActivity<OnLineImportActivity> {
-                            data = uri
-                        }
-                        true
-                    }
-
-                    else -> {
-                        binding.root.longSnackbar(R.string.jump_to_another_app, R.string.confirm) {
-                            openUrl(uri)
-                        }
-                        true
-                    }
-                }
-            }
-            return true
-        }
-        override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
-            super.onPageStarted(view, url, favicon)
-            view?.evaluateJavascript(jsStr, null)
-        }
-        override fun onPageFinished(view: WebView?, url: String?) {
-            super.onPageFinished(view, url)
-            view?.post {
-                binding.tvIntroContainer.requestLayout()
-            }
-        }
-    }
-
     private fun showBookIntro(book: Book) {
         val intro = book.getDisplayIntro()
         if (intro?.startsWith("<useweb>") == true) {
@@ -549,7 +503,9 @@ class VideoPlayerActivity : VMBaseActivity<ActivityVideoPlayerBinding, VideoPlay
                 val pooledWebView = WebViewPool.acquire(this)
                 val webView = pooledWebView.realWebView
                 webView.onResume()
-                webView.webViewClient = CustomWebViewClient()
+                webView.webViewClient = IntroWebViewClient(binding.root) {
+                    binding.tvIntroContainer.requestLayout()
+                }
                 webView.addJavascriptInterface(WebCacheManager, nameCache)
                 VideoPlay.source?.let {
                     webView.addJavascriptInterface(it, nameSource)
