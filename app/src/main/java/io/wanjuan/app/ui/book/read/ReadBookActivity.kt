@@ -496,9 +496,7 @@ class ReadBookActivity : BaseReadBookActivity(),
                 }
             }
         }
-        menu.findItem(R.id.menu_login)?.isVisible =
-            onLine && ReadBook.bookSource != null
-        updateSourceActionMenuItem(menu.findItem(R.id.menu_login), ReadBook.bookSource)
+        menu.bindSourceAction(ReadBook.bookSource.takeIf { onLine })
         binding.readMenu.bindReaderActions(menu, ::showSourceToolChoices)
         lifecycleScope.launch {
             val show = ReadBook.inBookshelf && withContext(IO) {
@@ -512,19 +510,6 @@ class ReadBookActivity : BaseReadBookActivity(),
         }
     }
 
-    private fun updateSourceActionMenuItem(item: MenuItem?, source: BookSource?) {
-        val hasLoginUrl = !source?.loginUrl.isNullOrBlank()
-        item?.setIcon(
-            if (hasLoginUrl) R.drawable.ic_lucide_user else R.drawable.ic_lucide_link_2
-        )
-        item?.title = getString(
-            if (hasLoginUrl) R.string.login else R.string.open_in_app_webview
-        )
-    }
-
-    /**
-     * 鑿滃崟
-     */
     override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
             R.id.menu_read_search -> {

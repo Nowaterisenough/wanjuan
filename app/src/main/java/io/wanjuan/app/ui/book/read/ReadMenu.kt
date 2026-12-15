@@ -453,15 +453,7 @@ class ReadMenu @JvmOverloads constructor(
     }
 
     private fun updateTopBarLoginAction() = binding.run {
-        val source = ReadBook.bookSource
-        val hasLoginUrl = !source?.loginUrl.isNullOrBlank()
-        titleBar.menu.findItem(R.id.menu_login)?.run {
-            isVisible = !ReadBook.isLocalBook && source != null
-            setIcon(if (hasLoginUrl) R.drawable.ic_lucide_user else R.drawable.ic_lucide_link_2)
-            title = context.getString(
-                if (hasLoginUrl) R.string.login else R.string.open_in_app_webview
-            )
-        }
+        titleBar.menu.bindSourceAction(ReadBook.bookSource.takeUnless { ReadBook.isLocalBook })
         applyTopBarIconColor()
     }
 
@@ -551,14 +543,7 @@ class ReadMenu @JvmOverloads constructor(
         titleBarAddition.tvChapterUrl.setOnLongClickListener(chapterViewLongClickListener)
         //书源操作
         titleBarAddition.tvSourceAction.onClick {
-            val source = ReadBook.bookSource
-            val hasLoginUrl = !source?.loginUrl.isNullOrEmpty()
-            sourceMenu.menu.findItem(R.id.menu_login).apply {
-                isVisible = source != null
-                title = context.getString(
-                    if (hasLoginUrl) R.string.login else R.string.open_in_app_webview
-                )
-            }
+            val hasLoginUrl = sourceMenu.menu.bindSourceAction(ReadBook.bookSource)
             sourceMenu.menu.findItem(R.id.menu_chapter_pay).isVisible =
                 hasLoginUrl
                         && ReadBook.curTextChapter?.isVip == true
