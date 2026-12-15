@@ -10,4 +10,6 @@
     <string name="refresh_all_clear">Clear book cache and refresh</string>
     <string name="refresh_clear_warning">Clear the cache for %1$s? Only nearby chapters will reload automatically.</string>
     <string name="refresh_clear_range">chapter %1$d through the end (%2$d chapters)</string>
+    <string name="txt_select_book_rule">Chapter rule for this book</string>
+    <string name="txt_manage_global">Manage shared rules</string>
 </resources>

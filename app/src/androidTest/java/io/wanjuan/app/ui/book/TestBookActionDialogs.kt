@@ -1,5 +1,8 @@
 package io.wanjuan.app.ui.book
 
+import android.view.View
+import io.wanjuan.app.R
+import io.wanjuan.app.ui.book.toc.rule.TxtTocRuleDialog
 import io.wanjuan.app.constant.BookType
 import android.content.DialogInterface
 import android.view.ViewGroup
@@ -47,6 +50,19 @@ class TestBookActionDialogs {
                 activity.confirmBookCacheClear(listOf(local, online)) { results.add(true) }!!.cancel()
             }
             scenario.onActivity { assertEquals(listOf(true, false), results) }
+        }
+    }
+
+    @Test fun chapterRulePickerHasSeparateManagementAndCancelActions() {
+        ActivityScenario.launch(TxtTocRuleActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val dialog = TxtTocRuleDialog()
+                dialog.showNow(activity.supportFragmentManager, "book-rule-picker")
+                val root = dialog.requireView()
+                assertTrue(root.findViewById<View>(R.id.tv_manage_rules).hasOnClickListeners())
+                assertTrue(root.findViewById<View>(R.id.tv_ok).hasOnClickListeners())
+                root.findViewById<View>(R.id.tv_cancel).performClick()
+            }
         }
     }
 }

@@ -10,4 +10,6 @@
     <string name="refresh_all_clear">清除本书缓存并刷新</string>
     <string name="refresh_clear_warning">确定清除%1$s的缓存？仅会自动加载当前位置附近的章节，其他离线章节需重新下载。</string>
     <string name="refresh_clear_range">第 %1$d 章至书末，共 %2$d 章</string>
+    <string name="txt_select_book_rule">本书目录规则</string>
+    <string name="txt_manage_global">管理全局规则</string>
 </resources>
