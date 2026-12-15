@@ -37,6 +37,7 @@ class TestAppSettingsNavigation {
     @Test
     fun splitSectionsRetainExistingPreferencesAndDefaults() {
         val sections = mapOf(
+            "discovery_subscription" to "showDiscovery showRss",
             "library" to "defaultHomePage defaultToRead showAddToShelfAlert auto_refresh onlyUpdateRead preDownloadNum defaultBookTreeUri",
             "read" to "volumeKeyPage volumeKeyPageOnPlay keyPageOnLongPress customPageKey mouseWheelPage disableReturnKey pageTouchSlop pageTouchClick noAnimScrollPage selectText expandTextMenu contentSelectMenuConfig clickImgWay progressBarBehavior showBrightnessView showReadTitleAddition readBarStyleFollowPage readMenuAlpha replaceEnableDefault autoChangeSource",
             "media" to "mediaButtonOnExit readAloudByMediaButton ignoreAudioFocus showMangaUi imageRetainNum videoSetting",
@@ -50,6 +51,8 @@ class TestAppSettingsNavigation {
         val all = sections.keys.flatMap { options("config_$it") } + options("main")
         val defaults = all.associate { it.getAttribute("android:key") to it.getAttribute("android:defaultValue") }
         assertEquals(all.size, defaults.size)
+        assertEquals("true", defaults["showDiscovery"])
+        assertEquals("false", defaults["showRss"])
         assertEquals("auto", defaults["language"])
         assertEquals("bookshelf", defaults["defaultHomePage"])
         assertEquals("false", defaults["webService"])

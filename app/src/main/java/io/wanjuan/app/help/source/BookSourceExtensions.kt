@@ -1,16 +1,15 @@
 package io.wanjuan.app.help.source
 
 import androidx.annotation.Keep
+import androidx.collection.LruCache
 import com.script.rhino.RhinoScriptEngine
 import com.script.rhino.runScriptWithContext
 import io.wanjuan.app.constant.BookSourceType
 import io.wanjuan.app.constant.BookType
 import io.wanjuan.app.data.entities.BaseSource
 import io.wanjuan.app.data.entities.BookSource
-import io.wanjuan.app.data.entities.BookSourcePart
 import io.wanjuan.app.data.entities.rule.ExploreKind
 import io.wanjuan.app.help.JsExtensions
-import io.wanjuan.app.ui.main.explore.ExploreAdapter.Companion.exploreInfoMapList
 import io.wanjuan.app.utils.ACache
 import io.wanjuan.app.utils.GSON
 import io.wanjuan.app.utils.InfoMap
@@ -53,12 +52,16 @@ private fun BookSource.getExploreKindsKey(): String {
     )
 }
 
-private fun BookSourcePart.getExploreKindsKey(): String {
-    return getBookSource()!!.getExploreKindsKey()
-}
+// Category scripts, filters and book requests share one state per source.
+internal object ExploreInfoCache {
+    private val states = LruCache<String, InfoMap>(99)
 
-suspend fun BookSourcePart.exploreKinds(): List<ExploreKind> {
-    return getBookSource()!!.exploreKinds()
+    @Synchronized
+    operator fun get(sourceUrl: String): InfoMap =
+        states[sourceUrl] ?: InfoMap(sourceUrl).also { states.put(sourceUrl, it) }
+
+    @Synchronized
+    fun remove(sourceUrl: String) = states.remove(sourceUrl)
 }
 
 suspend fun BookSource.exploreKinds(): List<ExploreKind> {
@@ -76,11 +79,7 @@ suspend fun BookSource.exploreKinds(): List<ExploreKind> {
             kotlin.runCatching {
                 val ruleStr = when {
                     exploreUrl.startsWith("@js:", true) || exploreUrl.startsWith("<js>", true) -> {
-                        val state = synchronized(exploreInfoMapList) {
-                            exploreInfoMapList[bookSourceUrl] ?: InfoMap(bookSourceUrl).also {
-                                exploreInfoMapList.put(bookSourceUrl, it)
-                            }
-                        }
+                        val state = ExploreInfoCache[bookSourceUrl]
                         aCache.getAsString(exploreKindsKey)?.takeIf { it.isNotBlank() && state.hasPersisted() } ?: run {
                             val script = if (exploreUrl.startsWith("@js:", true)) exploreUrl.substring(4)
                                 else exploreUrl.substring(4, exploreUrl.lastIndexOf('<'))
@@ -156,14 +155,6 @@ internal class ExploreKindsJsExtensions(
 
     override fun getTag(): String? {
         return source.getTag()
-    }
-}
-
-suspend fun BookSourcePart.clearExploreKindsCache() {
-    withContext(Dispatchers.IO) {
-        val exploreKindsKey = getExploreKindsKey()
-        aCache.remove(exploreKindsKey)
-        exploreKindsMap.remove(exploreKindsKey)
     }
 }
 

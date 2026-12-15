@@ -8,20 +8,21 @@ import java.io.File
 class TestExploreFragmentLifecycle {
 
     @Test
-    fun modernDiscoveryReinitializesCurrentViewAfterRecreation() {
+    fun discoveryReinitializesCurrentViewAfterRecreation() {
         val source = repoFile("app/src/main/java/io/wanjuan/app/ui/main/explore/ExploreFragment.kt").readText()
         val onResume = source.substringAfter("override fun onResume()")
-            .substringBefore("override fun onPause()")
+            .substringBefore("private fun showDiscoverLoading()")
+        val onDestroy = source.substringAfter("override fun onDestroyView()")
 
-        assertTrue(onResume.contains("val needsViewInitialization"))
-        assertTrue(onResume.contains("!modernModeInitialized"))
-        assertTrue(onResume.contains("!oldModeInitialized"))
-        assertTrue(onResume.contains("|| needsViewInitialization"))
-        assertTrue(onResume.contains("applyDiscoveryMode(loadData = true)"))
+        assertTrue(onResume.contains("if (binding.rvDiscoverBooks.adapter != null) return"))
+        assertTrue(onResume.contains("initDiscoverRecycler()"))
+        assertTrue(onResume.contains("observeDiscoverSources()"))
+        assertTrue(onResume.contains("observeDiscoverBookshelf()"))
+        assertTrue(onDestroy.contains("binding.rvDiscoverBooks.adapter = null"))
     }
 
     @Test
-    fun modernDiscoveryShowsFriendlyRuleErrorsInsteadOfRawRhinoToast() {
+    fun discoveryShowsFriendlyRuleErrorsInsteadOfRawRhinoToast() {
         val source = repoFile("app/src/main/java/io/wanjuan/app/ui/main/explore/ExploreFragment.kt").readText()
         val urlScriptBlock = source.substringAfter("private fun executeDiscoverUrlScriptIfNeeded(")
             .substringBefore("private fun extractDiscoverUrlScript")
@@ -47,28 +48,26 @@ class TestExploreFragmentLifecycle {
     fun discoverySourcesUseSmartSortAndRecordUsage() {
         val viewModel = repoFile("app/src/main/java/io/wanjuan/app/ui/main/explore/ExploreViewModel.kt").readText()
         val fragment = repoFile("app/src/main/java/io/wanjuan/app/ui/main/explore/ExploreFragment.kt").readText()
-        val adapter = repoFile("app/src/main/java/io/wanjuan/app/ui/main/explore/ExploreAdapter.kt").readText()
 
         assertTrue(viewModel.contains("suspend fun sortDiscoverSources"))
         assertTrue(viewModel.contains("BookSourcePrioritySorter.sortByPriority(list)"))
         assertTrue(viewModel.contains("DiscoverSourceUseConfig.addUse"))
         assertTrue(fragment.contains("val sortedList = viewModel.sortDiscoverSources(list)"))
-        assertTrue(fragment.contains("val sortedList = viewModel.sortDiscoverSources(it)"))
+        assertTrue(fragment.contains("recordDiscoverSourceUse(it.bookSourceUrl)"))
+        assertTrue(fragment.contains("recordDiscoverSourceUse(selectedDiscoverSource?.bookSourceUrl)"))
         assertTrue(fragment.contains("recordDiscoverSourceUse(sourceUrl, increment = 2)"))
         assertTrue(fragment.contains("increment = 3"))
-        assertTrue(adapter.contains("fun recordSourceUse(source: BookSourcePart, increment: Int = 1)"))
-        assertTrue(adapter.contains("callBack.recordSourceUse(it)"))
     }
 
     @Test
-    fun modernDiscoveryFiltersNavigationItemsBeforeAppendingNextPage() {
+    fun discoveryFiltersNavigationItemsBeforeAppendingNextPage() {
         val source = repoFile("app/src/main/java/io/wanjuan/app/ui/main/explore/ExploreFragment.kt").readText()
         val loadBlock = source.substringAfter("private fun loadDiscoverBooks(reset: Boolean)")
-            .substringBefore("private fun initRecyclerView()")
+            .substringBefore("override fun onPause()")
         val filterBlock = source.substringAfter("private fun filterDiscoverBooksForAppend(")
             .substringBefore("private fun isDiscoverNavigationBook(")
         val navigationBlock = source.substringAfter("private fun isDiscoverNavigationBook(")
-            .substringBefore("private fun initRecyclerView()")
+            .substringBefore("override fun onPause()")
 
         assertTrue(source.contains("private fun filterDiscoverBooksForAppend(newBooks: List<SearchBook>): List<SearchBook>"))
         assertTrue(source.contains("private fun isDiscoverNavigationBook(book: SearchBook): Boolean"))
@@ -87,7 +86,7 @@ class TestExploreFragmentLifecycle {
     }
 
     @Test
-    fun modernDiscoveryRefreshesIncompleteGridRowWhenAppendingNextPage() {
+    fun discoveryRefreshesIncompleteGridRowWhenAppendingNextPage() {
         val source = repoFile("app/src/main/java/io/wanjuan/app/ui/main/explore/ExploreFragment.kt").readText()
         val appendBlock = source.substringAfter("private fun appendDiscoverBooks(")
             .substringBefore("private fun shouldRefreshDiscoverAppendForGrid")
@@ -100,12 +99,12 @@ class TestExploreFragmentLifecycle {
         assertTrue(appendBlock.contains("discoverBookAdapter.setItems(discoverBooks.toList())"))
         assertTrue(appendBlock.contains("restoreDiscoverScrollAnchor(anchor)"))
         assertTrue(appendBlock.contains("discoverBookAdapter.addItems(appendBooks)"))
-        assertTrue(refreshBlock.contains("normalizeDiscoverBookLayout(AppConfig.modernDiscoveryLayout) == DISCOVER_LAYOUT_GRID"))
-        assertTrue(refreshBlock.contains("oldBookCount % AppConfig.modernDiscoveryGridColumns != 0"))
+        assertTrue(refreshBlock.contains("normalizeDiscoverBookLayout(AppConfig.discoveryLayout) == DISCOVER_LAYOUT_GRID"))
+        assertTrue(refreshBlock.contains("oldBookCount % AppConfig.discoveryGridColumns != 0"))
     }
 
     @Test
-    fun modernDiscoveryPreloadsBeforeReachingAbsoluteBottom() {
+    fun discoveryPreloadsBeforeReachingAbsoluteBottom() {
         val source = repoFile("app/src/main/java/io/wanjuan/app/ui/main/explore/ExploreFragment.kt").readText()
         val scrollBlock = source.substringAfter("private fun initDiscoverRecycler()")
             .substringBefore("private fun bindDiscoverSourceSelector()")

@@ -2,6 +2,7 @@ package io.wanjuan.app
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.wanjuan.app.data.entities.rule.ContentRule
+import io.wanjuan.app.help.source.ExploreInfoCache
 import io.wanjuan.app.help.source.exploreKinds
 import io.wanjuan.app.help.source.clearExploreKindsCache
 import io.wanjuan.app.help.book.BookHelp
@@ -69,11 +70,12 @@ class TestSourceProtocolInstrumented {
             exploreUrl = "@js:infoMap.put('category','saved'); 'Category::/books'")
         try {
             assertEquals("Category", source.exploreKinds().single().title)
-            val map = io.wanjuan.app.ui.main.explore.ExploreAdapter.exploreInfoMapList
-            map.remove(source.bookSourceUrl)
+            assertEquals("saved", ExploreInfoCache[source.bookSourceUrl]["category"])
+            ExploreInfoCache.remove(source.bookSourceUrl)
             io.wanjuan.app.help.CacheManager.deleteMemory("infoMap_" + source.bookSourceUrl)
-            assertEquals("saved", io.wanjuan.app.utils.InfoMap(source.bookSourceUrl)["category"])
+            assertEquals("saved", ExploreInfoCache[source.bookSourceUrl]["category"])
         } finally {
+            ExploreInfoCache.remove(source.bookSourceUrl)
             source.clearExploreKindsCache()
             io.wanjuan.app.help.CacheManager.delete("infoMap_" + source.bookSourceUrl)
         }

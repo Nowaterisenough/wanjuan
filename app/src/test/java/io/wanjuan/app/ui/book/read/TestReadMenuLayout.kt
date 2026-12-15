@@ -240,7 +240,7 @@ class TestReadMenuLayout {
             .substringBefore("private fun buildDiscoverSettingItems()")
 
         assertTrue(updateButtonBlock.contains("val enabled = discoverSettingItems.isNotEmpty()"))
-        assertFalse(updateButtonBlock.contains("normalizeDiscoverBookLayout(AppConfig.modernDiscoveryLayout) == DISCOVER_LAYOUT_GRID"))
+        assertFalse(updateButtonBlock.contains("normalizeDiscoverBookLayout(AppConfig.discoveryLayout) == DISCOVER_LAYOUT_GRID"))
     }
 
     @Test
@@ -268,7 +268,6 @@ class TestReadMenuLayout {
     fun readerTopBarsUseLucideIconsAndSharedIconMetrics() {
         val bookReadMenu = parseXml(repoFile("app/src/main/res/menu/book_read.xml"))
         val bookMangaMenu = parseXml(repoFile("app/src/main/res/menu/book_manga.xml"))
-        val mainExploreMenu = parseXml(repoFile("app/src/main/res/menu/main_explore.xml"))
         val actionButton = parseXml(repoFile("app/src/main/res/layout/view_action_button.xml"))
         val titleBar = repoFile("app/src/main/java/io/wanjuan/app/ui/widget/TitleBar.kt").readText()
         val toolbarExtensions = repoFile("app/src/main/java/io/wanjuan/app/utils/ToolBarExtensions.kt").readText()
@@ -308,10 +307,6 @@ class TestReadMenuLayout {
         )
         assertEquals("@string/login", bookMangaMenu.elementById("menu_login").androidAttr("title"))
         assertEquals("always", bookMangaMenu.elementById("menu_login").appAttr("showAsAction"))
-        assertEquals(
-            "@drawable/ic_lucide_tags",
-            mainExploreMenu.elementById("menu_group").androidAttr("icon")
-        )
         assertEquals("@dimen/read_top_bar_button_size", actionButton.androidAttr("layout_width"))
         assertEquals("@dimen/read_top_bar_button_size", actionButton.androidAttr("layout_height"))
         assertEquals("@dimen/read_top_bar_icon_padding", actionButton.androidAttr("padding"))
@@ -333,7 +328,6 @@ class TestReadMenuLayout {
         assertTrue(mangaActivity.contains("R.string.open_in_app_webview"))
         assertTrue(mangaActivity.contains("R.id.menu_login -> {\n                showLogin()\n            }"))
         assertTrue(repoFile("app/src/main/res/drawable/ic_lucide_languages.xml").exists())
-        assertTrue(repoFile("app/src/main/res/drawable/ic_lucide_tags.xml").exists())
     }
 
     @Test
@@ -361,7 +355,7 @@ class TestReadMenuLayout {
         assertTrue(exploreFragment.contains("const val DISCOVER_LAYOUT_GRID = 1"))
         assertTrue(exploreFragment.contains("R.drawable.ic_lucide_layout_grid"))
         assertTrue(exploreFragment.contains("R.drawable.ic_lucide_layout_list"))
-        assertTrue(exploreFragment.contains("DISCOVER_LAYOUT_GRID -> GridLayoutManager(requireContext(), AppConfig.modernDiscoveryGridColumns)"))
+        assertTrue(exploreFragment.contains("DISCOVER_LAYOUT_GRID -> GridLayoutManager(requireContext(), AppConfig.discoveryGridColumns)"))
         assertFalse(exploreFragment.contains("DISCOVER_LAYOUT_COUNT = 3"))
     }
 
@@ -612,14 +606,14 @@ class TestReadMenuLayout {
         val defaultStrings = repoFile("app/src/main/res/values/strings.xml").readText()
         val zhStrings = repoFile("app/src/main/res/values-zh/strings.xml").readText()
 
-        assertTrue(preferKey.contains("const val modernDiscoveryGridColumns = \"modernDiscoveryGridColumns\""))
-        assertTrue(appConfig.contains("var modernDiscoveryGridColumns: Int"))
-        assertTrue(appConfig.contains("get() = appCtx.getPrefInt(PreferKey.modernDiscoveryGridColumns, 2).coerceIn(2, 7)"))
-        assertTrue(appConfig.contains("set(value) = appCtx.putPrefInt(PreferKey.modernDiscoveryGridColumns, value.coerceIn(2, 7))"))
+        assertTrue(preferKey.contains("const val discoveryGridColumns = \"modernDiscoveryGridColumns\""))
+        assertTrue(appConfig.contains("var discoveryGridColumns: Int"))
+        assertTrue(appConfig.contains("get() = appCtx.getPrefInt(PreferKey.discoveryGridColumns, 2).coerceIn(2, 7)"))
+        assertTrue(appConfig.contains("set(value) = appCtx.putPrefInt(PreferKey.discoveryGridColumns, value.coerceIn(2, 7))"))
         assertTrue(exploreFragment.contains("private const val DISCOVER_GRID_COLUMNS_MIN = 2"))
         assertTrue(exploreFragment.contains("private const val DISCOVER_GRID_COLUMNS_MAX = 7"))
         assertTrue(exploreFragment.contains("addDiscoverGridColumnsSeekBar"))
-        assertTrue(exploreFragment.contains("discoverBookAdapter.gridColumns = AppConfig.modernDiscoveryGridColumns"))
+        assertTrue(exploreFragment.contains("discoverBookAdapter.gridColumns = AppConfig.discoveryGridColumns"))
         assertTrue(exploreShowAdapter.contains("var gridColumns: Int = 2"))
         assertTrue(exploreShowAdapter.contains("val isCompact = gridColumns >= 3"))
         assertTrue(defaultStrings.contains("<string name=\"discover_grid_columns\">Items per row</string>"))

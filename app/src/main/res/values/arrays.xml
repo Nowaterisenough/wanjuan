@@ -176,26 +176,6 @@
 		<item>my</item>
 	</string-array>
 
-	<string-array name="discovery_page_mode_entries">
-		<item>@string/discovery_page_mode_modern</item>
-		<item>@string/discovery_page_mode_legacy</item>
-	</string-array>
-
-	<string-array name="discovery_page_mode_values">
-		<item>modern</item>
-		<item>legacy</item>
-	</string-array>
-
-	<string-array name="rss_page_mode_entries">
-		<item>@string/rss_page_mode_modern</item>
-		<item>@string/rss_page_mode_legacy</item>
-	</string-array>
-
-	<string-array name="page_mode_values">
-		<item>modern</item>
-		<item>legacy</item>
-	</string-array>
-
 	<string-array name="cover_collection_mode_entries">
 		<item>@string/cover_collection_mode_random</item>
 		<item>@string/cover_collection_mode_sequence</item>

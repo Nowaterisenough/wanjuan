@@ -3,31 +3,10 @@ package io.wanjuan.app.ui.main.rss
 import android.app.Application
 import com.script.rhino.runScriptWithContext
 import io.wanjuan.app.base.BaseViewModel
-import io.wanjuan.app.data.appDb
 import io.wanjuan.app.data.entities.RssSource
-import io.wanjuan.app.help.source.SourceHelp
 import io.wanjuan.app.utils.toastOnUi
 
 class RssViewModel(application: Application) : BaseViewModel(application) {
-
-    fun topSource(vararg sources: RssSource) {
-        execute { SourceHelp.moveRssSources(sources, toTop = true) }
-    }
-
-    fun bottomSource(vararg sources: RssSource) {
-        execute { SourceHelp.moveRssSources(sources, toTop = false) }
-    }
-
-    fun del(vararg rssSource: RssSource) {
-        execute { SourceHelp.deleteRssSources(rssSource.toList()) }
-    }
-
-    fun disable(rssSource: RssSource) {
-        execute {
-            rssSource.enabled = false
-            appDb.rssSourceDao.update(rssSource)
-        }
-    }
 
     fun getSingleUrl(rssSource: RssSource, onSuccess: (url: String) -> Unit) {
         execute {
@@ -63,7 +42,7 @@ class RssViewModel(application: Application) : BaseViewModel(application) {
             }
     }
 
-    fun  launchRssWithHtml(rssSource: RssSource, noStartHtml: () -> Unit, isStartHtml: (html: String) -> Unit) {
+    fun launchRssWithHtml(rssSource: RssSource, noStartHtml: () -> Unit, isStartHtml: (html: String) -> Unit) {
         execute {
             val startHtml = rssSource.startHtml ?: return@execute null
             return@execute when {

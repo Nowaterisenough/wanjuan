@@ -104,28 +104,6 @@ interface BookSourceDao {
     @Query("select * from book_sources_part where enabledExplore = 0 order by customOrder asc")
     fun flowDisabledExplore(): Flow<List<BookSourcePart>>
 
-    @Query(
-        """select * from book_sources_part 
-        where enabledExplore = 1 
-        and hasExploreUrl = 1 
-        and (bookSourceGroup like '%' || :key || '%' 
-            or bookSourceName like '%' || :key || '%') 
-        order by customOrder asc"""
-    )
-    fun flowExplore(key: String): Flow<List<BookSourcePart>>
-
-    @Query(
-        """select * from book_sources_part 
-        where enabledExplore = 1 
-        and hasExploreUrl = 1 
-        and (bookSourceGroup = :key
-            or bookSourceGroup like :key || ',%' 
-            or bookSourceGroup like  '%,' || :key
-            or bookSourceGroup like  '%,' || :key || ',%') 
-        order by customOrder asc"""
-    )
-    fun flowGroupExplore(key: String): Flow<List<BookSourcePart>>
-
     @Query("select distinct bookSourceGroup from book_sources where trim(bookSourceGroup) <> ''")
     fun flowGroupsUnProcessed(): Flow<List<String>>
 
@@ -134,15 +112,6 @@ interface BookSourceDao {
         where enabled = 1 and trim(bookSourceGroup) <> ''"""
     )
     fun flowEnabledGroupsUnProcessed(): Flow<List<String>>
-
-    @Query(
-        """select distinct bookSourceGroup from book_sources 
-        where enabledExplore = 1 
-        and trim(exploreUrl) <> '' 
-        and trim(bookSourceGroup) <> ''
-        order by customOrder"""
-    )
-    fun flowExploreGroupsUnProcessed(): Flow<List<String>>
 
     @Query(
         """select * from book_sources 
@@ -319,10 +288,6 @@ interface BookSourceDao {
         }
     }
 
-    fun upOrder(bookSource: BookSourcePart) {
-        upOrder(bookSource.bookSourceUrl, bookSource.customOrder)
-    }
-
     @Query(
         """update book_sources 
         set bookSourceGroup = :bookSourceGroup where bookSourceUrl = :bookSourceUrl"""
@@ -354,12 +319,6 @@ interface BookSourceDao {
 
     fun flowGroups(): Flow<List<String>> {
         return flowGroupsUnProcessed().map { list ->
-            dealGroups(list)
-        }.flowOn(IO)
-    }
-
-    fun flowExploreGroups(): Flow<List<String>> {
-        return flowExploreGroupsUnProcessed().map { list ->
             dealGroups(list)
         }.flowOn(IO)
     }

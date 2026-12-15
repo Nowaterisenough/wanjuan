@@ -50,8 +50,8 @@ class TestMainTopActionLayout {
     @Test
     fun discoverPageSearchOnlyUsesMainSearchButton() {
         val explore = parseXml(repoFile("app/src/main/res/layout/fragment_explore.xml"))
-        val titleBar = explore.elementById("title_bar")
-        assertEquals("", titleBar.appAttr("contentLayout"))
+        assertFalse(explore.hasElementById("title_bar"))
+        assertTrue(explore.hasElementById("rv_discover_books"))
         assertFalse(explore.hasElementById("btn_discover_source_search"))
 
         val mainActivity = repoFile("app/src/main/java/io/wanjuan/app/ui/main/MainActivity.kt").readText()
@@ -73,7 +73,7 @@ class TestMainTopActionLayout {
     }
 
     @Test
-    fun modernRssTopActionsMatchDiscoverButtonMetrics() {
+    fun rssTopActionsMatchDiscoverButtonMetrics() {
         val rss = parseXml(repoFile("app/src/main/res/layout/fragment_rss.xml"))
         listOf(
             "btn_rss_source_search",
@@ -89,22 +89,18 @@ class TestMainTopActionLayout {
     }
 
     @Test
-    fun mainRssMenuTopActionsUseLucideIcons() {
-        val menu = parseXml(repoFile("app/src/main/res/menu/main_rss.xml"))
-        val expectedIcons = mapOf(
-            "menu_read_record" to "@drawable/ic_lucide_chart_bar",
-            "menu_rss_star" to "@drawable/ic_lucide_star",
-            "menu_group" to "@drawable/ic_lucide_tags",
-            "menu_rss_config" to "@drawable/ic_lucide_settings"
-        )
-
-        expectedIcons.forEach { (id, icon) ->
-            assertEquals(icon, menu.elementById(id).androidAttr("icon"))
-        }
+    fun rssTabHostsWebAndArticleContentWithInlineActions() {
+        val rss = parseXml(repoFile("app/src/main/res/layout/fragment_rss.xml"))
+        assertFalse(rss.hasElementById("title_bar"))
+        assertFalse(rss.hasElementById("recycler_view"))
+        assertTrue(rss.hasElementById("rss_fragment_container"))
+        assertTrue(rss.hasElementById("rss_web_container"))
+        assertEquals("@drawable/ic_lucide_star", rss.elementById("btn_rss_source_star").androidAttr("src"))
+        assertEquals("@drawable/ic_lucide_refresh_cw", rss.elementById("btn_rss_source_refresh").androidAttr("src"))
     }
 
     @Test
-    fun modernRssSourceActionFallsBackToInAppWebViewForSourcesWithoutLoginUrl() {
+    fun rssSourceActionFallsBackToInAppWebViewForSourcesWithoutLoginUrl() {
         val rssFragment =
             repoFile("app/src/main/java/io/wanjuan/app/ui/main/rss/RssFragment.kt").readText()
         val selectSourceBlock = rssFragment
@@ -115,7 +111,7 @@ class TestMainTopActionLayout {
             .substringBefore("private fun selectSource(")
         val openActionBlock = rssFragment
             .substringAfter("private fun openSelectedRssSourceAction(")
-            .substringBefore("override fun openRss(")
+            .substringBefore("fun gotoTop()")
 
         assertFalse(
             selectSourceBlock.contains(

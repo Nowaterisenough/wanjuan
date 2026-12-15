@@ -68,7 +68,7 @@ class RssArticlesFragment() : VMBaseFragment<RssArticlesViewModel>(R.layout.frag
     override val isGridLayout: Boolean
         get() = activityViewModel.articleStyle == 2
     private var fullRefresh = true
-    private val embeddedInModernRss: Boolean
+    private val embeddedInRssTab: Boolean
         get() = parentFragment is io.wanjuan.app.ui.main.rss.RssFragment
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
@@ -79,7 +79,7 @@ class RssArticlesFragment() : VMBaseFragment<RssArticlesViewModel>(R.layout.frag
 
     private fun initView() = binding.run {
         refreshLayout.setColorSchemeColors(accentColor)
-        if (embeddedInModernRss) {
+        if (embeddedInRssTab) {
             refreshLayout.isEnabled = false
         }
         recyclerView.setEdgeEffectColor(primaryColor)
@@ -150,14 +150,14 @@ class RssArticlesFragment() : VMBaseFragment<RssArticlesViewModel>(R.layout.frag
         })
         if (isPreload) {
             refreshLayout.post {
-                refreshLayout.isRefreshing = !embeddedInModernRss
+                refreshLayout.isRefreshing = !embeddedInRssTab
                 loadArticles()
             }
             return@run
         }
         viewLifecycleOwner.lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                refreshLayout.isRefreshing = !embeddedInModernRss
+                refreshLayout.isRefreshing = !embeddedInRssTab
                 loadArticles()
                 this@launch.cancel()
             }

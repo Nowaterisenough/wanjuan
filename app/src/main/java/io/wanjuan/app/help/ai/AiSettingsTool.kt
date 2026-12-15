@@ -1,7 +1,6 @@
 package io.wanjuan.app.help.ai
 
 import io.wanjuan.app.constant.PreferKey
-import io.wanjuan.app.help.config.AppConfig
 import io.wanjuan.app.utils.getPrefBoolean
 import io.wanjuan.app.utils.getPrefInt
 import io.wanjuan.app.utils.getPrefString
@@ -30,8 +29,6 @@ object AiSettingsTool {
         SettingDef(PreferKey.themeMode, "int", min = 0, max = 3),
         SettingDef(PreferKey.showDiscovery, "boolean"),
         SettingDef(PreferKey.showRss, "boolean"),
-        SettingDef(PreferKey.modernDiscoveryPage, "boolean"),
-        SettingDef(PreferKey.modernRssPage, "boolean"),
         SettingDef(PreferKey.mergeDiscoveryRss, "boolean"),
         SettingDef(PreferKey.defaultHomePage, "string", values = setOf("bookshelf", "explore", "rss", "my")),
         SettingDef(PreferKey.aiAssistantEnabled, "boolean"),
@@ -246,14 +243,9 @@ object AiSettingsTool {
 
     private fun categoryKeys(category: String): List<String> {
         return when (category) {
-            "discovery" -> listOf(
-                PreferKey.showDiscovery,
-                PreferKey.modernDiscoveryPage
-            )
-
+            "discovery" -> listOf(PreferKey.showDiscovery)
             "subscription" -> listOf(
                 PreferKey.showRss,
-                PreferKey.modernRssPage,
                 PreferKey.mergeDiscoveryRss
             )
 

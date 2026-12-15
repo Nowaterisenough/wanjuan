@@ -13,6 +13,7 @@ import androidx.preference.Preference
 import com.jeremyliao.liveeventbus.LiveEventBus
 import io.wanjuan.app.R
 import io.wanjuan.app.base.BaseActivity
+import io.wanjuan.app.constant.EventBus
 import io.wanjuan.app.constant.PreferKey
 import io.wanjuan.app.databinding.DialogEditCodeBinding
 import io.wanjuan.app.databinding.DialogEditTextBinding
@@ -182,6 +183,8 @@ class OtherConfigFragment : SettingsPreferenceFragment(),
 
     override fun onSharedPreferenceChanged(sharedPreferences: SharedPreferences?, key: String?) {
         when (key) {
+            PreferKey.showDiscovery, PreferKey.showRss -> postEvent(EventBus.NOTIFY_MAIN, true)
+
             PreferKey.cronet -> if (AppConfig.isCronet) Cronet.preDownload()
 
             PreferKey.preDownloadNum -> {

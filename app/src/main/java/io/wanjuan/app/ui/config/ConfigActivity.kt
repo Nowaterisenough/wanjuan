@@ -36,16 +36,12 @@ class ConfigActivity : VMBaseActivity<ActivityConfigBinding, ConfigViewModel>() 
                 replaceFragment(configTag, ReaderAdvancedSettingsFragment::class.java)
             }
             ConfigTag.LIBRARY_CONFIG, ConfigTag.MEDIA_CONFIG, ConfigTag.NETWORK_CONFIG,
-            ConfigTag.OTHER_CONFIG -> replaceFragment(configTag, OtherConfigFragment::class.java)
+            ConfigTag.DISCOVERY_SUBSCRIPTION_CONFIG, ConfigTag.OTHER_CONFIG -> replaceFragment(configTag, OtherConfigFragment::class.java)
             ConfigTag.THEME_CONFIG -> replaceFragment(configTag, ThemeConfigFragment::class.java)
             ConfigTag.SYNC_CONFIG -> replaceFragment(configTag, SyncConfigFragment::class.java)
             ConfigTag.AI_CONFIG -> replaceFragment(configTag, AiConfigFragment::class.java)
             ConfigTag.COVER_CONFIG -> replaceFragment(configTag, CoverConfigFragment::class.java)
             ConfigTag.WELCOME_CONFIG -> replaceFragment(configTag, WelcomeConfigFragment::class.java)
-            ConfigTag.DISCOVERY_CONFIG,
-            ConfigTag.SUBSCRIPTION_CONFIG,
-            ConfigTag.DISCOVERY_SUBSCRIPTION_CONFIG ->
-                replaceFragment(configTag, DiscoverySubscriptionConfigFragment::class.java)
             else -> finish()
         }
     }

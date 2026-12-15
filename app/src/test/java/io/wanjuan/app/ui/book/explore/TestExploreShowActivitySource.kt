@@ -24,7 +24,7 @@ class TestExploreShowActivitySource {
     }
 
     @Test
-    fun modernDiscoverNextPageAppendKeepsScrollAnchorByAvoidingFullListReset() {
+    fun discoverNextPageAppendKeepsScrollAnchorByAvoidingFullListReset() {
         val fragment = repoFile("app/src/main/java/io/wanjuan/app/ui/main/explore/ExploreFragment.kt").readText()
         val loadBody = fragment.substringAfter("private fun loadDiscoverBooks(reset: Boolean)")
             .substringBefore("override fun onPause")

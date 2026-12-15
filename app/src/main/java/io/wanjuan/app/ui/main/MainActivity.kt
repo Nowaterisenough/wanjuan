@@ -70,7 +70,6 @@ import io.wanjuan.app.ui.about.CrashLogsDialog
 import io.wanjuan.app.ui.about.ReadRecordActivity
 import io.wanjuan.app.ui.about.ReadRecordWidgetStore
 import io.wanjuan.app.ui.about.loadReadRecordAvatar
-import io.wanjuan.app.ui.about.loadReadRecordCover
 import io.wanjuan.app.ui.association.ImportBookSourceDialog
 import io.wanjuan.app.ui.association.ImportReplaceRuleDialog
 import io.wanjuan.app.ui.association.ImportRssSourceDialog
@@ -308,7 +307,7 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
                     exploreReselected = System.currentTimeMillis()
                 } else {
                     when (resolveDiscoveryNavTarget()) {
-                        idExplore -> (fragmentMap[idExplore] as? ExploreFragment)?.compressExplore()
+                        idExplore -> (fragmentMap[idExplore] as? ExploreFragment)?.gotoTop()
                         idRss -> (fragmentMap[idRss] as? RssFragment)?.gotoTop()
                     }
                 }

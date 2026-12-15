@@ -318,12 +318,6 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
     val showDiscovery: Boolean
         get() = appCtx.getPrefBoolean(PreferKey.showDiscovery, true)
 
-    val modernDiscoveryPage: Boolean
-        get() = appCtx.getPrefBoolean(PreferKey.modernDiscoveryPage, true)
-
-    val modernRssPage: Boolean
-        get() = appCtx.getPrefBoolean(PreferKey.modernRssPage, true)
-
     val mergeDiscoveryRss: Boolean
         get() = appCtx.getPrefBoolean(PreferKey.mergeDiscoveryRss, false)
 
@@ -331,31 +325,31 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
         get() = appCtx.getPrefString(PreferKey.mergedDiscoveryRssTarget, "explore") ?: "explore"
         set(value) = appCtx.putPrefString(PreferKey.mergedDiscoveryRssTarget, value)
 
-    var modernDiscoverySourceUrl: String?
-        get() = appCtx.getPrefString(PreferKey.modernDiscoverySourceUrl)
+    var discoverySourceUrl: String?
+        get() = appCtx.getPrefString(PreferKey.discoverySourceUrl)
         set(value) {
             if (value.isNullOrBlank()) {
-                appCtx.removePref(PreferKey.modernDiscoverySourceUrl)
+                appCtx.removePref(PreferKey.discoverySourceUrl)
             } else {
-                appCtx.putPrefString(PreferKey.modernDiscoverySourceUrl, value)
+                appCtx.putPrefString(PreferKey.discoverySourceUrl, value)
             }
         }
 
-    var modernDiscoveryLayout: Int
-        get() = appCtx.getPrefInt(PreferKey.modernDiscoveryLayout, 0).coerceIn(0, 2)
-        set(value) = appCtx.putPrefInt(PreferKey.modernDiscoveryLayout, value.coerceIn(0, 2))
+    var discoveryLayout: Int
+        get() = appCtx.getPrefInt(PreferKey.discoveryLayout, 0).coerceIn(0, 2)
+        set(value) = appCtx.putPrefInt(PreferKey.discoveryLayout, value.coerceIn(0, 2))
 
-    var modernDiscoveryGridColumns: Int
-        get() = appCtx.getPrefInt(PreferKey.modernDiscoveryGridColumns, 2).coerceIn(2, 7)
-        set(value) = appCtx.putPrefInt(PreferKey.modernDiscoveryGridColumns, value.coerceIn(2, 7))
+    var discoveryGridColumns: Int
+        get() = appCtx.getPrefInt(PreferKey.discoveryGridColumns, 2).coerceIn(2, 7)
+        set(value) = appCtx.putPrefInt(PreferKey.discoveryGridColumns, value.coerceIn(2, 7))
 
-    var modernRssSourceUrl: String?
-        get() = appCtx.getPrefString(PreferKey.modernRssSourceUrl)
+    var rssSourceUrl: String?
+        get() = appCtx.getPrefString(PreferKey.rssSourceUrl)
         set(value) {
             if (value.isNullOrBlank()) {
-                appCtx.removePref(PreferKey.modernRssSourceUrl)
+                appCtx.removePref(PreferKey.rssSourceUrl)
             } else {
-                appCtx.putPrefString(PreferKey.modernRssSourceUrl, value)
+                appCtx.putPrefString(PreferKey.rssSourceUrl, value)
             }
         }
 

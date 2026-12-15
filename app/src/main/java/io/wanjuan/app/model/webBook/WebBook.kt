@@ -14,13 +14,13 @@ import io.wanjuan.app.help.http.StrResponse
 import io.wanjuan.app.help.source.SourceResponseGuard
 import io.wanjuan.app.help.source.SourceVerificationHelp
 import io.wanjuan.app.help.source.getBookType
+import io.wanjuan.app.help.source.ExploreInfoCache
 import io.wanjuan.app.model.Debug
 import io.wanjuan.app.model.analyzeRule.AnalyzeRule
 import io.wanjuan.app.model.analyzeRule.AnalyzeRule.Companion.setCoroutineContext
 import io.wanjuan.app.model.jsSource.JsSourceBook
 import io.wanjuan.app.model.analyzeRule.AnalyzeUrl
 import io.wanjuan.app.model.analyzeRule.RuleData
-import io.wanjuan.app.ui.main.explore.ExploreAdapter.Companion.exploreInfoMapList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
@@ -119,11 +119,6 @@ object WebBook {
         if (!bookSource.mainJs.isNullOrBlank()) return JsSourceBook.exploreAwait(bookSource, url, page)
         val ruleData = RuleData()
         val sourceUrl = bookSource.bookSourceUrl
-        val exploreInfoMap = synchronized(exploreInfoMapList) {
-            exploreInfoMapList[sourceUrl] ?: io.wanjuan.app.utils.InfoMap(sourceUrl).also {
-                exploreInfoMapList.put(sourceUrl, it)
-            }
-        }
         val analyzeUrl = AnalyzeUrl(
             mUrl = url,
             page = page,
@@ -131,7 +126,7 @@ object WebBook {
             source = bookSource,
             ruleData = ruleData,
             coroutineContext = currentCoroutineContext(),
-            infoMap = exploreInfoMap
+            infoMap = ExploreInfoCache[sourceUrl]
         )
         val res = requestContent(bookSource, analyzeUrl)
         return BookList.analyzeBookList(

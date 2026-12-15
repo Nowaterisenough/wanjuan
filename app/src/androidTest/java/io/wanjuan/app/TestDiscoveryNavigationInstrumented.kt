@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.View
 import android.view.ViewGroup
+import android.webkit.WebView
 import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -12,6 +13,7 @@ import com.google.android.material.bottomnavigation.BottomNavigationView
 import io.wanjuan.app.constant.PreferKey
 import io.wanjuan.app.data.appDb
 import io.wanjuan.app.data.entities.BookSource
+import io.wanjuan.app.data.entities.RssSource
 import io.wanjuan.app.data.entities.rule.ExploreKind
 import io.wanjuan.app.data.entities.rule.ExploreRule
 import io.wanjuan.app.data.entities.rule.FlexChildStyle
@@ -24,6 +26,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 import java.net.ServerSocket
+import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.concurrent.thread
 
@@ -32,9 +35,7 @@ class TestDiscoveryNavigationInstrumented {
     @Test
     fun nestedCategoriesAndScriptUrlsLoadTheSelectedList() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val preferences = context.defaultSharedPreferences
-        val previousMode = preferences.all[PreferKey.modernDiscoveryPage] as? Boolean
-        val previousSource = AppConfig.modernDiscoverySourceUrl
+        val previousSource = AppConfig.discoverySourceUrl
         val requests = CopyOnWriteArrayList<String>()
         val server = ServerSocket(0)
         val origin = "http://127.0.0.1:${server.localPort}"
@@ -67,8 +68,7 @@ class TestDiscoveryNavigationInstrumented {
         var scenario: ActivityScenario<MainActivity>? = null
         try {
             appDb.bookSourceDao.insert(source)
-            preferences.edit().putBoolean(PreferKey.modernDiscoveryPage, true).commit()
-            AppConfig.modernDiscoverySourceUrl = origin
+            AppConfig.discoverySourceUrl = origin
             scenario = ActivityScenario.launch(MainActivity::class.java)
             scenario.onActivity {
                 it.findViewById<BottomNavigationView>(R.id.bottom_navigation_view).selectedItemId = R.id.menu_discovery
@@ -94,16 +94,54 @@ class TestDiscoveryNavigationInstrumented {
             assertTrue(requests.isNotEmpty())
         } finally {
             scenario?.close()
-            AppConfig.modernDiscoverySourceUrl = previousSource
-            preferences.edit().apply {
-                if (previousMode == null) remove(PreferKey.modernDiscoveryPage)
-                else putBoolean(PreferKey.modernDiscoveryPage, previousMode)
-            }.commit()
+            AppConfig.discoverySourceUrl = previousSource
             appDb.bookSourceDao.delete(origin)
             val books = appDb.searchBookDao.getByBookUrls(requests.map { "$origin/book$it" })
             appDb.searchBookDao.delete(*books.toTypedArray())
             server.close()
             worker.join(1000)
+        }
+    }
+
+    @Test
+    fun subscriptionTabRestoresWebContentAndSourceActions() {
+        val prefs = InstrumentationRegistry.getInstrumentation().targetContext.defaultSharedPreferences
+        val previous = prefs.all
+        val source = RssSource(
+            sourceUrl = "https://fixture.invalid/${UUID.randomUUID()}",
+            sourceName = "订阅测试",
+            startHtml = "<html><head><title>Local feed</title></head><body>Content</body></html>"
+        )
+        var scenario: ActivityScenario<MainActivity>? = null
+        try {
+            appDb.rssSourceDao.insert(source)
+            prefs.edit().putBoolean(PreferKey.showRss, true)
+                .putBoolean(PreferKey.mergeDiscoveryRss, false).commit()
+            AppConfig.rssSourceUrl = source.sourceUrl
+            scenario = ActivityScenario.launch(MainActivity::class.java)
+            repeat(2) { iteration ->
+                if (iteration == 1) scenario.recreate()
+                scenario.onActivity {
+                    it.findViewById<BottomNavigationView>(R.id.bottom_navigation_view).selectedItemId = R.id.menu_rss
+                }
+                await(scenario) { root ->
+                    texts(root.findViewById(R.id.tv_rss_source_select)) == listOf(source.sourceName) &&
+                        root.findViewById<View>(R.id.btn_rss_source_star).isShown &&
+                        root.findViewById<View>(R.id.btn_rss_source_refresh).isShown &&
+                        views(root.findViewById(R.id.rss_web_container))
+                            .filterIsInstance<WebView>().any { it.isShown && it.title == "Local feed" }
+                }
+            }
+        } finally {
+            scenario?.close()
+            appDb.rssSourceDao.delete(source)
+            prefs.edit().apply {
+                for (key in listOf(PreferKey.showRss, PreferKey.mergeDiscoveryRss)) {
+                    val value = previous[key] as? Boolean
+                    if (value == null) remove(key) else putBoolean(key, value)
+                }
+                putString(PreferKey.rssSourceUrl, previous[PreferKey.rssSourceUrl] as? String)
+            }.commit()
         }
     }
 
@@ -121,7 +159,7 @@ class TestDiscoveryNavigationInstrumented {
             if (ready) return
             Thread.sleep(50)
         }
-        throw AssertionError("Discovery UI did not reach the expected state")
+        throw AssertionError("Source tab did not reach the expected state")
     }
 
     private fun texts(view: View?): List<String> = views(view).filterIsInstance<TextView>()
