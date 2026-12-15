@@ -19,6 +19,7 @@ import androidx.core.content.ContextCompat
 import io.wanjuan.app.R
 import io.wanjuan.app.lib.theme.UiCorner
 import io.wanjuan.app.lib.theme.accentColor
+import io.wanjuan.app.lib.theme.secondaryTextColor
 import io.wanjuan.app.utils.ColorUtils
 import io.wanjuan.app.utils.dpToPx
 
@@ -27,6 +28,7 @@ object ModernActionPopup {
     data class Action(
         val title: String,
         val checked: Boolean = false,
+        val section: String? = null,
         val invoke: () -> Unit
     )
 
@@ -62,6 +64,7 @@ object ModernActionPopup {
         @MenuRes menuRes: Int,
         previousPopup: PopupWindow? = null,
         prepare: (Menu.() -> Unit)? = null,
+        sections: Map<Int, Int> = emptyMap(),
         onClick: (MenuItem) -> Boolean
     ): PopupWindow? {
         val popupMenu = PopupMenu(anchor.context, anchor)
@@ -71,7 +74,8 @@ object ModernActionPopup {
         for (index in 0 until popupMenu.menu.size()) {
             val item = popupMenu.menu.getItem(index)
             if (item.isVisible) {
-                actions.add(Action(item.title.toString(), checked = item.isChecked) { onClick(item) })
+                actions.add(Action(item.title.toString(), checked = item.isChecked,
+                    section = sections[item.groupId]?.let { anchor.context.getString(it) }) { onClick(item) })
             }
         }
         return show(anchor, actions, previousPopup)
@@ -87,7 +91,18 @@ object ModernActionPopup {
             orientation = LinearLayout.VERTICAL
             background = ColorDrawable(Color.TRANSPARENT)
             setPadding(6.dpToPx(), 6.dpToPx(), 6.dpToPx(), 6.dpToPx())
+            var lastSection: String? = null
             actions.forEach { action ->
+                if (action.section != null && action.section != lastSection) {
+                    lastSection = action.section
+                    addView(TextView(context).apply {
+                        text = action.section
+                        textSize = 12f
+                        setTextColor(context.secondaryTextColor)
+                        setPadding(16.dpToPx(), 8.dpToPx(), 16.dpToPx(), 2.dpToPx())
+                        androidx.core.view.ViewCompat.setAccessibilityHeading(this, true)
+                    })
+                }
                 addView(createItem(context, action, textColor, dismiss))
             }
         }

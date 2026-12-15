@@ -79,30 +79,11 @@ interface BookSourceDao {
     @Query("select * from book_sources_part where enabled = 1 order by customOrder asc")
     fun flowEnabled(): Flow<List<BookSourcePart>>
 
-    @Query("select * from book_sources_part where enabled = 0 order by customOrder asc")
-    fun flowDisabled(): Flow<List<BookSourcePart>>
-
     @Query(
         """select * from book_sources_part 
         where enabledExplore = 1 and hasExploreUrl = 1 order by customOrder asc"""
     )
     fun flowExplore(): Flow<List<BookSourcePart>>
-
-    @Query("select * from book_sources_part where hasLoginUrl = 1 order by customOrder asc")
-    fun flowLogin(): Flow<List<BookSourcePart>>
-
-    @Query(
-        """select * from book_sources_part 
-        where bookSourceGroup is null or bookSourceGroup = '' or bookSourceGroup like '%未分组%'
-        order by customOrder asc"""
-    )
-    fun flowNoGroup(): Flow<List<BookSourcePart>>
-
-    @Query("select * from book_sources_part where enabledExplore = 1 order by customOrder asc")
-    fun flowEnabledExplore(): Flow<List<BookSourcePart>>
-
-    @Query("select * from book_sources_part where enabledExplore = 0 order by customOrder asc")
-    fun flowDisabledExplore(): Flow<List<BookSourcePart>>
 
     @Query("select distinct bookSourceGroup from book_sources where trim(bookSourceGroup) <> ''")
     fun flowGroupsUnProcessed(): Flow<List<String>>

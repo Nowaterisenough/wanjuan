@@ -4,76 +4,84 @@
     xmlns:tools="http://schemas.android.com/tools"
     tools:ignore="AlwaysShowAction">
 
-    <item
-        android:id="@+id/menu_update_toc"
-        android:icon="@drawable/ic_refresh_black_24dp"
-        android:title="@string/update_toc"
-        app:showAsAction="never" />
+    <group android:id="@+id/settings_add_books">
+        <item
+            android:id="@+id/menu_add_local"
+            android:icon="@drawable/ic_add"
+            android:title="@string/book_local"
+            app:showAsAction="never" />
 
-    <item
-        android:id="@+id/menu_add_local"
-        android:icon="@drawable/ic_add"
-        android:title="@string/book_local"
-        app:showAsAction="never" />
+        <item
+            android:id="@+id/menu_remote"
+            android:icon="@drawable/ic_add"
+            android:title="@string/add_remote_book"
+            app:showAsAction="never" />
 
-    <item
-        android:id="@+id/menu_remote"
-        android:icon="@drawable/ic_add"
-        android:title="@string/add_remote_book"
-        app:showAsAction="never" />
+        <item
+            android:id="@+id/menu_add_url"
+            android:icon="@drawable/ic_add_online"
+            android:title="@string/add_url"
+            app:showAsAction="never" />
+    </group>
 
-    <item
-        android:id="@+id/menu_add_url"
-        android:icon="@drawable/ic_add_online"
-        android:title="@string/add_url"
-        app:showAsAction="never" />
+    <group android:id="@+id/settings_organize_books">
+        <item
+            android:id="@+id/menu_bookshelf_manage"
+            android:icon="@drawable/ic_arrange"
+            android:title="@string/bookshelf_management"
+            app:showAsAction="never" />
 
-    <item
-        android:id="@+id/menu_bookshelf_manage"
-        android:icon="@drawable/ic_arrange"
-        android:title="@string/bookshelf_management"
-        app:showAsAction="never" />
+        <item
+            android:id="@+id/menu_group_manage"
+            android:icon="@drawable/ic_groups"
+            android:title="@string/group_manage"
+            app:showAsAction="never" />
 
-    <item
-        android:id="@+id/menu_download"
-        android:icon="@drawable/ic_download_line"
-        android:title="@string/cache_export"
-        app:showAsAction="never" />
+        <item
+            android:id="@+id/menu_book_tag_manage"
+            android:icon="@drawable/ic_groups"
+            android:title="@string/bookshelf_tag_manage"
+            app:showAsAction="never" />
 
-    <item
-        android:id="@+id/menu_group_manage"
-        android:icon="@drawable/ic_groups"
-        android:title="@string/group_manage"
-        app:showAsAction="never" />
+        <item
+            android:id="@+id/menu_bookshelf_layout"
+            android:icon="@drawable/ic_view_quilt"
+            android:title="@string/bookshelf_layout"
+            app:showAsAction="never" />
+    </group>
 
-    <item
-        android:id="@+id/menu_book_tag_manage"
-        android:icon="@drawable/ic_groups"
-        android:title="@string/bookshelf_tag_manage"
-        app:showAsAction="never" />
+    <group android:id="@+id/settings_shelf_download">
+        <item
+            android:id="@+id/menu_update_toc"
+            android:icon="@drawable/ic_refresh_black_24dp"
+            android:title="@string/update_toc"
+            app:showAsAction="never" />
 
-    <item
-        android:id="@+id/menu_bookshelf_layout"
-        android:icon="@drawable/ic_view_quilt"
-        android:title="@string/bookshelf_layout"
-        app:showAsAction="never" />
+        <item
+            android:id="@+id/menu_download"
+            android:icon="@drawable/ic_download_line"
+            android:title="@string/settings_batch_download"
+            app:showAsAction="never" />
+    </group>
 
-    <item
-        android:id="@+id/menu_export_bookshelf"
-        android:icon="@drawable/ic_export"
-        android:title="@string/export_bookshelf"
-        app:showAsAction="never" />
+    <group android:id="@+id/settings_lists_logs">
+        <item
+            android:id="@+id/menu_import_bookshelf"
+            android:icon="@drawable/ic_import"
+            android:title="@string/import_bookshelf"
+            app:showAsAction="never" />
 
-    <item
-        android:id="@+id/menu_import_bookshelf"
-        android:icon="@drawable/ic_import"
-        android:title="@string/import_bookshelf"
-        app:showAsAction="never" />
+        <item
+            android:id="@+id/menu_export_bookshelf"
+            android:icon="@drawable/ic_export"
+            android:title="@string/export_bookshelf"
+            app:showAsAction="never" />
 
-    <item
-        android:id="@+id/menu_log"
-        android:icon="@drawable/ic_cfg_about"
-        android:title="@string/log"
-        app:showAsAction="never" />
+        <item
+            android:id="@+id/menu_log"
+            android:icon="@drawable/ic_cfg_about"
+            android:title="@string/log"
+            app:showAsAction="never" />
+    </group>
 
 </menu>

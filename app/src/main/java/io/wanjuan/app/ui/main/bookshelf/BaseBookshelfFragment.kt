@@ -241,7 +241,13 @@ abstract class BaseBookshelfFragment(layoutId: Int) : VMBaseFragment<BookshelfVi
         modernMenuPopup = ModernActionPopup.showFromMenu(
             anchor,
             R.menu.main_bookshelf,
-            modernMenuPopup
+            modernMenuPopup,
+            sections = mapOf(
+                R.id.settings_add_books to R.string.settings_add_books,
+                R.id.settings_organize_books to R.string.settings_organize_books,
+                R.id.settings_shelf_download to R.string.settings_shelf_download,
+                R.id.settings_lists_logs to R.string.settings_lists_logs
+            )
         ) {
             onCompatOptionsItemSelected(it)
             true

@@ -59,83 +59,19 @@
 
             </group>
 
-        </menu>
-
-    </item>
-
-    <item
-        android:id="@+id/menu_group"
-        android:icon="@drawable/ic_groups"
-        android:title="@string/menu_action_group"
-        app:showAsAction="always"
-        tools:ignore="AlwaysShowAction">
-
-        <menu>
-
             <item
-                android:id="@+id/menu_group_manage"
-                android:title="@string/group_manage" />
-
-            <item
-                android:id="@+id/menu_enabled_group"
-                android:title="@string/enabled" />
-
-            <item
-                android:id="@+id/menu_disabled_group"
-                android:title="@string/disabled" />
-
-            <item
-                android:id="@+id/menu_group_login"
-                android:title="@string/need_login" />
-
-            <item
-                android:id="@+id/menu_group_null"
-                android:title="@string/no_group" />
-
-            <item
-                android:id="@+id/menu_enabled_explore_group"
-                android:title="@string/enabled_explore" />
-
-            <item
-                android:id="@+id/menu_disabled_explore_group"
-                android:title="@string/disabled_explore" />
-
-            <group android:id="@+id/source_group">
-
-            </group>
+                android:id="@+id/menu_group_sources_by_domain"
+                android:checkable="true"
+                android:title="@string/group_sources_by_domain"
+                app:showAsAction="never" />
 
         </menu>
 
     </item>
 
     <item
-        android:id="@+id/menu_add_book_source"
-        android:icon="@drawable/ic_add"
-        android:title="@string/add_book_source"
-        app:showAsAction="never" />
-
-    <item
-        android:id="@+id/menu_import_local"
-        android:icon="@drawable/ic_import"
-        android:title="@string/import_local"
-        app:showAsAction="never" />
-
-    <item
-        android:id="@+id/menu_import_onLine"
-        android:icon="@drawable/ic_import"
-        android:title="@string/import_on_line"
-        app:showAsAction="never" />
-
-    <item
-        android:id="@+id/menu_import_qr"
-        android:icon="@drawable/ic_import"
-        android:title="@string/import_by_qr_code"
-        app:showAsAction="never" />
-
-    <item
-        android:id="@+id/menu_group_sources_by_domain"
-        android:checkable="true"
-        android:title="@string/group_sources_by_domain"
+        android:id="@+id/menu_source_tools"
+        android:title="@string/settings_source_tools"
         app:showAsAction="never" />
 
     <item

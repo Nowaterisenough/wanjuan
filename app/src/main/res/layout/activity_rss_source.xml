@@ -14,6 +14,12 @@
         app:displayHomeAsUp="true"
         app:title="@string/rss_source" />
 
+    <io.wanjuan.app.ui.source.SourceFilterBar
+        android:id="@+id/source_filters"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="12dp" />
+
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
