@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="global_source_delete">全局删除书源</string>
+    <string name="global_source_disable">全局禁用书源</string>
+    <string name="confirm_global_delete">确定删除书源“%1$s”及其配置？书架中有 %2$d 本书使用此源，删除操作可能同步至其他设备。</string>
+    <string name="confirm_global_disable">确定为所有书籍禁用“%1$s”？书架中有 %2$d 本书使用此源。</string>
+</resources>

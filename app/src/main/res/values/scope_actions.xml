@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="global_source_delete">Delete source for all books</string>
+    <string name="global_source_disable">Disable source for all books</string>
+    <string name="confirm_global_delete">Delete “%1$s” and its settings? %2$d books on your shelf use this source. Deletion may sync to other devices.</string>
+    <string name="confirm_global_disable">Disable “%1$s” for all books? %2$d books on your shelf use this source.</string>
+</resources>

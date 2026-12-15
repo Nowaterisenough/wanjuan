@@ -32,7 +32,6 @@ import io.wanjuan.app.lib.theme.elevation
 import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.ui.book.read.ReadBookActivity
 import io.wanjuan.app.ui.book.source.edit.BookSourceEditActivity
-import io.wanjuan.app.ui.book.source.manage.BookSourceActivity
 import io.wanjuan.app.ui.widget.recycler.VerticalDivider
 import io.wanjuan.app.utils.StartActivityContract
 import io.wanjuan.app.utils.applyTint
@@ -40,12 +39,10 @@ import io.wanjuan.app.utils.dpToPx
 import io.wanjuan.app.utils.gone
 import io.wanjuan.app.utils.observeEvent
 import io.wanjuan.app.utils.setLayout
-import io.wanjuan.app.utils.startActivity
 import io.wanjuan.app.utils.toastOnUi
 import io.wanjuan.app.utils.transaction
 import io.wanjuan.app.utils.viewbindingdelegate.viewBinding
 import io.wanjuan.app.utils.visible
-import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.first
@@ -251,46 +248,7 @@ class ChangeChapterSourceDialog() : BaseDialogFragment(R.layout.dialog_chapter_c
         get() = binding.toolBar.menu.findItem(R.id.menu_start_stop)
 
     override fun onMenuItemClick(item: MenuItem?): Boolean {
-        when (item?.itemId) {
-            R.id.menu_check_author -> {
-                AppConfig.changeSourceCheckAuthor = !item.isChecked
-                item.isChecked = !item.isChecked
-                viewModel.refresh()
-            }
-
-            R.id.menu_load_info -> {
-                AppConfig.changeSourceLoadInfo = !item.isChecked
-                item.isChecked = !item.isChecked
-            }
-
-            R.id.menu_load_toc -> {
-                AppConfig.changeSourceLoadToc = !item.isChecked
-                item.isChecked = !item.isChecked
-            }
-
-            R.id.menu_load_word_count -> {
-                AppConfig.changeSourceLoadWordCount = !item.isChecked
-                item.isChecked = !item.isChecked
-                viewModel.onLoadWordCountChecked(item.isChecked)
-            }
-
-            R.id.menu_start_stop -> viewModel.startOrStopSearch()
-            R.id.menu_source_manage -> startActivity<BookSourceActivity>()
-            else -> if (item?.groupId == R.id.source_group && !item.isChecked) {
-                item.isChecked = true
-                if (item.title.toString() == getString(R.string.all_source)) {
-                    AppConfig.searchGroup = ""
-                } else {
-                    AppConfig.searchGroup = item.title.toString()
-                }
-                lifecycleScope.launch(IO) {
-                    viewModel.stopSearch()
-                    if (viewModel.refresh()) {
-                        viewModel.startSearch()
-                    }
-                }
-            }
-        }
+        handleSourceMenu(item, viewModel)
         return false
     }
 
@@ -340,14 +298,16 @@ class ChangeChapterSourceDialog() : BaseDialogFragment(R.layout.dialog_chapter_c
     }
 
     override fun disableSource(searchBook: SearchBook) {
-        viewModel.disableSource(searchBook)
+        confirmSourceChange(searchBook, delete = false) { viewModel.disableSource(searchBook) }
     }
 
     override fun deleteSource(searchBook: SearchBook) {
-        viewModel.del(searchBook)
-        if (oldBookUrl == searchBook.bookUrl) {
-            viewModel.autoChangeSource(callBack?.oldBook?.type) { book, toc, source ->
-                callBack?.changeTo(source, book, toc)
+        confirmSourceChange(searchBook, delete = true) {
+            viewModel.del(searchBook)
+            if (oldBookUrl == searchBook.bookUrl) {
+                viewModel.autoChangeSource(callBack?.oldBook?.type) { book, toc, source ->
+                    callBack?.changeTo(source, book, toc)
+                }
             }
         }
     }

@@ -15,10 +15,10 @@
 
     <item
         android:id="@+id/menu_disable_source"
-        android:title="@string/disable_source" />
+        android:title="@string/global_source_disable" />
 
     <item
         android:id="@+id/menu_delete_source"
-        android:title="@string/delete_source" />
+        android:title="@string/global_source_delete" />
 
 </menu>
