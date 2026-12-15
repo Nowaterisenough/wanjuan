@@ -1,5 +1,6 @@
 package io.wanjuan.app.ui.book.search
 
+import io.wanjuan.app.data.dao.BookSourceDao
 import androidx.lifecycle.MutableLiveData
 import io.wanjuan.app.R
 import io.wanjuan.app.data.appDb
@@ -31,27 +32,14 @@ data class SearchScope(private var scope: String) {
     }
 
     val stateLiveData = MutableLiveData(scope)
+    private var allowedDisabledUrl: String? = null
+    val sourceUrl get() = scope.substringAfter("::", "").takeIf { it.isNotBlank() }
 
-    fun update(scope: String, postValue: Boolean = true, save: Boolean = true) {
+    fun update(scope: String, postValue: Boolean = true, save: Boolean = true, allowDisabled: Boolean = false) {
         this.scope = scope
+        allowedDisabledUrl = if (allowDisabled) sourceUrl else null
+        if (save && !isSource()) AppConfig.searchScope = scope
         if (postValue) stateLiveData.postValue(scope)
-        if (save) { //不对单书源的搜索进行缓存，防止下次依旧为单书源搜索（单书源搜索需要每次都指定）
-            save()
-        }
-    }
-
-    fun update(groups: List<String>) {
-        scope = groups.joinToString(",")
-        stateLiveData.postValue(scope)
-        save()
-    }
-
-    fun update(source: BookSource) {
-        scope = "${source.bookSourceName}::${source.bookSourceUrl}"
-        stateLiveData.postValue(scope)
-        if (!isSource()) {
-            save()
-        }
     }
 
     fun isSource(): Boolean {
@@ -85,58 +73,22 @@ data class SearchScope(private var scope: String) {
             return list
         }
 
-    fun remove(scope: String) {
-        if (isSource()) {
-            this.scope = ""
-        } else {
-            val stringBuilder = StringBuilder()
-            this.scope.split(",").forEach {
-                if (it != scope) {
-                    if (stringBuilder.isNotEmpty()) {
-                        stringBuilder.append(",")
-                    }
-                    stringBuilder.append(it)
-                }
-            }
-            this.scope = stringBuilder.toString()
-        }
-        stateLiveData.postValue(this.scope)
+    fun remove(group: String) {
+        if (isSource()) return
+        val remaining = displayNames.filterNot { it == group }
+        if (remaining.isNotEmpty()) update(remaining.joinToString(","))
     }
 
-    /**
-     * 搜索范围书源
-     */
-    fun getBookSourceParts(): List<BookSourcePart> {
-        val list = hashSetOf<BookSourcePart>()
-        if (scope.isEmpty()) {
-            list.addAll(appDb.bookSourceDao.allEnabledPart)
-        } else {
-            if (scope.contains("::")) {
-                scope.substringAfter("::").let {
-                    appDb.bookSourceDao.getBookSourcePart(it)?.let { source ->
-                        list.add(source)
-                    }
-                }
-            } else {
-                val oldScope = scope.splitNotBlank(",")
-                val newScope = oldScope.filter {
-                    val bookSources = appDb.bookSourceDao.getEnabledPartByGroup(it)
-                    list.addAll(bookSources)
-                    bookSources.isNotEmpty()
-                }
-                if (oldScope.size != newScope.size) {
-                    update(newScope)
-                    stateLiveData.postValue(scope)
-                }
+    fun getBookSourceParts(dao: BookSourceDao = appDb.bookSourceDao): List<BookSourcePart> {
+        val list = linkedSetOf<BookSourcePart>()
+        when {
+            isAll() -> list.addAll(dao.allEnabledPart)
+            isSource() -> sourceUrl?.let { url ->
+                dao.getBookSourcePart(url)?.takeIf { it.enabled || allowedDisabledUrl == url }?.let(list::add)
             }
-            if (list.isEmpty()) {
-                scope = ""
-                appDb.bookSourceDao.allEnabledPart.let {
-                    if (it.isNotEmpty()) {
-                        stateLiveData.postValue(scope)
-                        list.addAll(it)
-                    }
-                }
+            else -> {
+                val selected = displayNames.toSet()
+                dao.allEnabledPart.filterTo(list) { it.belongsToAny(selected) }
             }
         }
         return BookSourcePrioritySorter.sortByPriority(list.toList())
@@ -152,14 +104,4 @@ data class SearchScope(private var scope: String) {
     fun isAll(): Boolean {
         return scope.isEmpty()
     }
-
-    fun save() {
-        AppConfig.searchScope = scope
-        if (isAll() || isSource() || scope.contains(",")) {
-            AppConfig.searchGroup = ""
-        } else {
-            AppConfig.searchGroup = scope
-        }
-    }
-
 }

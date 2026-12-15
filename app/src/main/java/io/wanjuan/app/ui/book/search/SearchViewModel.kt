@@ -28,6 +28,7 @@ class SearchViewModel(application: Application) : BaseViewModel(application) {
     val upAdapterLiveData = MutableLiveData<String>()
     var searchBookLiveData = ConflateLiveData<List<SearchBook>>(1000)
     val searchScope: SearchScope = SearchScope(AppConfig.searchScope)
+    val unavailableScope = MutableLiveData<String?>()
     var searchFinishLiveData = MutableLiveData<Boolean>()
     var isSearchLiveData = MutableLiveData<Boolean>()
     val searchSourceStatusLiveData = ConflateLiveData<List<SearchSourceStatus>>(250)
@@ -90,6 +91,12 @@ class SearchViewModel(application: Application) : BaseViewModel(application) {
             this@SearchViewModel.hasMore = hasMore
             isSearchLiveData.postValue(false)
             searchFinishLiveData.postValue(isEmpty)
+        }
+
+        override fun onScopeUnavailable(requested: String) {
+            hasMore = false
+            isSearchLiveData.postValue(false)
+            unavailableScope.postValue(requested)
         }
 
         override fun onSearchCancel(exception: Throwable?) {

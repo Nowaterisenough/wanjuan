@@ -120,6 +120,10 @@ class SearchActivity : VMBaseActivity<ActivityBookSearchBinding, SearchViewModel
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
+        if (!intent.hasExtra("searchScope") && viewModel.searchScope.isSource()) {
+            viewModel.searchScope.update(AppConfig.searchScope, postValue = false, save = false)
+        }
         receiptIntent(intent)
     }
 
@@ -141,7 +145,13 @@ class SearchActivity : VMBaseActivity<ActivityBookSearchBinding, SearchViewModel
             R.id.menu_1 -> viewModel.searchScope.update("")
             else -> {
                 if (item.groupId == R.id.menu_group_1) {
-                    viewModel.searchScope.remove(item.title.toString())
+                    val active = viewModel.searchScope
+                    if (active.isSource() || active.displayNames.size == 1) {
+                        alert(R.string.search_range, R.string.search_all_confirm) {
+                            okButton { active.update("") }
+                            cancelButton()
+                        }
+                    } else active.remove(item.title.toString())
                 } else if (item.groupId == R.id.menu_group_2) {
                     viewModel.searchScope.update(item.title.toString())
                 }
@@ -238,35 +248,16 @@ class SearchActivity : VMBaseActivity<ActivityBookSearchBinding, SearchViewModel
         menu.findItem(R.id.menu_precision_search)?.isChecked = getPrefBoolean(PreferKey.precisionSearch)
         menu.removeGroup(R.id.menu_group_1)
         menu.removeGroup(R.id.menu_group_2)
-        var hasChecked = false
-        val searchScopeNames = viewModel.searchScope.displayNames
-        if (viewModel.searchScope.isSource()) {
-            menu.add(R.id.menu_group_1, Menu.NONE, Menu.NONE, searchScopeNames.first()).apply {
-                isChecked = true
-                hasChecked = true
-            }
+        val active = viewModel.searchScope
+        val selected = active.displayNames
+        // Opening a menu must never change the active scope, even if a group disappeared.
+        selected.forEach { title ->
+            menu.add(R.id.menu_group_1, Menu.NONE, Menu.NONE, title).isChecked = true
         }
-        val allSourceMenu =
-            menu.add(R.id.menu_group_2, R.id.menu_1, Menu.NONE, getString(R.string.all_source))
-                .apply {
-                    if (searchScopeNames.isEmpty()) {
-                        isChecked = true
-                        hasChecked = true
-                    }
-                }
-        groups?.forEach {
-            if (searchScopeNames.contains(it)) {
-                menu.add(R.id.menu_group_1, Menu.NONE, Menu.NONE, it).apply {
-                    isChecked = true
-                    hasChecked = true
-                }
-            } else {
-                menu.add(R.id.menu_group_2, Menu.NONE, Menu.NONE, it)
-            }
-        }
-        if (!hasChecked) {
-            viewModel.searchScope.update("")
-            allSourceMenu.isChecked = true
+        menu.add(R.id.menu_group_2, R.id.menu_1, Menu.NONE, getString(R.string.all_source))
+            .isChecked = active.isAll()
+        groups?.filter { active.isSource() || it !in selected }?.forEach {
+            menu.add(R.id.menu_group_2, Menu.NONE, Menu.NONE, it)
         }
         menu.setGroupCheckable(R.id.menu_group_1, true, false)
         menu.setGroupCheckable(R.id.menu_group_2, true, true)
@@ -389,6 +380,17 @@ class SearchActivity : VMBaseActivity<ActivityBookSearchBinding, SearchViewModel
     }
 
     private fun initData() {
+        viewModel.unavailableScope.observe(this) { requested ->
+            if (requested == null) return@observe
+            viewModel.unavailableScope.value = null
+            if (viewModel.searchScope.toString() != requested) return@observe
+            alert(getString(R.string.search_range),
+                getString(R.string.search_range_missing, viewModel.searchScope.display)) {
+                positiveButton(R.string.search_reselect) { alertSearchScope() }
+                neutralButton(R.string.all_source) { viewModel.searchScope.update("") }
+                cancelButton()
+            }
+        }
         viewModel.searchScope.stateLiveData.observe(this) {
             if (!binding.llInputHelp.isVisible) {
                 searchView.query?.toString()?.trim()?.let {
@@ -811,12 +813,14 @@ class SearchActivity : VMBaseActivity<ActivityBookSearchBinding, SearchViewModel
     }
 
 
-    override fun onSearchScopeOk(searchScope: SearchScope) {
-        viewModel.searchScope.update(searchScope.toString())
+    override fun onSearchScopeOk(searchScope: SearchScope, allowDisabled: Boolean) {
+        viewModel.searchScope.update(searchScope.toString(), allowDisabled = allowDisabled)
     }
 
     private fun alertSearchScope() {
-        showDialogFragment<SearchScopeDialog>()
+        showDialogFragment(SearchScopeDialog().apply {
+            arguments = Bundle().apply { putString("scope", viewModel.searchScope.toString()) }
+        })
     }
 
     private fun alertClearHistory() {

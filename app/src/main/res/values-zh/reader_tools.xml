@@ -22,4 +22,13 @@
     <string name="reset_paper_note">恢复背景、纸张效果和文字颜色。保留文字排版与翻页设置。</string>
     <string name="reset_turn_note">恢复翻页动画和速度。保留本书单独指定的动画。</string>
     <string name="reset_all_note">恢复文字、版式、背景和翻页，并清除本书单独指定的翻页动画。</string>
+    <string name="search_range">搜索范围</string>
+    <string name="search_range_missing">“%1$s”中没有可用书源。可以重新选择范围，或确认使用全部已启用书源。</string>
+    <string name="search_reselect">重新选择</string>
+    <string name="search_all_confirm">切换到全部已启用书源？</string>
+    <string name="search_choose_first">请选择分组或书源。如需全部，请点“全部书源”。</string>
+    <string name="search_disabled_label">%1$s · 已禁用</string>
+    <string name="search_use_once">仅本次使用</string>
+    <string name="search_disabled_confirm">“%1$s”已禁用。仅本次搜索使用，不改变书源启用状态。</string>
+    <string name="search_once_label">单书源 · 仅本次</string>
 </resources>

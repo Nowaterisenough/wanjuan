@@ -1,5 +1,6 @@
 package io.wanjuan.app.ui.book.read
 
+import io.wanjuan.app.data.entities.BookSourcePart
 import io.wanjuan.app.data.entities.Bookmark
 import io.wanjuan.app.ui.book.bookmark.BookmarkExport
 import io.wanjuan.app.ui.book.bookmark.matchesBookmark
@@ -28,5 +29,12 @@ class TestReaderBoundaries {
         assertTrue(note.matchesBookmark("书名", acrossBooks = true))
         assertTrue(note.matchesBookmark("作者", acrossBooks = true))
         assertFalse(note.copy(bookText = "other").matchesBookmark("%"))
+    }
+
+    @Test fun sourceGroupsAreWholeNamesIncludingLiteralWildcards() {
+        val source = BookSourcePart(bookSourceGroup = "甲乙, 乙；小说%组")
+        assertTrue(source.belongsToAny(setOf("乙")))
+        assertTrue(source.belongsToAny(setOf("小说%组")))
+        assertFalse(source.belongsToAny(setOf("甲", "%", "_")))
     }
 }

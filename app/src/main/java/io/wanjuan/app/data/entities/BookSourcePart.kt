@@ -51,6 +51,9 @@ data class BookSourcePart(
         return if (other is BookSourcePart) other.bookSourceUrl == bookSourceUrl else false
     }
 
+    fun belongsToAny(groups: Set<String>): Boolean =
+        bookSourceGroup?.split(AppPattern.splitGroupRegex)?.any { it.trim() in groups } == true
+
     fun getDisPlayNameGroup(): String {
         return if (bookSourceGroup.isNullOrBlank()) {
             bookSourceName

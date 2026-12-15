@@ -202,13 +202,11 @@ open class ChangeBookSourceViewModel(application: Application) : BaseViewModel(a
             } else {
                 val sources = appDb.bookSourceDao.getEnabledPartByGroup(searchGroup)
                 if (sources.isEmpty()) {
-                    AppConfig.searchGroup = ""
-                    bookSourceParts.addAll(
-                        BookSourcePrioritySorter.sortByPriority(appDb.bookSourceDao.allEnabledPart)
-                    )
-                } else {
-                    bookSourceParts.addAll(BookSourcePrioritySorter.sortByPriority(sources))
+                    searchStateData.postValue(false)
+                    searchFinishCallback?.invoke(true)
+                    return@execute
                 }
+                bookSourceParts.addAll(BookSourcePrioritySorter.sortByPriority(sources))
             }
             initSearchPool()
             search()
@@ -222,7 +220,9 @@ open class ChangeBookSourceViewModel(application: Application) : BaseViewModel(a
             tocMap.clear()
             bookMap.clear()
             tocMapChapterCount = 0
-            bookSourceParts.add(appDb.bookSourceDao.getBookSourcePart(origin)!!)
+            val source = appDb.bookSourceDao.getBookSourcePart(origin) ?: return@execute
+            if (!source.enabled) return@execute
+            bookSourceParts.add(source)
             searchBooks.removeIf { it.origin == origin }
             initSearchPool()
             search()
@@ -402,27 +402,12 @@ open class ChangeBookSourceViewModel(application: Application) : BaseViewModel(a
     }
 
     private fun getDbSearchBooks(): List<SearchBook> {
-        return if (screenKey.isEmpty()) {
-            if (AppConfig.changeSourceCheckAuthor) {
-                appDb.searchBookDao.changeSourceByGroup(
-                    name, author, AppConfig.searchGroup
-                )
-            } else {
-                appDb.searchBookDao.changeSourceByGroup(
-                    name, "", AppConfig.searchGroup
-                )
-            }
-        } else {
-            if (AppConfig.changeSourceCheckAuthor) {
-                appDb.searchBookDao.changeSourceSearch(
-                    name, author, screenKey, AppConfig.searchGroup
-                )
-            } else {
-                appDb.searchBookDao.changeSourceSearch(
-                    name, "", screenKey, AppConfig.searchGroup
-                )
-            }
-        }
+        val group = AppConfig.searchGroup
+        val byAuthor = if (AppConfig.changeSourceCheckAuthor) author else ""
+        val results = appDb.searchBookDao.changeSourceCandidates(name, byAuthor, screenKey)
+        if (group.isBlank()) return results
+        val allowed = appDb.bookSourceDao.getEnabledPartByGroup(group).mapTo(hashSetOf()) { it.bookSourceUrl }
+        return results.filter { it.origin in allowed }
     }
 
     /**

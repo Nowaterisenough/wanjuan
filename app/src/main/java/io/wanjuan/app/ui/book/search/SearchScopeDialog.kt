@@ -1,5 +1,7 @@
 package io.wanjuan.app.ui.book.search
 
+import io.wanjuan.app.utils.toastOnUi
+import io.wanjuan.app.lib.dialogs.alert
 import android.annotation.SuppressLint
 import android.os.Bundle
 import android.view.View
@@ -56,6 +58,13 @@ class SearchScopeDialog : BaseDialogFragment(R.layout.dialog_search_scope) {
         binding.recyclerView.adapter = adapter
         initMenu()
         initSearchView()
+        val selected = SearchScope(arguments?.getString("scope").orEmpty())
+        adapter.selectGroups.addAll(savedInstanceState?.getStringArrayList("groups")
+            ?: if (selected.isSource()) emptyList() else selected.displayNames)
+        adapter.selectedUrl = if (savedInstanceState == null) selected.sourceUrl else savedInstanceState.getString("source")
+        binding.rbSource.setText(R.string.search_once_label)
+        if (savedInstanceState?.getBoolean("bySource") ?: selected.isSource()) binding.rbSource.isChecked = true
+        binding.toolBar.menu.findItem(R.id.menu_screen)?.isVisible = binding.rbSource.isChecked
         initOtherView()
         initData()
     }
@@ -95,21 +104,44 @@ class SearchScopeDialog : BaseDialogFragment(R.layout.dialog_search_scope) {
         }
         binding.tvOk.setOnClickListener {
             if (binding.rbGroup.isChecked) {
-                callback.onSearchScopeOk(SearchScope(adapter.selectGroups))
-            } else {
-                val selectSource = adapter.selectSource
-                if (selectSource != null) {
-                    callback.onSearchScopeOk(SearchScope(selectSource))
-                } else {
-                    callback.onSearchScopeOk(SearchScope(""))
+                val chosen = adapter.selectGroups.filter { it in groups }
+                if (chosen.isEmpty()) {
+                    requireContext().toastOnUi(R.string.search_choose_first)
+                    return@setOnClickListener
                 }
+                callback.onSearchScopeOk(SearchScope(chosen))
+            } else {
+                val source = screenSources.firstOrNull { it.bookSourceUrl == adapter.selectedUrl }
+                if (source == null) {
+                    requireContext().toastOnUi(R.string.search_choose_first)
+                    return@setOnClickListener
+                }
+                if (!source.enabled) {
+                    requireContext().alert(getString(R.string.search_range),
+                        getString(R.string.search_disabled_confirm, source.bookSourceName)) {
+                        positiveButton(R.string.search_use_once) {
+                            callback.onSearchScopeOk(SearchScope(source), allowDisabled = true)
+                            dismiss()
+                        }
+                        cancelButton()
+                    }
+                    return@setOnClickListener
+                }
+                callback.onSearchScopeOk(SearchScope(source))
             }
             dismiss()
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putStringArrayList("groups", ArrayList(adapter.selectGroups))
+        outState.putString("source", adapter.selectedUrl)
+        outState.putBoolean("bySource", binding.rbSource.isChecked)
+        super.onSaveInstanceState(outState)
+    }
+
     private fun initData() {
-        lifecycleScope.launch {
+        viewLifecycleOwner.lifecycleScope.launch {
             groups = withContext(IO) {
                 appDb.bookSourceDao.allEnabledGroups()
             }
@@ -122,6 +154,7 @@ class SearchScopeDialog : BaseDialogFragment(R.layout.dialog_search_scope) {
         if (binding.rbSource.isChecked) {
             upBookSource(screenText)
         } else {
+            sourceFlowJob?.cancel()
             adapter.notifyDataSetChanged()
         }
     }
@@ -129,7 +162,7 @@ class SearchScopeDialog : BaseDialogFragment(R.layout.dialog_search_scope) {
     @SuppressLint("NotifyDataSetChanged")
     private fun upBookSource(searchKey: String? = null) {
         sourceFlowJob?.cancel()
-        sourceFlowJob = lifecycleScope.launch {
+        sourceFlowJob = viewLifecycleOwner.lifecycleScope.launch {
             when {
                 searchKey.isNullOrEmpty() -> {
                     appDb.bookSourceDao.flowAll()
@@ -157,7 +190,7 @@ class SearchScopeDialog : BaseDialogFragment(R.layout.dialog_search_scope) {
     inner class RecyclerAdapter : RecyclerView.Adapter<ItemViewHolder>() {
 
         val selectGroups = arrayListOf<String>()
-        var selectSource: BookSourcePart? = null
+        var selectedUrl: String? = null
 
         override fun getItemViewType(position: Int): Int {
             return if (binding.rbSource.isChecked) {
@@ -193,8 +226,8 @@ class SearchScopeDialog : BaseDialogFragment(R.layout.dialog_search_scope) {
 
                     is ItemRadioButtonBinding -> {
                         screenSources.getOrNull(position)?.let {
-                            holder.binding.radioButton.isChecked = selectSource == it
-                            holder.binding.radioButton.text = it.bookSourceName
+                            holder.binding.radioButton.isChecked = selectedUrl == it.bookSourceUrl
+                            holder.binding.radioButton.text = if (it.enabled) it.bookSourceName else getString(R.string.search_disabled_label, it.bookSourceName)
                         }
                     }
                 }
@@ -222,11 +255,11 @@ class SearchScopeDialog : BaseDialogFragment(R.layout.dialog_search_scope) {
 
                 is ItemRadioButtonBinding -> {
                     screenSources.getOrNull(position)?.let {
-                        holder.binding.radioButton.isChecked = selectSource == it
-                        holder.binding.radioButton.text = it.bookSourceName
+                        holder.binding.radioButton.isChecked = selectedUrl == it.bookSourceUrl
+                        holder.binding.radioButton.text = if (it.enabled) it.bookSourceName else getString(R.string.search_disabled_label, it.bookSourceName)
                         holder.binding.radioButton.setOnUserCheckedChangeListener { isChecked ->
                             if (isChecked) {
-                                selectSource = it
+                                selectedUrl = it.bookSourceUrl
                             }
                             holder.itemView.post {
                                 notifyItemRangeChanged(0, itemCount, "up")
@@ -252,7 +285,7 @@ class SearchScopeDialog : BaseDialogFragment(R.layout.dialog_search_scope) {
         /**
          * 搜索范围确认
          */
-        fun onSearchScopeOk(searchScope: SearchScope)
+        fun onSearchScopeOk(searchScope: SearchScope, allowDisabled: Boolean = false)
 
     }
 

@@ -5,10 +5,12 @@ import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.wanjuan.app.data.AppDatabase
+import io.wanjuan.app.data.entities.BookSource
 import io.wanjuan.app.data.entities.Bookmark
 import io.wanjuan.app.ui.book.bookmark.BookmarkExport
 import io.wanjuan.app.ui.book.bookmark.BookmarkMarkdownSync
 import io.wanjuan.app.ui.book.bookmark.filterBookmarks
+import io.wanjuan.app.ui.book.search.SearchScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
@@ -22,7 +24,7 @@ import java.util.UUID
 class TestReaderTools {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
-    @Test fun noCrossBookHits() = runBlocking {
+    @Test fun noCrossBookHitsAndNoExpandedSourceScope() = runBlocking {
         val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
         try {
             val marks = db.bookmarkDao
@@ -36,6 +38,19 @@ class TestReaderTools {
             val results = marks.flowByBook("A","one").filterBookmarks(flowOf("海港")).first()
             assertEquals(listOf(1L, 2L, 5L), results.map { it.time })
             assertEquals(5, marks.flowAll().filterBookmarks(flowOf("海港"), true).first().size)
+            val dao = db.bookSourceDao
+            dao.insert(BookSource(bookSourceUrl = "first", bookSourceName = "One", bookSourceGroup = "Group"),
+                BookSource(bookSourceUrl = "second", bookSourceName = "Two", bookSourceGroup = "Other", enabled = false))
+            assertTrue(SearchScope("Absent").getBookSourceParts(dao).isEmpty())
+            assertTrue(SearchScope("Gone::absent").getBookSourceParts(dao).isEmpty())
+            assertTrue(SearchScope("Two::second").getBookSourceParts(dao).isEmpty())
+            assertEquals("first", SearchScope("Group").getBookSourceParts(dao).single().bookSourceUrl)
+            assertTrue(SearchScope("%").getBookSourceParts(dao).isEmpty())
+            val scope = SearchScope("")
+            scope.update("Two::second", postValue = false, allowDisabled = true)
+            assertEquals("second", scope.getBookSourceParts(dao).single().bookSourceUrl)
+            scope.update("Two::second", postValue = false)
+            assertTrue(scope.getBookSourceParts(dao).isEmpty())
         } finally {
             db.close()
         }

@@ -61,10 +61,13 @@ class SearchModel(private val scope: CoroutineScope, private val callBack: CallB
             }
             searchBooks = emptyList()
             resultIndex = SearchResultIndex()
-            bookSourceParts = callBack.getSearchScope().getBookSourceParts()
+            val selected = callBack.getSearchScope()
+            val requested = selected.toString()
+            bookSourceParts = selected.getBookSourceParts()
             if (bookSourceParts.isEmpty()) {
                 callBack.onSearchSourcesReset(emptyList())
-                callBack.onSearchCancel(NoStackTraceException("启用书源为空"))
+                if (requested.isEmpty()) callBack.onSearchCancel(NoStackTraceException("启用书源为空"))
+                else callBack.onScopeUnavailable(requested)
                 return
             }
             mSearchId = searchId
@@ -195,6 +198,9 @@ class SearchModel(private val scope: CoroutineScope, private val callBack: CallB
         fun onSearchSuccess(searchBooks: List<SearchBook>)
         fun onSearchFinish(isEmpty: Boolean, hasMore: Boolean)
         fun onSearchCancel(exception: Throwable? = null)
+        fun onScopeUnavailable(requested: String) {
+            onSearchCancel(NoStackTraceException("指定范围没有可用书源"))
+        }
     }
 
 }

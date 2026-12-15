@@ -390,17 +390,15 @@ class ChangeBookSourceDialog() : BaseDialogFragment(R.layout.dialog_book_change_
                 val selectedGroup = AppConfig.searchGroup
                 menu.removeGroup(R.id.source_group)
                 val allItem = menu.add(R.id.source_group, Menu.NONE, Menu.NONE, R.string.all_source)
-                var hasSelectedGroup = false
                 groups.forEach { group ->
                     menu.add(R.id.source_group, Menu.NONE, Menu.NONE, group)?.let {
                         if (group == selectedGroup) {
                             it.isChecked = true
-                            hasSelectedGroup = true
                         }
                     }
                 }
                 menu.setGroupCheckable(R.id.source_group, true, true)
-                if (hasSelectedGroup) {
+                if (selectedGroup.isNotEmpty()) {
                     title = getString(R.string.group) + "(" + AppConfig.searchGroup + ")"
                 } else {
                     allItem.isChecked = true

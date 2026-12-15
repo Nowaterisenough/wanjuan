@@ -22,4 +22,13 @@
     <string name="reset_paper_note">Reset background and text colors. Keep typography, layout and page turns.</string>
     <string name="reset_turn_note">Reset the page animation and speed. Keep this book’s individual override.</string>
     <string name="reset_all_note">Reset text, layout, background and page turns, including the book’s animation override.</string>
+    <string name="search_range">Search scope</string>
+    <string name="search_range_missing">No available sources in “%1$s”. Choose another scope or explicitly search all enabled sources.</string>
+    <string name="search_reselect">Choose again</string>
+    <string name="search_all_confirm">Switch to all enabled sources?</string>
+    <string name="search_choose_first">Select a group or source, or tap All sources.</string>
+    <string name="search_disabled_label">%1$s · disabled</string>
+    <string name="search_use_once">Only this time</string>
+    <string name="search_disabled_confirm">“%1$s” is disabled. Use it only for this search?</string>
+    <string name="search_once_label">One source · this session</string>
 </resources>
