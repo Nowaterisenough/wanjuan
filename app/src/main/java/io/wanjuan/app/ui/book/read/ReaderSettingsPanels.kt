@@ -10,20 +10,15 @@ import android.widget.LinearLayout.LayoutParams
 import androidx.core.view.ViewCompat
 import androidx.core.view.isVisible
 import io.wanjuan.app.R
-import io.wanjuan.app.constant.EventBus
 import io.wanjuan.app.constant.PreferKey
-import io.wanjuan.app.help.config.AppConfig
 import io.wanjuan.app.help.config.ReadBookConfig
 import io.wanjuan.app.ui.book.read.ReadMenuWorkbench.Advanced
 import io.wanjuan.app.ui.book.read.ReadMenuWorkbench.Page
 import io.wanjuan.app.ui.book.read.config.ReaderUiStyle as Ui
-import io.wanjuan.app.utils.getPrefInt
 import io.wanjuan.app.utils.getPrefString
 import io.wanjuan.app.utils.postEvent
 import io.wanjuan.app.utils.putPrefBoolean
-import io.wanjuan.app.utils.putPrefInt
 import io.wanjuan.app.utils.putPrefString
-import io.wanjuan.app.utils.toastOnUi
 
 private fun ReadMenuWorkbench.settingsActions(body: LinearLayout, menu: Menu): Map<Int, List<MenuItem>> {
     val shortcuts = linkedMapOf(
@@ -166,43 +161,8 @@ private fun ReadMenuWorkbench.screenChoice(
     }
 }
 
-private val touchKeys = listOf(PreferKey.clickActionTL, PreferKey.clickActionTC, PreferKey.clickActionTR, PreferKey.clickActionML, PreferKey.clickActionMC, PreferKey.clickActionMR, PreferKey.clickActionBL, PreferKey.clickActionBC, PreferKey.clickActionBR)
-
 internal fun ReadMenuWorkbench.buildTouch(body: LinearLayout) {
-    note(body, if (touchTrial) "试用模式：点击区域仅提示动作，不修改阅读进度。" else "选择持握习惯，点击任意区域可修改动作。至少保留一个菜单入口；全部移除时会自动恢复中央菜单。")
-    val presets = row()
-    listOf("右手习惯", "左手习惯", "自定义").forEachIndexed { index, name ->
-        presets.addView(text(name, Ui.TEXT_BODY, palette.accentText).apply {
-            gravity = Gravity.CENTER; minHeight = dp(Ui.CONTROL_NORMAL)
-            setOnClickListener {
-                touchTrial = false
-                if (index < 2) {
-                    touchKeys.forEachIndexed { i, key -> context.putPrefInt(key, if (i == 4) 0 else if ((index == 0 && i % 3 == 0) || (index == 1 && i % 3 == 2)) 2 else 1) }
-                    AppConfig.detectClickArea()
-                    postEvent(EventBus.UP_CONFIG, arrayListOf(12))
-                }
-                refresh()
-            }
-        }, LayoutParams(0, -2, 1f))
-    }
-    body.addView(presets)
-    val actions = listOf("打开菜单", "下一页", "上一页", "下一章", "上一章", "朗读上一段", "朗读下一段", "添加书签", "编辑内容", "切换净化", "目录", "全文搜索", "同步进度", "朗读暂停 / 继续")
-    touchKeys.chunked(3).forEachIndexed { rowIndex, keys ->
-        val line = row()
-        keys.forEachIndexed { colIndex, key ->
-            val index = rowIndex * 3 + colIndex
-            val value = context.getPrefInt(key, listOf(2, 2, 1, 2, 0, 1, 2, 1, 1)[index])
-            val label = actions.getOrElse(value) { "无操作" }
-            line.addView(text(label, Ui.TEXT_CAPTION, if (value == 0) palette.accentText else palette.secondary).apply {
-                gravity = Gravity.CENTER; background = rounded(if (value == 0) palette.selected else palette.well, Ui.RADIUS_CONTROL, palette.line)
-                setOnClickListener {
-                    if (touchTrial) context.toastOnUi(label) else choose("选择点击动作", actions + "无操作") {
-                        context.putPrefInt(key, if (it == actions.size) -1 else it); AppConfig.detectClickArea(); postEvent(EventBus.UP_CONFIG, arrayListOf(12)); refresh()
-                    }
-                }
-            }, LayoutParams(0, dp(74), 1f).apply { marginEnd = dp(5) })
-        }
-        body.addView(line, LayoutParams(-1, -2).apply { topMargin = dp(5) })
-    }
-    button(body, if (touchTrial) "结束试用" else "试一试点击区域", true) { touchTrial = !touchTrial; refresh() }
+    val editor = TouchAreaEditor(context)
+    touchEditor = editor
+    body.addView(editor, -1, -2)
 }

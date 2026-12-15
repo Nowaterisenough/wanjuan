@@ -91,7 +91,7 @@ class ReadMenuWorkbench(
     internal var backgroundCategory = 1
     internal var commentColorParent = Page.BACKGROUND
     internal var commentColorNight = AppConfig.isNightTheme
-    internal var touchTrial = false
+    internal var touchEditor: TouchAreaEditor? = null
     internal var autoRunning = false
     internal var timerValue: TextView? = null
     private var chapterProgress = false
@@ -187,7 +187,10 @@ class ReadMenuWorkbench(
         show(Page.MAIN, animate = false)
     }
 
-    fun goBack() = show(if (page in detailPages) parentPage() else Page.MAIN)
+    fun goBack() {
+        if (page == Page.TOUCH && touchEditor?.handleBack() == true) return
+        show(if (page in detailPages) parentPage() else Page.MAIN)
+    }
 
     fun showCurrentChapter() {
         show(Page.TOC)
@@ -208,6 +211,7 @@ class ReadMenuWorkbench(
         pendingRefresh = false
         updateProgressControls = null
         timerValue = null
+        touchEditor = null
         panelHost.removeAllViews()
         dockHost.removeAllViews()
         library.clearViews()
@@ -599,7 +603,7 @@ class ReadMenuWorkbench(
         } else if (page == Page.TOC) {
             library.buildTocHeader(header)
         } else {
-            if (page in detailPages) header.addView(icon(R.drawable.ic_lucide_chevron_left, context.getString(R.string.text_return), size = Ui.ICON_LARGE) { show(parentPage()) }, LayoutParams(dp(Ui.CONTROL_NORMAL), dp(Ui.CONTROL_NORMAL)))
+            if (page in detailPages) header.addView(icon(R.drawable.ic_lucide_chevron_left, context.getString(R.string.text_return), size = Ui.ICON_LARGE) { goBack() }, LayoutParams(dp(Ui.CONTROL_NORMAL), dp(Ui.CONTROL_NORMAL)))
             val title = if (page == Page.COMMENT_COLORS) context.getString(R.string.theme_color_comment_indicator) else titles[page].orEmpty()
             header.addView(text(title, Ui.TEXT_TITLE, bold = true), LayoutParams(0, dp(Ui.CONTROL_NORMAL), 1f))
             if (page == Page.FONTS) header.addView(text("＋ 导入", Ui.TEXT_CAPTION, palette.accentText).apply { gravity = Gravity.CENTER; setOnClickListener { advanced(Advanced.FONT_IMPORT) } }, LayoutParams(dp(65), dp(Ui.CONTROL_NORMAL)))
@@ -617,6 +621,7 @@ class ReadMenuWorkbench(
             Page.LAYOUT -> 326
             Page.BRIGHTNESS -> 206
             Page.PROGRESS -> 276
+            Page.TOUCH -> 396
             Page.SETTINGS -> 536
             else -> 320
         })

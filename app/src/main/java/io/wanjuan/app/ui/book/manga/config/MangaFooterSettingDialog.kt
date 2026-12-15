@@ -2,111 +2,110 @@ package io.wanjuan.app.ui.book.manga.config
 
 import android.content.DialogInterface
 import android.os.Bundle
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import androidx.core.view.isVisible
 import io.wanjuan.app.R
 import io.wanjuan.app.base.BaseDialogFragment
 import io.wanjuan.app.constant.EventBus
 import io.wanjuan.app.databinding.DialogMangaFooterSettingBinding
 import io.wanjuan.app.help.config.AppConfig
+import io.wanjuan.app.lib.theme.UiCorner
+import io.wanjuan.app.lib.theme.WindowStyle
 import io.wanjuan.app.ui.widget.ReaderInfoBarView
 import io.wanjuan.app.utils.GSON
 import io.wanjuan.app.utils.fromJsonObject
+import io.wanjuan.app.utils.getCompatColor
 import io.wanjuan.app.utils.postEvent
 import io.wanjuan.app.utils.setLayout
 import io.wanjuan.app.utils.viewbindingdelegate.viewBinding
 
 class MangaFooterSettingDialog : BaseDialogFragment(R.layout.dialog_manga_footer_setting) {
-    val config = GSON.fromJsonObject<MangaFooterConfig>(AppConfig.mangaFooterConfig).getOrNull()
+    private val original = GSON.fromJsonObject<MangaFooterConfig>(AppConfig.mangaFooterConfig).getOrNull()
         ?: MangaFooterConfig()
+    private var config = original.copy()
     private val binding by viewBinding(DialogMangaFooterSettingBinding::bind)
+    private var bindingValues = false
+    private var cancelled = false
 
     override fun onStart() {
         super.onStart()
-        setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        setLayout(0.92f, ViewGroup.LayoutParams.WRAP_CONTENT)
     }
 
-    override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        binding.cbChapterLabel.run {
-            isChecked = config.hideChapterLabel
-            setOnCheckedChangeListener { _, isChecked ->
-                config.hideChapterLabel = isChecked
-                postEvent(EventBus.UP_MANGA_CONFIG, config)
-            }
+    override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) = with(binding) {
+        config = savedInstanceState?.getString("draft")?.let {
+            GSON.fromJsonObject<MangaFooterConfig>(it).getOrNull()
+        } ?: config
+        rgFooterOrientation.background = UiCorner.opaqueRounded(
+            view.context.getCompatColor(R.color.background_menu), UiCorner.actionRadius(view.context))
+        listOf(cbShowFooter, cbChapterName, cbChapter, cbChapterLabel, cbPageNumber,
+            cbPageNumberLabel, cbProgressRatio, cbProgressRatioLabel).forEach { toggle ->
+            toggle.setOnCheckedChangeListener { _, _ -> if (!bindingValues) previewChanges() }
         }
-        binding.cbChapter.run {
-            isChecked = config.hideChapter
-            setOnCheckedChangeListener { _, isChecked ->
-                config.hideChapter = isChecked
-                postEvent(EventBus.UP_MANGA_CONFIG, config)
-            }
+        rgFooterOrientation.setOnCheckedChangeListener { _, _ -> if (!bindingValues) previewChanges() }
+        WindowStyle.action(actions.tvReset, WindowStyle.Action.LINK)
+        actions.tvReset.setOnClickListener { render(MangaFooterConfig()) }
+        actions.tvCancel.setOnClickListener {
+            cancelled = true
+            postEvent(EventBus.UP_MANGA_CONFIG, original)
+            dismiss()
         }
-        binding.cbPageNumberLabel.run {
-            isChecked = config.hidePageNumberLabel
-            setOnCheckedChangeListener { _, isChecked ->
-                config.hidePageNumberLabel = isChecked
-                postEvent(EventBus.UP_MANGA_CONFIG, config)
-            }
-        }
-        binding.cbPageNumber.run {
-            isChecked = config.hidePageNumber
-            setOnCheckedChangeListener { _, isChecked ->
-                config.hidePageNumber = isChecked
-                postEvent(EventBus.UP_MANGA_CONFIG, config)
-            }
-        }
-        binding.cbProgressRatioLabel.run {
-            isChecked = config.hideProgressRatioLabel
-            setOnCheckedChangeListener { _, isChecked ->
-                config.hideProgressRatioLabel = isChecked
-                postEvent(EventBus.UP_MANGA_CONFIG, config)
-            }
-        }
-        binding.cbProgressRatio.run {
-            isChecked = config.hideProgressRatio
-            setOnCheckedChangeListener { _, isChecked ->
-                config.hideProgressRatio = isChecked
-                postEvent(EventBus.UP_MANGA_CONFIG, config)
-            }
-        }
-        binding.cbChapterName.run {
-            isChecked = config.hideChapterName
-            setOnCheckedChangeListener { _, isChecked ->
-                config.hideChapterName = isChecked
-                postEvent(EventBus.UP_MANGA_CONFIG, config)
-            }
-        }
-        binding.rgFooterOrientation.check(if (config.footerOrientation == ReaderInfoBarView.ALIGN_CENTER) R.id.rb_center else R.id.rb_left)
-        binding.rgFooterOrientation.setOnCheckedChangeListener { _, checkedId ->
-            when (checkedId) {
-                R.id.rb_left -> {
-                    config.footerOrientation = ReaderInfoBarView.ALIGN_LEFT
-                }
+        actions.tvOk.setOnClickListener { dismiss() }
+        render(config)
+    }
 
-                R.id.rb_center -> {
-                    config.footerOrientation = ReaderInfoBarView.ALIGN_CENTER
-                }
-            }
-            postEvent(EventBus.UP_MANGA_CONFIG, config)
-        }
+    private fun render(value: MangaFooterConfig) = with(binding) {
+        bindingValues = true
+        cbShowFooter.isChecked = !value.hideFooter
+        cbChapterName.isChecked = !value.hideChapterName
+        cbChapter.isChecked = !value.hideChapter
+        cbChapterLabel.isChecked = !value.hideChapterLabel
+        cbPageNumber.isChecked = !value.hidePageNumber
+        cbPageNumberLabel.isChecked = !value.hidePageNumberLabel
+        cbProgressRatio.isChecked = !value.hideProgressRatio
+        cbProgressRatioLabel.isChecked = !value.hideProgressRatioLabel
+        rgFooterOrientation.check(if (value.footerOrientation == ReaderInfoBarView.ALIGN_CENTER)
+            R.id.rb_center else R.id.rb_left)
+        bindingValues = false
+        previewChanges()
+    }
 
-        binding.rgFooter.check(if (config.hideFooter) R.id.rb_hide else R.id.rb_show)
-        binding.rgFooter.setOnCheckedChangeListener { _, checkedId ->
-            when (checkedId) {
-                R.id.rb_show -> {
-                    config.hideFooter = false
-                }
+    private fun previewChanges() = with(binding) {
+        val shown = cbShowFooter.isChecked
+        config = MangaFooterConfig(
+            hideFooter = !shown,
+            hideChapterName = !cbChapterName.isChecked,
+            hideChapter = !cbChapter.isChecked,
+            hideChapterLabel = !cbChapterLabel.isChecked,
+            hidePageNumber = !cbPageNumber.isChecked,
+            hidePageNumberLabel = !cbPageNumberLabel.isChecked,
+            hideProgressRatio = !cbProgressRatio.isChecked,
+            hideProgressRatioLabel = !cbProgressRatioLabel.isChecked,
+            footerOrientation = if (rbCenter.isChecked) ReaderInfoBarView.ALIGN_CENTER else ReaderInfoBarView.ALIGN_LEFT
+        )
+        listOf(rgFooterOrientation, cbChapterName, cbChapter, cbPageNumber, cbProgressRatio)
+            .forEach { it.isVisible = shown }
+        cbChapterLabel.isVisible = shown && cbChapter.isChecked
+        cbPageNumberLabel.isVisible = shown && cbPageNumber.isChecked
+        cbProgressRatioLabel.isVisible = shown && cbProgressRatio.isChecked
+        preview.gravity = Gravity.CENTER_VERTICAL or (if (rbCenter.isChecked) Gravity.CENTER_HORIZONTAL else Gravity.START)
+        preview.text = if (!shown) getString(R.string.mg_hidden) else
+            config.formatLabel(requireContext(), getString(R.string.mg_example), "6/12", "3/10", "25.0%")
+                .ifEmpty { getString(R.string.mg_no_info) }
+        postEvent(EventBus.UP_MANGA_CONFIG, config)
+    }
 
-                R.id.rb_hide -> {
-                    config.hideFooter = true
-                }
-            }
-            postEvent(EventBus.UP_MANGA_CONFIG, config)
-        }
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString("draft", GSON.toJson(config))
     }
 
     override fun onDismiss(dialog: DialogInterface) {
+        if (!cancelled && activity?.isChangingConfigurations != true && config != original) {
+            AppConfig.mangaFooterConfig = GSON.toJson(config)
+        }
         super.onDismiss(dialog)
-        AppConfig.mangaFooterConfig = GSON.toJson(config)
     }
 }

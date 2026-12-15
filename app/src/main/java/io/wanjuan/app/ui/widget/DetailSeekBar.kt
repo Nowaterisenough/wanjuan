@@ -11,8 +11,11 @@ import io.wanjuan.app.R
 import io.wanjuan.app.databinding.ViewDetailSeekBarBinding
 import io.wanjuan.app.lib.theme.bottomBackground
 import io.wanjuan.app.lib.theme.getPrimaryTextColor
+import io.wanjuan.app.ui.book.read.config.ReaderUiStyle
 import io.wanjuan.app.ui.widget.seekbar.SeekBarChangeListener
 import io.wanjuan.app.utils.ColorUtils
+import io.wanjuan.app.utils.dpToPx
+import io.wanjuan.app.utils.getCompatColor
 import io.wanjuan.app.utils.progressAdd
 
 
@@ -68,6 +71,27 @@ class DetailSeekBar @JvmOverloads constructor(
             onChanged?.invoke(binding.seekBar.progress)
         }
         binding.seekBar.setOnSeekBarChangeListener(this)
+    }
+
+    fun styleForPreview() = with(binding) {
+        tvSeekTitle.textSize = 14f
+        tvSeekValue.textSize = 14f
+        tvSeekValue.setTextColor(context.getCompatColor(R.color.secondaryText))
+        tvSeekTitle.layoutParams.width = 58.dpToPx()
+        tvSeekTitle.setSingleLine(false)
+        tvSeekTitle.maxLines = 2
+        tvSeekTitle.ellipsize = android.text.TextUtils.TruncateAt.END
+        tvSeekValue.layoutParams.width = 42.dpToPx()
+        listOf(ivSeekPlus, ivSeekReduce).forEach { button ->
+            button.layoutParams.width = 44.dpToPx()
+            button.layoutParams.height = 44.dpToPx()
+            val inset = 12.dpToPx()
+            button.setPadding(inset, inset, inset, inset)
+            button.contentDescription = tvSeekTitle.text.toString() + " · " + button.contentDescription
+        }
+        seekBar.layoutParams.height = 46.dpToPx()
+        seekBar.contentDescription = tvSeekTitle.text
+        ReaderUiStyle.styleSlider(seekBar)
     }
 
     private fun upValue(progress: Int = binding.seekBar.progress) {

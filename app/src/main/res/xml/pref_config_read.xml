@@ -83,12 +83,13 @@
         <io.wanjuan.app.lib.prefs.SwitchPreference
             android:defaultValue="false"
             android:key="expandTextMenu"
+            android:summary="@string/sel_more_hint"
             android:title="@string/expand_text_menu"
             app:iconSpaceReserved="false" />
 
         <io.wanjuan.app.lib.prefs.Preference
             android:key="contentSelectMenuConfig"
-            android:summary="@string/content_select_menu_config_summary"
+            android:summary="@string/sel_config_summary"
             android:title="@string/settings_selection_menu"
             app:iconSpaceReserved="false" />
 

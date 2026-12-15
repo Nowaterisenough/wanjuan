@@ -1,98 +1,189 @@
 package io.wanjuan.app.ui.book.read.config
 
+import android.graphics.Typeface
 import android.os.Bundle
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.LinearLayout
+import android.widget.RadioGroup
+import android.widget.TextView
+import androidx.appcompat.widget.AppCompatCheckBox
+import androidx.core.content.edit
+import androidx.core.graphics.drawable.DrawableCompat
+import androidx.core.view.doOnLayout
+import androidx.core.view.isVisible
 import io.wanjuan.app.R
 import io.wanjuan.app.base.BaseDialogFragment
 import io.wanjuan.app.constant.PreferKey
 import io.wanjuan.app.databinding.DialogContentSelectMenuConfigBinding
-import io.wanjuan.app.lib.theme.primaryColor
-import io.wanjuan.app.lib.theme.view.ThemeCheckBox
-import io.wanjuan.app.utils.checkByIndex
-import io.wanjuan.app.utils.getCheckedIndex
-import io.wanjuan.app.utils.getPrefString
-import io.wanjuan.app.utils.getPrefStringSet
-import io.wanjuan.app.utils.putPrefString
-import io.wanjuan.app.utils.putPrefStringSet
+import io.wanjuan.app.help.config.AppConfig
+import io.wanjuan.app.lib.theme.UiCorner
+import io.wanjuan.app.lib.theme.WindowStyle
+import io.wanjuan.app.lib.theme.view.ThemeRadioNoButton
+import io.wanjuan.app.ui.book.read.SelectionAction
+import io.wanjuan.app.ui.book.read.SelectionActions
+import io.wanjuan.app.utils.defaultSharedPreferences
+import io.wanjuan.app.utils.dpToPx
+import io.wanjuan.app.utils.getCompatColor
 import io.wanjuan.app.utils.postEvent
 import io.wanjuan.app.utils.setLayout
 import io.wanjuan.app.utils.viewbindingdelegate.viewBinding
-import splitties.views.onClick
 
 class ContentSelectMenuConfigDialog : BaseDialogFragment(R.layout.dialog_content_select_menu_config) {
-
     private val binding by viewBinding(DialogContentSelectMenuConfigBinding::bind)
-
-    private data class MenuAction(val id: String, val checkBox: ThemeCheckBox)
-
-    companion object {
-        private const val DEFAULT_ACTIONS = "replace,copy,bookmark,aloud,dict,ask_ai"
-        private val defaultOpenValues = listOf("", "dict", "ask_ai")
-        private val removedActionIds = setOf("generate_image")
-    }
-
-    private val actions: List<MenuAction>
-        get() = binding.run {
-            listOf(
-                MenuAction("replace", cbReplace),
-                MenuAction("copy", cbCopy),
-                MenuAction("bookmark", cbBookmark),
-                MenuAction("aloud", cbAloud),
-                MenuAction("dict", cbDict),
-                MenuAction("ask_ai", cbAskAi),
-            )
-        }
+    private var selection = SelectionActions()
+    private var continuous = false
 
     override fun onStart() {
         super.onStart()
         setLayout(0.9f, ViewGroup.LayoutParams.WRAP_CONTENT)
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putStringArrayList("quick", ArrayList(selection.enabled.map { it.key }))
+        outState.putString("open", selection.automatic?.key)
+        outState.putBoolean("continuous", continuous)
+    }
+
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        val palette = ReaderSheetStyle.resolve(requireContext())
-        view.background = ReaderUiStyle.rounded(requireContext(), palette.surface, ReaderUiStyle.RADIUS_SHEET)
-        binding.toolBar.setBackgroundColor(palette.surface)
-        ReaderUiStyle.styleLabels(view)
-        initData()
-        binding.tvCancel.onClick {
-            dismissAllowingStateLoss()
+        val context = requireContext()
+        val colors = ReaderSheetStyle.textReader(context)
+        val saved = savedInstanceState?.getStringArrayList("quick")
+        selection = if (saved != null) {
+            val enabled = SelectionAction.entries.filter { it.key in saved }.toSet()
+            SelectionActions(enabled, enabled.firstOrNull { it.key == savedInstanceState.getString("open") })
+        } else SelectionActions.load(context)
+        continuous = savedInstanceState?.getBoolean("continuous") ?: (AppConfig.contentSelectSpeakMod == 1)
+        val controls = mutableMapOf<SelectionAction, AppCompatCheckBox>()
+        section(binding.options, R.string.sel_actions)
+        SelectionAction.entries.chunked(3).forEach { actions ->
+            val row = LinearLayout(context)
+            actions.forEach { action ->
+                val toggle = AppCompatCheckBox(context).apply {
+                    setText(action.label)
+                    buttonDrawable = null
+                    minHeight = 46.dpToPx()
+                    gravity = Gravity.CENTER
+                    textSize = 14f
+                    compoundDrawablePadding = 3.dpToPx()
+                    setPadding(3.dpToPx(), 4.dpToPx(), 3.dpToPx(), 4.dpToPx())
+                }
+                controls[action] = toggle
+                row.addView(toggle, LinearLayout.LayoutParams(0, -1, 1f).apply {
+                    if (action != actions.last()) marginEnd = 6.dpToPx()
+                })
+            }
+            binding.options.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 6.dpToPx() })
         }
-        binding.tvOk.onClick {
-            saveConfig()
+        val warning = caption(binding.options, R.string.sel_none_hint).apply {
+            setTextColor(context.getCompatColor(R.color.action_remove))
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
+        section(binding.options, R.string.sel_on_select)
+        val defaults = listOf(null, SelectionAction.DICT, SelectionAction.AI)
+        val auto = segments(binding.options, listOf(R.string.sel_menu, R.string.dict, R.string.ask_ai))
+        caption(binding.options, R.string.sel_default_hint)
+        val speech = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        binding.options.addView(speech, -1, -2)
+        section(speech, R.string.sel_read_mode)
+        val mode = segments(speech, listOf(R.string.sel_once, R.string.sel_from))
+        caption(speech, R.string.sel_shortcut)
+
+        fun render() {
+            controls.forEach { (action, button) ->
+                val checked = action in selection.enabled
+                button.isChecked = checked
+                button.setTextColor(if (checked) colors.accentTextColor else colors.textColor)
+                button.background = ReaderUiStyle.rounded(context, if (checked) colors.panelStrong else colors.panel,
+                    10, if (AppConfig.isEInkMode) colors.stroke else android.graphics.Color.TRANSPARENT)
+                val icon = if (checked) context.getDrawable(R.drawable.ic_lucide_check)?.mutate()?.apply {
+                    DrawableCompat.setTint(this, colors.accentTextColor)
+                    setBounds(0, 0, 15.dpToPx(), 15.dpToPx())
+                } else null
+                button.setCompoundDrawablesRelative(icon, null, null, null)
+                button.doOnLayout {
+                    // Keep check and label centered together, including at large font sizes.
+                    val mark = if (icon == null) 0 else icon.bounds.width() + button.compoundDrawablePadding
+                    val inset = ((it.width - mark - button.paint.measureText(button.text.toString())) / 2)
+                        .toInt().coerceAtLeast(3.dpToPx())
+                    button.setPaddingRelative(inset, 4.dpToPx(), inset, 4.dpToPx())
+                }
+            }
+            warning.isVisible = !selection.canSave
+            binding.actions.tvOk.isEnabled = selection.canSave
+            speech.isVisible = SelectionAction.ALOUD in selection.enabled
+            auto.check(auto.getChildAt(defaults.indexOf(selection.automatic)).id)
+            mode.check(mode.getChildAt(if (continuous) 1 else 0).id)
+        }
+
+        controls.forEach { (action, button) ->
+            button.setOnClickListener {
+                selection = selection.toggle(action)
+                render()
+            }
+        }
+        auto.setOnCheckedChangeListener { group, id ->
+            val chosen = defaults.getOrNull(group.indexOfChild(group.findViewById(id)))
+            if (chosen != selection.automatic) {
+                selection = selection.openWith(chosen)
+                render()
+            }
+        }
+        mode.setOnCheckedChangeListener { group, id -> continuous = group.getChildAt(1).id == id }
+        WindowStyle.action(binding.actions.tvReset, WindowStyle.Action.LINK)
+        binding.actions.tvReset.setOnClickListener {
+            selection = SelectionActions()
+            continuous = false
+            render()
+        }
+        binding.actions.tvCancel.setOnClickListener { dismiss() }
+        binding.actions.tvOk.setOnClickListener {
+            if (!selection.canSave) return@setOnClickListener
+            context.defaultSharedPreferences.edit {
+                putStringSet(PreferKey.contentSelectActions, selection.enabled.map { it.key }.toSet())
+                putString(PreferKey.contentSelectDefaultOpen, selection.automatic?.key.orEmpty())
+                putInt(PreferKey.contentSelectSpeakMod, if (continuous) 1 else 0)
+            }
+            postEvent("contentSelectMenuConfigChanged", true)
+            dismiss()
+        }
+        render()
     }
 
-    private fun initData() {
-        val selected = requireContext().getPrefStringSet(PreferKey.contentSelectActions, null)
-            ?.filterNot { it in removedActionIds }
-            ?.toSet()
-            ?: DEFAULT_ACTIONS.split(",").toSet()
-        actions.forEach { action ->
-            action.checkBox.isChecked = selected.contains(action.id)
-        }
-        val defaultOpen = requireContext().getPrefString(PreferKey.contentSelectDefaultOpen, "").orEmpty()
-            .takeIf { it !in removedActionIds }
-            .orEmpty()
-        val defaultIndex = defaultOpenValues.indexOf(defaultOpen).takeIf { it >= 0 } ?: 0
-        binding.rgDefaultOpen.checkByIndex(defaultIndex)
+    private fun section(parent: LinearLayout, title: Int) {
+        parent.addView(TextView(parent.context).apply {
+            setText(title)
+            setTextColor(context.getCompatColor(R.color.primaryText))
+            textSize = 14f
+            setTypeface(typeface, Typeface.BOLD)
+            setPadding(0, 8.dpToPx(), 0, 8.dpToPx())
+        })
     }
 
-    private fun saveConfig() {
-        val selected = actions
-            .filter { it.checkBox.isChecked }
-            .map { it.id }
-            .toMutableSet()
-        val defaultOpen = defaultOpenValues.getOrElse(binding.rgDefaultOpen.getCheckedIndex()) { "" }
-        if (defaultOpen.isNotEmpty()) {
-            selected += defaultOpen
+    private fun caption(parent: LinearLayout, title: Int) = TextView(parent.context).apply {
+        setText(title)
+        textSize = 13f
+        setTextColor(context.getCompatColor(R.color.secondaryText))
+        setPadding(0, 5.dpToPx(), 0, 6.dpToPx())
+        parent.addView(this)
+    }
+
+    private fun segments(parent: LinearLayout, labels: List<Int>) = RadioGroup(parent.context).apply {
+        orientation = LinearLayout.HORIZONTAL
+        background = UiCorner.opaqueRounded(context.getCompatColor(R.color.background_menu), UiCorner.actionRadius(context))
+        labels.forEach { title ->
+            addView(ThemeRadioNoButton(context, null).apply {
+                id = View.generateViewId()
+                buttonDrawable = null
+                gravity = Gravity.CENTER
+                setText(title)
+            }, RadioGroup.LayoutParams(0, -1, 1f).apply {
+                val gap = 3.dpToPx()
+                setMargins(gap, gap, gap, gap)
+            })
         }
-        if (selected.isEmpty()) {
-            selected += "copy"
-        }
-        requireContext().putPrefStringSet(PreferKey.contentSelectActions, selected)
-        requireContext().putPrefString(PreferKey.contentSelectDefaultOpen, defaultOpen)
-        postEvent("contentSelectMenuConfigChanged", true)
-        dismissAllowingStateLoss()
+        parent.addView(this, -1, -2)
     }
 }

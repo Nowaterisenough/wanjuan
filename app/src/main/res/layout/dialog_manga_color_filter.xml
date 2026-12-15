@@ -1,56 +1,73 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
     android:padding="16dp">
 
-    <LinearLayout
+    <TextView
+        style="@style/WindowSectionTitle"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical">
+        android:paddingBottom="10dp"
+        android:text="@string/manga_color_filter" />
 
-        <TextView style="@style/WindowSectionTitle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:paddingBottom="8dp"
-            android:text="@string/manga_color_filter" />
+    <androidx.core.widget.NestedScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
 
-        <io.wanjuan.app.ui.widget.DetailSeekBar
-            android:id="@+id/dsb_brightness"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            app:max="255"
-            app:title="@string/brightness" />
+            android:orientation="vertical">
 
-        <io.wanjuan.app.ui.widget.DetailSeekBar
-            android:id="@+id/dsb_r"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            app:max="255"
-            app:title="R" />
+            <io.wanjuan.app.ui.widget.DetailSeekBar
+                android:id="@+id/dsb_brightness"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:max="255"
+                app:title="@string/brightness" />
 
-        <io.wanjuan.app.ui.widget.DetailSeekBar
-            android:id="@+id/dsb_g"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            app:max="255"
-            app:title="G" />
+            <io.wanjuan.app.ui.widget.DetailSeekBar
+                android:id="@+id/dsb_r"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:max="255"
+                app:title="@string/mg_red" />
 
-        <io.wanjuan.app.ui.widget.DetailSeekBar
-            android:id="@+id/dsb_b"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            app:max="255"
-            app:title="B" />
+            <io.wanjuan.app.ui.widget.DetailSeekBar
+                android:id="@+id/dsb_g"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:max="255"
+                app:title="@string/mg_green" />
 
-        <io.wanjuan.app.ui.widget.DetailSeekBar
-            android:id="@+id/dsb_a"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            app:max="255"
-            app:title="A" />
+            <io.wanjuan.app.ui.widget.DetailSeekBar
+                android:id="@+id/dsb_b"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:max="255"
+                app:title="@string/mg_blue" />
 
-    </LinearLayout>
+            <io.wanjuan.app.ui.widget.DetailSeekBar
+                android:id="@+id/dsb_a"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:max="255"
+                app:title="@string/mg_alpha" />
 
-</androidx.core.widget.NestedScrollView>
+            <TextView
+                style="@style/AppCaption"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingTop="6dp"
+                android:text="@string/mg_color_hint" />
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+
+    <include
+        android:id="@+id/actions"
+        layout="@layout/view_window_reset_actions" />
+</LinearLayout>

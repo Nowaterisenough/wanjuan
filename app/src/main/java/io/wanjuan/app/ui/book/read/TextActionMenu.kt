@@ -1,296 +1,207 @@
 package io.wanjuan.app.ui.book.read
 
-import android.annotation.SuppressLint
 import android.app.SearchManager
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ResolveInfo
+import android.graphics.Color
+import android.graphics.Rect
 import android.net.Uri
 import android.view.Gravity
 import android.view.LayoutInflater
-import android.view.Menu
 import android.view.View
 import android.view.ViewGroup
+import android.view.View.MeasureSpec
 import android.widget.PopupWindow
-import androidx.appcompat.view.SupportMenuInflater
-import androidx.appcompat.view.menu.MenuBuilder
-import androidx.appcompat.view.menu.MenuItemImpl
-import androidx.core.view.isVisible
+import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.widget.PopupMenu
+import androidx.core.view.children
+import com.google.android.flexbox.FlexboxLayout
 import io.wanjuan.app.R
-import io.wanjuan.app.base.adapter.ItemViewHolder
-import io.wanjuan.app.base.adapter.RecyclerAdapter
 import io.wanjuan.app.constant.AppLog
 import io.wanjuan.app.constant.PreferKey
-import io.wanjuan.app.databinding.ItemTextBinding
 import io.wanjuan.app.databinding.PopupActionMenuBinding
 import io.wanjuan.app.help.config.AppConfig
-import io.wanjuan.app.utils.getPrefBoolean
-import io.wanjuan.app.utils.getPrefString
-import io.wanjuan.app.utils.getPrefStringSet
+import io.wanjuan.app.lib.theme.UiCorner
+import io.wanjuan.app.lib.theme.uiTypeface
+import io.wanjuan.app.ui.book.read.config.ReaderSheetStyle
+import io.wanjuan.app.ui.book.read.config.ReaderUiStyle
 import io.wanjuan.app.utils.dpToPx
-import io.wanjuan.app.utils.gone
+import io.wanjuan.app.utils.getPrefBoolean
 import io.wanjuan.app.utils.isAbsUrl
-import io.wanjuan.app.utils.printOnDebug
 import io.wanjuan.app.utils.sendToClip
 import io.wanjuan.app.utils.share
 import io.wanjuan.app.utils.toastOnUi
-import io.wanjuan.app.utils.visible
 
-@SuppressLint("RestrictedApi")
 class TextActionMenu(private val context: Context, private val callBack: CallBack) :
     PopupWindow(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT) {
 
     private val binding = PopupActionMenuBinding.inflate(LayoutInflater.from(context))
-    private val adapter = Adapter(context).apply {
-        setHasStableIds(true)
-    }
-    private val allMenuItems: List<MenuItemImpl>
-    private val visibleMenuItems = arrayListOf<MenuItemImpl>()
-    private val moreMenuItems = arrayListOf<MenuItemImpl>()
-    private val expandTextMenu get() = context.getPrefBoolean(PreferKey.expandTextMenu)
+    private val extraItems = PopupMenu(context, binding.root).apply {
+        inflate(R.menu.content_select_action)
+    }.menu.children.filter { item -> SelectionAction.entries.none { it.menuId == item.itemId } }.toList()
+    private var preferences = SelectionActions.load(context)
+    private var expanded = false
+    private var anchor: Anchor? = null
 
-    private val configuredActionIds: Set<String>
-        get() = context.getPrefStringSet(
-            PreferKey.contentSelectActions,
-            mutableSetOf("replace", "copy", "bookmark", "aloud", "dict", "ask_ai")
-        )?.filterNot { it == "generate_image" }?.toSet() ?: emptySet()
-
-    private val defaultOpenActionId: String
-        get() = context.getPrefString(PreferKey.contentSelectDefaultOpen, "").orEmpty()
-
-    private fun menuItemToActionId(itemId: Int): String? = when (itemId) {
-        R.id.menu_replace -> "replace"
-        R.id.menu_copy -> "copy"
-        R.id.menu_bookmark -> "bookmark"
-        R.id.menu_aloud -> "aloud"
-        R.id.menu_dict -> "dict"
-        R.id.menu_ask_ai -> "ask_ai"
-        else -> null
-    }
+    private data class Anchor(val view: View, val height: Int, val center: Int, val top: Int, val bottom: Int)
 
     init {
-        @SuppressLint("InflateParams")
         contentView = binding.root
-
         isTouchable = true
         isOutsideTouchable = false
         isFocusable = false
-        elevation = 14f.dpToPx()
-
-        val myMenu = MenuBuilder(context)
-        val otherMenu = MenuBuilder(context)
-        SupportMenuInflater(context).inflate(R.menu.content_select_action, myMenu)
-        onInitializeMenu(otherMenu)
-        allMenuItems = myMenu.visibleItems + otherMenu.visibleItems
-        binding.recyclerView.adapter = adapter
-        binding.recyclerViewMore.adapter = adapter
-        setOnDismissListener {
-            if (!context.getPrefBoolean(PreferKey.expandTextMenu)) {
-                binding.ivMenuMore.setImageResource(R.drawable.ic_more_vert)
-                binding.recyclerViewMore.gone()
-                adapter.setItems(visibleMenuItems)
-                binding.recyclerView.visible()
-            }
-        }
-        binding.ivMenuMore.setOnClickListener {
-            if (binding.recyclerView.isVisible) {
-                binding.ivMenuMore.setImageResource(R.drawable.ic_arrow_back)
-                adapter.setItems(moreMenuItems)
-                binding.recyclerView.gone()
-                binding.recyclerViewMore.visible()
-            } else {
-                binding.ivMenuMore.setImageResource(R.drawable.ic_more_vert)
-                binding.recyclerViewMore.gone()
-                adapter.setItems(visibleMenuItems)
-                binding.recyclerView.visible()
-            }
-        }
-        upMenu()
-    }
-
-    private fun filteredMenuItems(): List<MenuItemImpl> {
-        return allMenuItems.filter { item ->
-            menuItemToActionId(item.itemId)?.let { configuredActionIds.contains(it) } ?: false
-        }
+        elevation = 5f.dpToPx()
+        setOnDismissListener { anchor = null }
     }
 
     fun upMenu() {
-        visibleMenuItems.clear()
-        moreMenuItems.clear()
-        val filteredItems = filteredMenuItems()
-        visibleMenuItems.addAll(filteredItems)
-        if (expandTextMenu) {
-            adapter.setItems(filteredItems)
-            binding.ivMenuMore.gone()
-        } else {
-            adapter.setItems(visibleMenuItems)
-            if (moreMenuItems.isEmpty()) {
-                binding.ivMenuMore.gone()
-            } else {
-                binding.ivMenuMore.visible()
-            }
-        }
+        preferences = SelectionActions.load(context)
+        expanded = context.getPrefBoolean(PreferKey.expandTextMenu)
+        if (isShowing) render()
     }
 
-    fun show(
-        view: View,
-        windowHeight: Int,
-        startX: Int,
-        startTopY: Int,
-        startBottomY: Int,
-        endX: Int,
-        endBottomY: Int
-    ) {
-        val defaultActionId = defaultOpenActionId
-        if (defaultActionId.isNotEmpty() && configuredActionIds.contains(defaultActionId)) {
-            val defaultItem = filteredMenuItems().firstOrNull { menuItemToActionId(it.itemId) == defaultActionId }
-            if (defaultItem != null) {
-                if (!callBack.onMenuItemSelected(defaultItem.itemId)) {
-                    onMenuItemSelected(defaultItem)
-                }
-                callBack.onMenuActionFinally()
-                return
-            }
+    fun show(view: View, windowHeight: Int, startX: Int, startTopY: Int,
+             startBottomY: Int, endX: Int, endBottomY: Int) {
+        preferences = SelectionActions.load(context)
+        preferences.automatic?.let {
+            runAction(it.menuId)
+            return
         }
-        contentView.measure(
-            View.MeasureSpec.UNSPECIFIED,
-            View.MeasureSpec.UNSPECIFIED,
-        )
-        val popupWidth = contentView.measuredWidth
-        val popupHeight = contentView.measuredHeight
-        val margin = 8.dpToPx()
-        val spaceAbove = startTopY
-        val spaceBelow = windowHeight - endBottomY
-        val showAbove = spaceAbove >= popupHeight + margin || spaceAbove > spaceBelow
-        val preferredX = ((startX + endX) / 2f - popupWidth / 2f).toInt()
-        val maxX = (view.width - popupWidth - margin).coerceAtLeast(margin)
-        val x = preferredX.coerceIn(margin, maxX)
-        val y = if (showAbove) {
-            (startTopY - popupHeight - margin).coerceAtLeast(margin)
-        } else {
-            (endBottomY + margin).coerceAtMost((windowHeight - popupHeight - margin).coerceAtLeast(margin))
-        }
-        showAtLocation(view, Gravity.TOP or Gravity.START, x, y)
+        anchor = Anchor(view, minOf(windowHeight, view.height), (startX + endX) / 2,
+            startTopY, maxOf(startBottomY, endBottomY))
+        expanded = context.getPrefBoolean(PreferKey.expandTextMenu)
+        render()
     }
 
-    inner class Adapter(context: Context) :
-        RecyclerAdapter<MenuItemImpl, ItemTextBinding>(context) {
-
-        override fun getItemId(position: Int): Long {
-            return position.toLong()
-        }
-
-        override fun getViewBinding(parent: ViewGroup): ItemTextBinding {
-            return ItemTextBinding.inflate(inflater, parent, false)
-        }
-
-        override fun convert(
-            holder: ItemViewHolder,
-            binding: ItemTextBinding,
-            item: MenuItemImpl,
-            payloads: MutableList<Any>
-        ) {
-            with(binding) {
-                textView.text = item.title
+    private fun render() {
+        val target = anchor ?: return
+        val palette = ReaderSheetStyle.textReader(context)
+        val radius = UiCorner.actionRadius(context)
+        binding.root.background = UiCorner.opaqueRoundedStroke(palette.surface,
+            UiCorner.scaledDp(14f), 1.dpToPx(), palette.stroke)
+        binding.actions.removeAllViews()
+        fun add(title: CharSequence, accent: Boolean = false, click: () -> Unit): TextView {
+            val button = TextView(context).apply {
+                text = title
+                textSize = 14f
+                typeface = context.uiTypeface()
+                gravity = Gravity.CENTER
+                setTextColor(if (accent) palette.accentTextColor else palette.textColor)
+                setPadding(9.dpToPx(), 4.dpToPx(), 9.dpToPx(), 4.dpToPx())
+                minWidth = 44.dpToPx()
+                minHeight = 42.dpToPx()
+                isFocusable = true
+                background = UiCorner.actionSelector(if (accent) palette.panelStrong else Color.TRANSPARENT,
+                    palette.panel, radius)
+                setOnClickListener { click() }
             }
+            binding.actions.addView(button, FlexboxLayout.LayoutParams(-2, -2))
+            return button
         }
-
-        override fun registerListener(holder: ItemViewHolder, binding: ItemTextBinding) {
-            holder.itemView.setOnClickListener {
-                getItem(holder.layoutPosition)?.let {
-                    if (!callBack.onMenuItemSelected(it.itemId)) {
-                        onMenuItemSelected(it)
-                    }
-                }
-                callBack.onMenuActionFinally()
-            }
-            holder.itemView.setOnLongClickListener {
-                if (AppConfig.contentSelectSpeakMod == 0) {
-                    AppConfig.contentSelectSpeakMod = 1
-                    context.toastOnUi(R.string.content_select_speak_from_selection)
-                } else {
-                    AppConfig.contentSelectSpeakMod = 0
-                    context.toastOnUi(R.string.content_select_speak_selected)
-                }
+        preferences.enabled.forEach { action ->
+            val button = add(context.getString(action.label)) { runAction(action.menuId) }
+            if (action == SelectionAction.ALOUD) button.setOnLongClickListener {
+                val continuous = AppConfig.contentSelectSpeakMod == 0
+                AppConfig.contentSelectSpeakMod = if (continuous) 1 else 0
+                context.toastOnUi(if (continuous) R.string.content_select_speak_from_selection
+                    else R.string.content_select_speak_selected)
                 true
             }
         }
+        val more = add(if (expanded) context.getString(R.string.sel_less) else "•••", true) {
+            expanded = !expanded
+            render()
+        }
+        more.contentDescription = context.getString(if (expanded) R.string.sel_less else R.string.more_menu)
+        if (expanded) {
+            val first = binding.actions.childCount
+            extraItems.forEach { item -> add(item.title ?: "") { runAction(item.itemId) } }
+            val tools = textTools()
+            if (tools.isNotEmpty()) add(context.getString(R.string.sel_tools)) { chooseTool(tools) }
+            if (binding.actions.childCount > first) {
+                val params = binding.actions.getChildAt(first).layoutParams as FlexboxLayout.LayoutParams
+                params.isWrapBefore = true
+            }
+        }
+        binding.root.scrollTo(0, 0)
+        place(target)
     }
 
-    private fun onMenuItemSelected(item: MenuItemImpl) {
-        when (item.itemId) {
-            R.id.menu_copy -> context.sendToClip(callBack.selectedText)
-            R.id.menu_share_str -> context.share(callBack.selectedText)
-            R.id.menu_browser -> {
-                kotlin.runCatching {
-                    val intent = if (callBack.selectedText.isAbsUrl()) {
-                        Intent(Intent.ACTION_VIEW).apply {
-                            data = Uri.parse(callBack.selectedText)
-                        }
-                    } else {
-                        Intent(Intent.ACTION_WEB_SEARCH).apply {
-                            putExtra(SearchManager.QUERY, callBack.selectedText)
-                        }
-                    }
+    private fun place(target: Anchor) {
+        val margin = 8.dpToPx()
+        val view = target.view
+        val location = IntArray(2)
+        view.getLocationOnScreen(location)
+        val visible = Rect()
+        view.getWindowVisibleDisplayFrame(visible)
+        val top = maxOf(0, visible.top - location[1]) + margin
+        val bottom = minOf(target.height, visible.bottom - location[1]) - margin
+        val limit = (view.width - margin * 2).coerceAtLeast(1)
+        val above = target.top - margin - top
+        val below = bottom - target.bottom - margin
+        val maxHeight = maxOf(above, below, 96.dpToPx()).coerceAtMost((bottom - top).coerceAtLeast(1))
+        contentView.measure(MeasureSpec.makeMeasureSpec(limit, MeasureSpec.AT_MOST),
+            MeasureSpec.makeMeasureSpec(maxHeight, MeasureSpec.AT_MOST))
+        val w = contentView.measuredWidth.coerceAtMost(limit)
+        val h = contentView.measuredHeight.coerceAtMost(maxHeight)
+        val x = (target.center - w / 2).coerceIn(margin, maxOf(margin, view.width - w - margin))
+        val y = if (above >= h || above > below) target.top - margin - h else target.bottom + margin
+        view.getLocationInWindow(location)
+        val left = x + location[0]
+        val offset = y.coerceIn(top, maxOf(top, bottom - h)) + location[1]
+        if (isShowing) update(left, offset, w, h)
+        else {
+            width = w
+            height = h
+            showAtLocation(view, Gravity.TOP or Gravity.LEFT, left, offset)
+        }
+    }
+
+    private fun runAction(id: Int) {
+        try {
+            if (callBack.onMenuItemSelected(id)) return
+            when (id) {
+                R.id.menu_copy -> context.sendToClip(callBack.selectedText)
+                R.id.menu_share_str -> context.share(callBack.selectedText)
+                R.id.menu_browser -> {
+                    val selection = callBack.selectedText
+                    val intent = if (selection.isAbsUrl()) Intent(Intent.ACTION_VIEW, Uri.parse(selection))
+                    else Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, selection)
                     context.startActivity(intent)
-                }.onFailure {
-                    it.printOnDebug()
-                    context.toastOnUi(it.localizedMessage ?: "ERROR")
                 }
             }
-
-            else -> item.intent?.let {
-                kotlin.runCatching {
-                    it.putExtra(Intent.EXTRA_PROCESS_TEXT, callBack.selectedText)
-                    context.startActivity(it)
-                }.onFailure { e ->
-                    AppLog.put("执行文本菜单操作出错\n$e", e, true)
-                }
-            }
+        } catch (e: Exception) {
+            context.toastOnUi(e.localizedMessage ?: "ERROR")
+        } finally {
+            callBack.onMenuActionFinally()
         }
     }
 
-    private fun createProcessTextIntent(): Intent {
-        return Intent()
-            .setAction(Intent.ACTION_PROCESS_TEXT)
-            .setType("text/plain")
-    }
+    private fun textTools(): List<android.content.pm.ResolveInfo> = runCatching {
+        context.packageManager.queryIntentActivities(Intent(Intent.ACTION_PROCESS_TEXT).setType("text/plain"), 0)
+            .filter { it.activityInfo.exported && it.activityInfo.enabled }
+    }.getOrDefault(emptyList())
 
-    private fun getSupportedActivities(): List<ResolveInfo> {
-        return context.packageManager
-            .queryIntentActivities(createProcessTextIntent(), 0)
-    }
-
-    private fun createProcessTextIntentForResolveInfo(info: ResolveInfo): Intent {
-        return createProcessTextIntent()
-            .putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, false)
-            .setClassName(info.activityInfo.packageName, info.activityInfo.name)
-    }
-
-    /**
-     * Start with a menu Item order value that is high enough
-     * so that your "PROCESS_TEXT" menu items appear after the
-     * standard selection menu items like Cut, Copy, Paste.
-     */
-    private fun onInitializeMenu(menu: Menu) {
-        kotlin.runCatching {
-            var menuItemOrder = 100
-            for (resolveInfo in getSupportedActivities()) {
-                menu.add(
-                    Menu.NONE, Menu.NONE,
-                    menuItemOrder++, resolveInfo.loadLabel(context.packageManager)
-                ).intent = createProcessTextIntentForResolveInfo(resolveInfo)
-            }
-        }.onFailure {
-            context.toastOnUi("获取文字操作菜单出错:${it.localizedMessage}")
-        }
+    private fun chooseTool(tools: List<android.content.pm.ResolveInfo>) {
+        val selection = callBack.selectedText
+        val labels = tools.map { it.loadLabel(context.packageManager) }.toTypedArray()
+        callBack.onMenuActionFinally()
+        AlertDialog.Builder(context).setTitle(R.string.sel_tools)
+            .setItems(labels) { _, index ->
+                val info = tools[index].activityInfo
+                runCatching {
+                    context.startActivity(Intent(Intent.ACTION_PROCESS_TEXT).setType("text/plain")
+                        .setClassName(info.packageName, info.name)
+                        .putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, false)
+                        .putExtra(Intent.EXTRA_PROCESS_TEXT, selection))
+                }.onFailure { AppLog.put(context.getString(R.string.sel_tools), it, true) }
+            }.setNegativeButton(R.string.cancel, null).show().also(ReaderUiStyle::styleDialog)
     }
 
     interface CallBack {
         val selectedText: String
-
         fun onMenuItemSelected(itemId: Int): Boolean
-
         fun onMenuActionFinally()
     }
 }

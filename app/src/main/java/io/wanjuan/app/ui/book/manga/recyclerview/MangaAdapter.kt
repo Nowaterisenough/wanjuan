@@ -216,6 +216,16 @@ class MangaAdapter(private val context: Context) :
         if (holder is PageViewHolder) holder.showAvailablePreview()
     }
 
+    private val colorUpdate = Any()
+
+    override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int, payloads: MutableList<Any>) {
+        if (payloads.isNotEmpty() && payloads.all { it === colorUpdate }) {
+            if (holder is PageViewHolder) holder.setImageColorFilter()
+        } else {
+            super.onBindViewHolder(holder, position, payloads)
+        }
+    }
+
     override fun onBindViewHolder(vh: RecyclerView.ViewHolder, position: Int) {
         when (vh) {
             is PageViewHolder -> vh.onBind(getItem(position) as MangaPage)
@@ -260,7 +270,7 @@ class MangaAdapter(private val context: Context) :
 
     fun setMangaImageColorFilter(config: MangaColorFilterConfig) {
         mConfig = config
-        notifyItemRangeChanged(0, itemCount)
+        notifyItemRangeChanged(0, itemCount, colorUpdate)
     }
 
     fun enableMangaEInk(enable: Boolean, value: Int) {

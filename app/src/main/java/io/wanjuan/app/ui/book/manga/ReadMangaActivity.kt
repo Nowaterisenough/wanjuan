@@ -121,7 +121,6 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
     private var committedMangaProgressMinimapChapterIndex: Int? = null
 
     private lateinit var mMangaFooterConfig: MangaFooterConfig
-    private val mLabelBuilder by lazy { StringBuilder() }
 
     private var mMenu: Menu? = null
 
@@ -715,54 +714,22 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
         val chapterPos = page.index
         val imageCount = page.imageCount
         val chapterName = page.mChapterName
-        mMangaFooterConfig.run {
-            mLabelBuilder.clear()
-            binding.infobar.isGone = hideFooter
-            binding.infobar.textInfoAlignment = footerOrientation
-
-            if (!hideChapterName) {
-                mLabelBuilder.append(chapterName).append(" ")
-            }
-
-            if (!hidePageNumber) {
-                if (!hidePageNumberLabel) {
-                    mLabelBuilder.append(getString(R.string.manga_check_page_number))
-                }
-                mLabelBuilder.append("${chapterPos + 1}/${imageCount}").append(" ")
-            }
-
-            if (!hideChapter) {
-                if (!hideChapterLabel) {
-                    mLabelBuilder.append(getString(R.string.manga_check_chapter))
-                }
-                mLabelBuilder.append("${chapterIndex + 1}/${chapterSize}").append(" ")
-            }
-
-            if (!hideProgressRatio) {
-                if (!hideProgressRatioLabel) {
-                    mLabelBuilder.append(getString(R.string.manga_check_progress))
-                }
-                val percent = if (chapterSize == 0 || imageCount == 0 && chapterIndex == 0) {
-                    "0.0%"
-                } else if (imageCount == 0) {
-                    df.format((chapterIndex + 1.0f) / chapterSize.toDouble())
-                } else {
-                    var percent =
-                        df.format(
-                            chapterIndex * 1.0f / chapterSize + 1.0f /
-                                    chapterSize * (chapterPos + 1) / imageCount.toDouble()
-                        )
-                    if (percent == "100.0%" && (chapterIndex + 1 != chapterSize || chapterPos + 1 != imageCount)) {
-                        percent = "99.9%"
-                    }
-                    percent
-                }
-                mLabelBuilder.append(percent)
+        val config = mMangaFooterConfig
+        binding.infobar.isGone = config.hideFooter
+        binding.infobar.textInfoAlignment = config.footerOrientation
+        val percent = when {
+            chapterSize == 0 || (imageCount == 0 && chapterIndex == 0) -> "0.0%"
+            imageCount == 0 -> df.format((chapterIndex + 1.0f) / chapterSize.toDouble())
+            else -> {
+                val ratio = chapterIndex * 1.0f / chapterSize +
+                    1.0f / chapterSize * (chapterPos + 1) / imageCount.toDouble()
+                val value = df.format(ratio)
+                if (value == "100.0%" && (chapterIndex + 1 != chapterSize || chapterPos + 1 != imageCount))
+                    "99.9%" else value
             }
         }
-        binding.infobar.update(
-            if (mLabelBuilder.isEmpty()) "" else mLabelBuilder.toString()
-        )
+        binding.infobar.update(config.formatLabel(this, chapterName, "${chapterPos + 1}/$imageCount",
+            "${chapterIndex + 1}/$chapterSize", percent))
     }
 
     private fun bindMangaProgressMinimap() {
@@ -1464,7 +1431,6 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
 
     override fun updateColorFilter(config: MangaColorFilterConfig) {
         forEachMangaAdapter { setMangaImageColorFilter(config) }
-        updateWindowBrightness(config.l)
     }
 
     @SuppressLint("StringFormatMatches")
@@ -2014,15 +1980,6 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
                 noButton { viewModel.removeFromBookshelf { super.finish() } }
             }
         }
-    }
-
-    fun updateWindowBrightness(brightness: Int) {
-        val layoutParams = window.attributes
-        val normalizedBrightness = brightness.toFloat() / 255.0f
-        layoutParams.screenBrightness = normalizedBrightness.coerceIn(0f, 1f)
-        window.attributes = layoutParams
-        // 强制刷新屏幕
-        window.decorView.postInvalidate()
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {

@@ -5,34 +5,14 @@ import io.wanjuan.app.base.BaseViewModel
 import io.wanjuan.app.constant.AppLog
 import io.wanjuan.app.data.appDb
 import io.wanjuan.app.data.entities.DictRule
-import io.wanjuan.app.help.coroutine.Coroutine
+import kotlinx.coroutines.Dispatchers.IO
+import kotlinx.coroutines.withContext
 
 class DictViewModel(application: Application) : BaseViewModel(application) {
 
-    private var dictJob: Coroutine<String>? = null
+    suspend fun enabledRules() = withContext(IO) { appDb.dictRuleDao.enabled }
 
-    fun initData(onSuccess: (List<DictRule>) -> Unit) {
-        execute {
-            appDb.dictRuleDao.enabled
-        }.onSuccess {
-            onSuccess.invoke(it)
-        }
-    }
-
-    fun dict(
-        dictRule: DictRule,
-        word: String,
-        onFinally: (String) -> Unit
-    ) {
-        dictJob?.cancel()
-        dictJob = execute {
-            dictRule.search(word)
-        }.onSuccess {
-            onFinally.invoke(it)
-        }.onError {
-            onFinally.invoke(it.localizedMessage ?: "ERROR")
-        }
-    }
+    suspend fun search(rule: DictRule, word: String) = withContext(IO) { rule.search(word) }
 
     fun onButtonClick(
         dictRule: DictRule,
