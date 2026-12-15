@@ -11,7 +11,9 @@ object ConfigTag {
     const val SYNC_CONFIG = "syncConfig"
     const val AI_CONFIG = "aiConfig"
     const val COVER_CONFIG = "coverConfig"
-    const val WELCOME_CONFIG = "welcomeConfig"
+    const val RULES_CONFIG = "rulesConfig"
+    const val STORAGE_CONFIG = "storageConfig"
+    const val SOURCE_TOOLS_CONFIG = "sourceToolsConfig"
     const val DISCOVERY_SUBSCRIPTION_CONFIG = "discoverySubscriptionConfig"
 
 }

@@ -2,7 +2,7 @@
     <string name="settings_search">搜索设置</string>
     <string name="settings_none">没有找到相关设置</string>
     <string name="settings_reset_search">清空搜索</string>
-    <string name="settings_reading_look">阅读与外观</string>
+    <string name="settings_reading_look">阅读与界面</string>
     <string name="settings_library_media">书架与媒体</string>
     <string name="settings_rules">内容规则</string>
     <string name="settings_data_services">数据与服务</string>
@@ -12,8 +12,8 @@
     <string name="settings_reader_turn">翻页与按键</string>
     <string name="settings_reader_toolbar">菜单与进度</string>
     <string name="settings_library">书架与启动</string>
-    <string name="settings_network">网络与书源</string>
-    <string name="settings_general">通用设置</string>
+    <string name="settings_network">网络与服务</string>
+    <string name="settings_general">通用与关于</string>
     <string name="settings_media">朗读与多媒体</string>
     <string name="settings_startup">启动与书架</string>
     <string name="settings_updates">更新与下载</string>
@@ -26,8 +26,8 @@
     <string name="settings_maintenance">存储与清理</string>
     <string name="settings_diagnostics">日志与诊断</string>
     <string name="settings_read_hint">按键、选文与菜单</string>
-    <string name="settings_look_hint">主题、图标与底栏</string>
-    <string name="settings_preferences_hint">语言、性能与清理</string>
+    <string name="settings_look_hint">主题、封面与底栏</string>
+    <string name="settings_preferences_hint">语言、性能与诊断</string>
     <string name="settings_legacy">其他设置 其它设置</string>
     <string name="settings_result">搜索结果</string>
     <string name="settings_reader_selection">选文与图片</string>

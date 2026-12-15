@@ -2,39 +2,70 @@
 <androidx.preference.PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
-    <io.wanjuan.app.lib.prefs.IconListPreference
-        android:defaultValue="ic_launcher"
-        android:entries="@array/icon_names"
-        android:entryValues="@array/icons"
-        android:key="launcherIcon"
-        android:summary="@string/change_icon_summary"
-        android:title="@string/change_icon"
-        app:iconSpaceReserved="false"
-        app:icons="@array/icons" />
+    <io.wanjuan.app.lib.prefs.PreferenceCategory
+        android:title="@string/settings_look"
+        app:allowDividerAbove="false"
+        app:allowDividerBelow="false">
 
-    <io.wanjuan.app.lib.prefs.SwitchPreference
-        android:defaultValue="false"
-        android:key="mainTransparentStatusBar"
-        android:summary="@string/main_status_bar_immersion"
-        android:title="@string/main_immersion_status_bar"
-        app:iconSpaceReserved="false" />
+        <io.wanjuan.app.lib.prefs.NameListPreference
+            android:defaultValue="0"
+            android:entries="@array/theme_mode"
+            android:entryValues="@array/theme_mode_v"
+            android:icon="@drawable/ic_lucide_contrast"
+            android:key="themeMode"
+            android:summary="@string/theme_mode_desc"
+            android:title="@string/settings_app_theme"
+            app:iconSpaceReserved="false" />
 
-    <io.wanjuan.app.lib.prefs.Preference
-        android:key="theme_manage"
-        android:summary="@string/theme_list_summary"
-        android:title="@string/theme_list"
-        app:iconSpaceReserved="false" />
+        <io.wanjuan.app.lib.prefs.Preference
+            android:key="theme_manage"
+            android:summary="@string/theme_list_summary"
+            android:title="@string/theme_list"
+            app:iconSpaceReserved="false" />
 
-    <io.wanjuan.app.lib.prefs.Preference
-        android:key="navigation_bar_manage"
-        android:summary="@string/navigation_bar_manage_summary"
-        android:title="@string/navigation_bar_manage"
-        app:iconSpaceReserved="false" />
+        <io.wanjuan.app.lib.prefs.Preference
+            android:key="coverConfig"
+            android:summary="@string/cover_config_summary"
+            android:title="@string/cover_config"
+            app:iconSpaceReserved="false" />
 
-    <io.wanjuan.app.lib.prefs.Preference
-        android:key="coverConfig"
-        android:summary="@string/cover_config_summary"
-        android:title="@string/cover_config"
-        app:iconSpaceReserved="false" />
+        <io.wanjuan.app.lib.prefs.IconListPreference
+            android:defaultValue="ic_launcher"
+            android:entries="@array/icon_names"
+            android:entryValues="@array/icons"
+            android:key="launcherIcon"
+            android:summary="@string/change_icon_summary"
+            android:title="@string/change_icon"
+            app:iconSpaceReserved="false"
+            app:icons="@array/icons" />
+
+    </io.wanjuan.app.lib.prefs.PreferenceCategory>
+
+    <io.wanjuan.app.lib.prefs.PreferenceCategory
+        android:title="@string/settings_navigation"
+        app:allowDividerAbove="false"
+        app:allowDividerBelow="false">
+
+        <io.wanjuan.app.lib.prefs.Preference
+            android:key="discoverySubscriptionSettings"
+            android:title="@string/settings_nav_visibility"
+            android:icon="@drawable/ic_lucide_compass"
+            android:summary="@string/settings_nav_desc"
+            app:iconSpaceReserved="false" />
+
+        <io.wanjuan.app.lib.prefs.Preference
+            android:key="navigation_bar_manage"
+            android:summary="@string/navigation_bar_manage_summary"
+            android:title="@string/navigation_bar_manage"
+            app:iconSpaceReserved="false" />
+
+        <io.wanjuan.app.lib.prefs.SwitchPreference
+            android:defaultValue="false"
+            android:key="mainTransparentStatusBar"
+            android:summary="@string/main_status_bar_immersion"
+            android:title="@string/main_immersion_status_bar"
+            app:iconSpaceReserved="false" />
+
+    </io.wanjuan.app.lib.prefs.PreferenceCategory>
 
 </androidx.preference.PreferenceScreen>

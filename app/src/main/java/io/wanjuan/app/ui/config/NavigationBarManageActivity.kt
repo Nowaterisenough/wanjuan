@@ -19,7 +19,6 @@ import androidx.recyclerview.widget.SimpleItemAnimator
 import io.wanjuan.app.R
 import io.wanjuan.app.base.BaseActivity
 import io.wanjuan.app.constant.EventBus
-import io.wanjuan.app.constant.PreferKey
 import io.wanjuan.app.databinding.ActivityThemeManageBinding
 import io.wanjuan.app.databinding.ItemThemePackageBinding
 import io.wanjuan.app.help.config.AppConfig
@@ -39,7 +38,6 @@ import io.wanjuan.app.utils.externalFiles
 import io.wanjuan.app.utils.getFile
 import io.wanjuan.app.utils.observeEvent
 import io.wanjuan.app.utils.postEvent
-import io.wanjuan.app.utils.putPrefBoolean
 import io.wanjuan.app.utils.toastOnUi
 import io.wanjuan.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers
@@ -324,14 +322,6 @@ class NavigationBarManageActivity : BaseActivity<ActivityThemeManageBinding>() {
                 }
             })
             if (config.layoutMode != "sidebar") {
-                addView(optionRow(
-                    getString(R.string.merge_discovery_rss),
-                    getString(if (AppConfig.mergeDiscoveryRss) R.string.enabled else R.string.disabled)
-                ) {
-                    putPrefBoolean(PreferKey.mergeDiscoveryRss, !AppConfig.mergeDiscoveryRss)
-                    postEvent(EventBus.NOTIFY_MAIN, false)
-                    refreshEditDialog()
-                })
                 addView(optionRow(getString(R.string.bottom_bar_effect_mode), effectModeLabel(config.effectMode)) {
                     selector(
                         getString(R.string.bottom_bar_effect_mode),

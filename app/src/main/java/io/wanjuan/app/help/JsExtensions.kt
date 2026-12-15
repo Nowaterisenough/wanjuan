@@ -157,7 +157,6 @@ interface JsExtensions : JsEncodeUtils {
         }
     }
 
-
     /**
      * 访问网络,返回Response<String>
      */
@@ -474,7 +473,6 @@ interface JsExtensions : JsEncodeUtils {
         }
         return path.substring(FileUtils.getCachePath().length)
     }
-
 
     /**
      * 实现16进制字符串转文件
@@ -942,7 +940,6 @@ interface JsExtensions : JsEncodeUtils {
         }
     }
 
-
 //******************文件操作************************//
 
     /**
@@ -1062,7 +1059,6 @@ interface JsExtensions : JsEncodeUtils {
         return replaceFont(text, errorQueryTTF, correctQueryTTF, false)
     }
 
-
     /**
      * 章节数转数字
      */
@@ -1076,7 +1072,6 @@ interface JsExtensions : JsEncodeUtils {
         }
         return s
     }
-
 
     fun toURL(urlStr: String): JsURL {
         return JsURL(urlStr)
@@ -1208,7 +1203,7 @@ interface JsExtensions : JsEncodeUtils {
      */
     @JavascriptInterface
     fun getThemeMode(): String {
-        return AppConfig.themeMode ?: "0"
+        return AppConfig.themeMode
     }
 
     /**

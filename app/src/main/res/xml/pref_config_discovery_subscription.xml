@@ -14,4 +14,11 @@
         android:title="@string/show_rss"
         app:iconSpaceReserved="false" />
 
+    <io.wanjuan.app.lib.prefs.SwitchPreference
+        android:key="mergeDiscoveryRss"
+        android:title="@string/merge_discovery_rss"
+        android:summary="@string/merge_discovery_rss_summary"
+        android:defaultValue="false"
+        app:iconSpaceReserved="false" />
+
 </androidx.preference.PreferenceScreen>

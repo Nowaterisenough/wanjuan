@@ -30,29 +30,29 @@
     </io.wanjuan.app.lib.prefs.PreferenceCategory>
 
     <io.wanjuan.app.lib.prefs.PreferenceCategory
-        android:title="@string/settings_source_tools"
-        app:allowDividerAbove="false"
-        app:allowDividerBelow="false">
-
-        <io.wanjuan.app.lib.prefs.Preference
-            android:key="checkSource"
-            android:title="@string/check_source_config" />
-
-        <io.wanjuan.app.lib.prefs.Preference
-            android:key="sourceEditMaxLine"
-            android:title="@string/source_edit_text_max_line" />
-
-        <io.wanjuan.app.lib.prefs.Preference
-            android:key="uploadRule"
-            android:summary="@string/direct_link_upload_rule_summary"
-            android:title="@string/direct_link_upload_rule" />
-
-    </io.wanjuan.app.lib.prefs.PreferenceCategory>
-
-    <io.wanjuan.app.lib.prefs.PreferenceCategory
         android:title="@string/web_service"
         app:allowDividerAbove="false"
         app:allowDividerBelow="false">
+
+        <io.wanjuan.app.lib.prefs.SwitchPreference
+            android:persistent="false"
+            android:defaultValue="false"
+            android:icon="@drawable/ic_cfg_web"
+            android:key="webService"
+            android:summary="@string/web_service_desc"
+            android:title="@string/web_service"
+            app:allowDividerBelow="false"
+            app:iconSpaceReserved="false" />
+
+        <io.wanjuan.app.lib.prefs.Preference
+            android:key="copyWebAddress"
+            android:title="@string/settings_web_copy"
+            app:iconSpaceReserved="false" />
+
+        <io.wanjuan.app.lib.prefs.Preference
+            android:key="openWebAddress"
+            android:title="@string/settings_web_open"
+            app:iconSpaceReserved="false" />
 
         <io.wanjuan.app.lib.prefs.Preference
             android:key="webPort"

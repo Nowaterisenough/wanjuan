@@ -232,6 +232,23 @@ class ReadMenuWorkbench(
         if (next == Page.TOC) loadChapters()
     }
 
+    fun openSetting(key: String) {
+        when (key) {
+            "readerFont", "readerSpacing", "readerBackground", PreferKey.textFullJustify -> {
+                appearanceTab = when (key) {
+                    "readerFont" -> 0
+                    "readerBackground" -> 2
+                    else -> 1
+                }
+                show(Page.LAYOUT)
+            }
+            "readerAnimation" -> show(Page.TURN)
+            "clickRegionalConfig" -> show(Page.TOUCH)
+            PreferKey.screenOrientation, PreferKey.keepLight, PreferKey.hideStatusBar -> show(Page.SETTINGS)
+            else -> show(Page.ADVANCED_SETTINGS)
+        }
+    }
+
     fun beginSession() {
         undoConfig = null
         chapterProgress = AppConfig.progressBarBehavior == "page"

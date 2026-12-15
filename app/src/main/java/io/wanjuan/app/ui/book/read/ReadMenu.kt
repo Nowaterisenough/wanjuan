@@ -180,6 +180,11 @@ class ReadMenu @JvmOverloads constructor(
         workbench.show(page)
     }
 
+    fun openSetting(key: String) {
+        if (!isVisible) runMenuIn()
+        workbench.openSetting(key)
+    }
+
     fun refreshReaderSettings() {
         if (workbench.page == ReadMenuWorkbench.Page.SETTINGS) workbench.refresh()
     }

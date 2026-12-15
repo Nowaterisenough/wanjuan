@@ -1,6 +1,5 @@
 package io.wanjuan.app.ui.main.my
 
-import android.content.SharedPreferences
 import android.content.res.XmlResourceParser
 import android.os.Build
 import android.os.Bundle
@@ -14,6 +13,19 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import androidx.preference.Preference
+import androidx.lifecycle.lifecycleScope
+import com.google.android.material.bottomnavigation.BottomNavigationView
+import io.wanjuan.app.data.appDb
+import io.wanjuan.app.help.book.isAudio
+import io.wanjuan.app.help.book.isImage
+import io.wanjuan.app.help.book.isNotShelf
+import io.wanjuan.app.help.book.isVideo
+import io.wanjuan.app.ui.book.read.ReadBookActivity
+import io.wanjuan.app.ui.widget.SourceSelectDialog
+import io.wanjuan.app.lib.dialogs.alert
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.preference.PreferenceCategory
 import androidx.preference.PreferenceGroup
 import androidx.preference.PreferenceScreen
@@ -21,44 +33,27 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import io.wanjuan.app.R
 import io.wanjuan.app.base.BaseFragment
-import io.wanjuan.app.constant.EventBus
 import io.wanjuan.app.constant.PreferKey
 import io.wanjuan.app.databinding.FragmentMyConfigBinding
 import io.wanjuan.app.help.config.AppConfig
-import io.wanjuan.app.help.config.ThemeConfig
-import io.wanjuan.app.lib.dialogs.selector
-import io.wanjuan.app.lib.prefs.NameListPreference
-import io.wanjuan.app.lib.prefs.SwitchPreference
 import io.wanjuan.app.lib.prefs.fragment.PreferenceFragment
 import io.wanjuan.app.lib.theme.UiCorner
 import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.lib.theme.primaryTextColor
 import io.wanjuan.app.lib.theme.secondaryTextColor
-import io.wanjuan.app.service.WebService
 import io.wanjuan.app.sync.remote.SyncSettings
-import io.wanjuan.app.ui.about.AboutActivity
+import io.wanjuan.app.service.WebService
 import io.wanjuan.app.ui.about.ReadRecordActivity
 import io.wanjuan.app.ui.book.bookmark.AllBookmarkActivity
-import io.wanjuan.app.ui.book.cache.CacheManageActivity
 import io.wanjuan.app.ui.book.source.manage.BookSourceActivity
-import io.wanjuan.app.ui.book.toc.rule.TxtTocRuleActivity
 import io.wanjuan.app.ui.config.AppSettingsAdapter
 import io.wanjuan.app.ui.config.AppSettingsPage
 import io.wanjuan.app.ui.config.ConfigActivity
 import io.wanjuan.app.ui.config.SettingsMatch
-import io.wanjuan.app.ui.dict.rule.DictRuleActivity
-import io.wanjuan.app.ui.file.FileManageActivity
 import io.wanjuan.app.ui.main.MainFragmentInterface
-import io.wanjuan.app.ui.replace.ReplaceRuleActivity
 import io.wanjuan.app.ui.rss.source.manage.RssSourceActivity
-import io.wanjuan.app.utils.LogUtils
 import io.wanjuan.app.utils.dpToPx
-import io.wanjuan.app.utils.getPrefBoolean
 import io.wanjuan.app.utils.navigationBarHeight
-import io.wanjuan.app.utils.observeEventSticky
-import io.wanjuan.app.utils.openUrl
-import io.wanjuan.app.utils.putPrefBoolean
-import io.wanjuan.app.utils.sendToClip
 import io.wanjuan.app.utils.setEdgeEffectColor
 import io.wanjuan.app.utils.setOnApplyWindowInsetsListenerCompat
 import io.wanjuan.app.utils.showHelp
@@ -147,8 +142,7 @@ class MyFragment() : BaseFragment(R.layout.fragment_my_config), MainFragmentInte
     /**
      * 配置
      */
-    class MyPreferenceFragment : PreferenceFragment(),
-        SharedPreferences.OnSharedPreferenceChangeListener {
+    class MyPreferenceFragment : PreferenceFragment() {
 
         private data class SubSearchItem(
             val page: AppSettingsPage,
@@ -156,21 +150,46 @@ class MyFragment() : BaseFragment(R.layout.fragment_my_config), MainFragmentInte
             val summary: String,
             val key: String,
             val categoryKey: String = "",
+            val categoryLabel: String = "",
             val readerPath: Int? = null
         ) {
             fun available(): Boolean = when {
                 key == PreferKey.onlyUpdateRead -> AppConfig.autoRefreshBook
+                key == "copyWebAddress" || key == "openWebAddress" ->
+                    WebService.isRun && WebService.hostAddress.startsWith("http")
                 categoryKey == "webdav_config" -> SyncSettings.provider != SyncSettings.GitHub
                 categoryKey == "github_config" -> SyncSettings.provider == SyncSettings.GitHub
                 else -> true
             }
 
-            val searchText = listOf(title, summary, key).joinToString(" ").lowercase()
+            private val aliases = when (key) {
+                PreferKey.ttsEngine -> "tts 语音 声音 听书 发音人"
+                "sysTtsConfig" -> "tts 系统语音 文字转语音"
+                PreferKey.ttsTimer -> "朗读 听书 定时 关闭"
+                "navigation_bar_manage" -> "底栏 导航栏 图标 侧栏"
+                "discoverySubscriptionSettings" -> "发现 订阅 底栏入口"
+                "cacheManage" -> "缓存 下载 离线 管理"
+                "themeMode" -> "暗色 亮色 夜间 护眼 墨水屏 跟随系统"
+                "readerFont" -> "字大小 字号 字体 字重 字间距 行距"
+                "readerSpacing" -> "边距 页眉 页脚 缩进 段间距 段落"
+                "readerAnimation" -> "翻页效果 动效 自动滚动 翻页速度"
+                "readerBackground" -> "背景纸张 文字颜色 段评颜色"
+                else -> ""
+            }
+
+            fun rank(query: String): Int = when {
+                title.equals(query, true) -> 0
+                title.contains(query, true) -> 1
+                aliases.contains(query, true) -> 2
+                categoryLabel.contains(query, true) || summary.contains(query, true) -> 3
+                key.contains(query, true) -> 4
+                else -> Int.MAX_VALUE
+            }
         }
 
         private val subSearchItems by lazy(LazyThreadSafetyMode.NONE) {
             val pages = AppSettingsPage.entries.flatMap { buildPreferenceXmlSearchItems(it) }
-            // Book-only controls are discoverable without a second copy of their settings.
+            // Reader results guide the user to a selected book without duplicating editors.
             val display = buildPreferenceXmlSearchItems(AppSettingsPage.READER,
                 R.xml.pref_reader_display, R.string.settings_path_display)
             fun guide(title: Int, key: String, path: Int, aliases: String = "") =
@@ -190,45 +209,20 @@ class MyFragment() : BaseFragment(R.layout.fragment_my_config), MainFragmentInte
             (pages + display + reader).distinctBy { it.key }
         }
         private lateinit var results: PreferenceCategory
+        private lateinit var readerResults: PreferenceCategory
+
+        private fun resultGroup(label: Int) = PreferenceCategory(requireContext()).apply {
+            title = getString(label)
+            layoutResource = R.layout.item_settings_heading
+            isVisible = false
+            isPersistent = false
+            preferenceScreen.addPreference(this)
+        }
 
         override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
-            putPrefBoolean(PreferKey.webService, WebService.isRun)
             addPreferencesFromResource(R.xml.pref_main)
-            results = PreferenceCategory(requireContext()).apply {
-                title = getString(R.string.settings_result)
-                layoutResource = R.layout.item_settings_heading
-                isVisible = false
-                isPersistent = false
-            }
-            preferenceScreen.addPreference(results)
-            findPreference<SwitchPreference>("webService")?.onLongClick {
-                if (!WebService.isRun) {
-                    return@onLongClick false
-                }
-                context?.selector(arrayListOf("复制地址", "浏览器打开")) { _, i ->
-                    when (i) {
-                        0 -> context?.sendToClip(it.summary.toString())
-                        1 -> context?.openUrl(it.summary.toString())
-                    }
-                }
-                true
-            }
-            observeEventSticky<String>(EventBus.WEB_SERVICE) {
-                findPreference<SwitchPreference>(PreferKey.webService)?.let {
-                    it.isChecked = WebService.isRun
-                    it.summary = if (WebService.isRun) {
-                        WebService.hostAddress
-                    } else {
-                        getString(R.string.web_service_desc)
-                    }
-                }
-            }
-            findPreference<NameListPreference>(PreferKey.themeMode)?.let {
-                it.setOnPreferenceChangeListener { _, _ ->
-                    view?.post { ThemeConfig.applyDayNight(requireContext()) }
-                    true
-                }
-            }
+            results = resultGroup(R.string.settings_result)
+            readerResults = resultGroup(R.string.settings_in_reader)
         }
 
         override fun onCreateLayoutManager(): RecyclerView.LayoutManager {
@@ -265,29 +259,7 @@ class MyFragment() : BaseFragment(R.layout.fragment_my_config), MainFragmentInte
 
         override fun onResume() {
             super.onResume()
-            preferenceManager.sharedPreferences?.registerOnSharedPreferenceChangeListener(this)
-        }
-
-        override fun onPause() {
-            preferenceManager.sharedPreferences?.unregisterOnSharedPreferenceChangeListener(this)
-            super.onPause()
-        }
-
-        override fun onSharedPreferenceChanged(
-            sharedPreferences: SharedPreferences?,
-            key: String?
-        ) {
-            when (key) {
-                PreferKey.webService -> {
-                    if (requireContext().getPrefBoolean("webService")) {
-                        WebService.start(requireContext())
-                    } else {
-                        WebService.stop(requireContext())
-                    }
-                }
-
-                "recordLog" -> LogUtils.upLevel()
-            }
+            (parentFragment as? MyFragment)?.let { it.applySearchQuery(it.settingsSearchView.query.toString()) }
         }
 
         private inline fun PreferenceGroup.forEachPreference(action: (Preference) -> Unit) {
@@ -297,9 +269,10 @@ class MyFragment() : BaseFragment(R.layout.fragment_my_config), MainFragmentInte
         fun filterMainPreferences(query: String?): Boolean {
             val keyword = query?.trim().orEmpty().lowercase()
             results.removeAll()
+            readerResults.removeAll()
             var found = false
             preferenceScreen.forEachPreference { item ->
-                if (item === results) return@forEachPreference
+                if (item === results || item === readerResults) return@forEachPreference
                 val groupMatch = keyword.isEmpty() || item.matches(keyword)
                 if (item is PreferenceGroup) {
                     var any = false
@@ -314,31 +287,78 @@ class MyFragment() : BaseFragment(R.layout.fragment_my_config), MainFragmentInte
                 found = found || item.isVisible
             }
             if (keyword.isNotEmpty()) {
-                for (match in subSearchItems) {
-                    if (!match.searchText.contains(keyword) || !match.available()) continue
-                    results.addPreference(SettingsMatch(requireContext()).apply {
+                val matches = subSearchItems.filter { it.available() && it.rank(keyword) != Int.MAX_VALUE }
+                    .sortedBy { it.rank(keyword) }
+                for (match in matches) {
+                    val group = if (match.readerPath == null) results else readerResults
+                    group.addPreference(SettingsMatch(requireContext()).apply {
                         title = match.title
-                        summary = getString(match.readerPath ?: match.page.title)
-                        icon = findPreference<Preference>(match.page.key)?.icon
-                        isSelectable = match.readerPath == null
-                        if (isSelectable) {
-                            setOnPreferenceClickListener {
-                                openPage(match.page, match.key)
-                                true
+                        summary = if (match.readerPath == null)
+                            listOf(getString(match.page.title), match.categoryLabel)
+                                .filter { it.isNotBlank() }.distinct().joinToString(" → ")
+                        else getString(match.readerPath) + " · " + getString(R.string.settings_reader_choose)
+                        icon = findPreference<Preference>(match.page.parentKey ?: match.page.key)?.icon
+                        setOnPreferenceClickListener {
+                            if (match.readerPath != null) chooseBook(match)
+                            else {
+                                val child = AppSettingsPage.entries.firstOrNull { it.key == match.key }
+                                if (child != null) openPage(child) else openPage(match.page, match.key)
                             }
+                            true
                         }
                     })
                 }
             }
             results.isVisible = results.preferenceCount > 0
+            readerResults.isVisible = readerResults.preferenceCount > 0
             if (view != null) listView.scrollToPosition(0)
-            return found || results.isVisible
+            return found || results.isVisible || readerResults.isVisible
+        }
+
+        private fun chooseBook(match: SubSearchItem) {
+            viewLifecycleOwner.lifecycleScope.launch {
+                val books = withContext(Dispatchers.IO) {
+                    appDb.bookDao.all.filterNot { it.isNotShelf || it.isAudio || it.isVideo || it.isImage }
+                        .sortedByDescending { it.durChapterTime }
+                }
+                if (!isResumed) return@launch
+                if (books.isEmpty()) {
+                    alert(R.string.settings_reader_choose) {
+                        setMessage(getString(R.string.settings_empty_reader))
+                        positiveButton(R.string.settings_back_shelf) {
+                            requireActivity().findViewById<BottomNavigationView>(R.id.bottom_navigation_view)
+                                ?.selectedItemId = R.id.menu_bookshelf
+                        }
+                        cancelButton()
+                    }
+                    return@launch
+                }
+                SourceSelectDialog.show(
+                    context = requireContext(),
+                    title = getString(R.string.settings_reader_choose) + " · " + match.title,
+                    items = books,
+                    selectedKey = null,
+                    displayName = { if (it.author.isBlank()) it.name else "${it.name} · ${it.author}" },
+                    searchTexts = { listOf(it.name, it.author) },
+                    itemKey = { it.bookUrl }
+                ) { book ->
+                    startActivity<ReadBookActivity> {
+                        putExtra("bookUrl", book.bookUrl)
+                        putExtra(ConfigActivity.EXTRA_FOCUS_PREFERENCE, match.key)
+                    }
+                }
+            }
         }
 
         private fun Preference.matches(keyword: String): Boolean {
             val aliases = when (key) {
                 "setting" -> getString(R.string.settings_legacy) + getString(R.string.settings_preferences_hint)
-                "theme_setting" -> getString(R.string.settings_look_hint)
+                "theme_setting" -> getString(R.string.settings_look_hint) + "界面设置"
+                "storage_setting" -> "下载 离线 存储 清理 缓存管理"
+                "rules_setting" -> "规则 目录 净化 替换 字典"
+                "media_setting" -> "TTS 语音 听书 漫画 视频 朗读"
+                "network_setting" -> "Web 网络 服务"
+                "library_setting" -> "启动 主页 书架 更新"
                 "read_setting" -> getString(R.string.read_config) + getString(R.string.settings_read_hint)
                 else -> ""
             }
@@ -352,22 +372,27 @@ class MyFragment() : BaseFragment(R.layout.fragment_my_config), MainFragmentInte
             val parser: XmlResourceParser = resources.getXml(resource)
             try {
                 var categoryKey = ""
+                var categoryLabel = ""
                 var eventType = parser.eventType
                 while (eventType != XmlPullParser.END_DOCUMENT) {
                     if (eventType == XmlPullParser.END_TAG && parser.name.endsWith("PreferenceCategory")) {
                         categoryKey = ""
+                        categoryLabel = ""
                     }
                     if (eventType == XmlPullParser.START_TAG) {
                         val title = collectPreferenceAttr(parser, "title").orEmpty()
                         val key = collectPreferenceAttr(parser, "key").orEmpty()
-                        if (parser.name.endsWith("PreferenceCategory")) categoryKey = key
+                        if (parser.name.endsWith("PreferenceCategory")) {
+                            categoryKey = key
+                            categoryLabel = title
+                        }
                         val supported = key != "launcherIcon" || Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                         if (supported && title.isNotBlank() && key.isNotBlank() &&
                             !parser.name.endsWith("PreferenceCategory") && findPreference<Preference>(key) == null
                         ) {
                             items.add(SubSearchItem(page, title,
                                 collectPreferenceAttr(parser, "summary").orEmpty(), key.removePrefix("search_jump_"),
-                                categoryKey, readerPath))
+                                categoryKey, categoryLabel, readerPath))
                         }
                     }
                     eventType = parser.next()
@@ -405,16 +430,9 @@ class MyFragment() : BaseFragment(R.layout.fragment_my_config), MainFragmentInte
             when (preference.key) {
                 "bookSourceManage" -> startActivity<BookSourceActivity>()
                 "rssSourceManage" -> startActivity<RssSourceActivity>()
-                "replaceManage" -> startActivity<ReplaceRuleActivity>()
-                "dictRuleManage" -> startActivity<DictRuleActivity>()
-                "txtTocRuleManage" -> startActivity<TxtTocRuleActivity>()
                 "bookmark" -> startActivity<AllBookmarkActivity>()
-                "cacheManage" -> startActivity<CacheManageActivity>()
 
-                "fileManage" -> startActivity<FileManageActivity>()
                 "readRecord" -> startActivity<ReadRecordActivity>()
-                "about" -> startActivity<AboutActivity>()
-                "exit" -> activity?.finish()
                 else -> Unit
             }
             return super.onPreferenceTreeClick(preference)

@@ -71,6 +71,11 @@ internal class AppSettingsAdapter(screen: PreferenceScreen, private val home: Bo
                 "read_setting" -> R.string.settings_read_hint
                 "theme_setting" -> R.string.settings_look_hint
                 "setting" -> R.string.settings_preferences_hint
+                "library_setting" -> R.string.settings_home_library
+                "storage_setting" -> R.string.settings_home_storage
+                "media_setting" -> R.string.settings_home_media
+                "rules_setting" -> R.string.settings_home_rules
+                "network_setting" -> R.string.settings_home_network
                 else -> 0
             }
             isVisible = hint != 0 && resources.configuration.screenWidthDp >= 360 &&

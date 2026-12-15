@@ -54,37 +54,6 @@
     </io.wanjuan.app.lib.prefs.PreferenceCategory>
 
     <io.wanjuan.app.lib.prefs.PreferenceCategory
-        android:title="@string/settings_maintenance"
-        app:allowDividerAbove="false"
-        app:allowDividerBelow="false">
-
-        <io.wanjuan.app.lib.prefs.SwitchPreference
-            android:defaultValue="true"
-            android:key="autoClearExpired"
-            android:summary="@string/auto_clear_expired_summary"
-            android:title="@string/auto_clear_expired" />
-
-        <io.wanjuan.app.lib.prefs.Preference
-            android:key="cleanCache"
-            android:summary="@string/clear_cache_summary"
-            android:title="@string/clear_cache"
-            app:iconSpaceReserved="false" />
-
-        <io.wanjuan.app.lib.prefs.Preference
-            android:key="clearWebViewData"
-            android:summary="@string/clear_webview_data_summary"
-            android:title="@string/clear_webview_data"
-            app:iconSpaceReserved="false" />
-
-        <io.wanjuan.app.lib.prefs.Preference
-            android:key="shrinkDatabase"
-            android:summary="@string/shrink_database_summary"
-            android:title="@string/shrink_database"
-            app:iconSpaceReserved="false" />
-
-    </io.wanjuan.app.lib.prefs.PreferenceCategory>
-
-    <io.wanjuan.app.lib.prefs.PreferenceCategory
         android:title="@string/settings_diagnostics"
         app:allowDividerAbove="false"
         app:allowDividerBelow="false">
@@ -101,6 +70,25 @@
             android:key="recordHeapDump"
             android:summary="@string/record_heap_dump_s"
             android:title="@string/record_heap_dump_t"
+            app:iconSpaceReserved="false" />
+
+    </io.wanjuan.app.lib.prefs.PreferenceCategory>
+
+    <io.wanjuan.app.lib.prefs.PreferenceCategory
+        android:title="@string/about"
+        app:allowDividerAbove="false"
+        app:allowDividerBelow="false">
+
+        <io.wanjuan.app.lib.prefs.Preference
+            android:icon="@drawable/ic_cfg_about"
+            android:key="about"
+            android:title="@string/about"
+            app:iconSpaceReserved="false" />
+
+        <io.wanjuan.app.lib.prefs.Preference
+            android:icon="@drawable/ic_exit"
+            android:key="exit"
+            android:title="@string/exit"
             app:iconSpaceReserved="false" />
 
     </io.wanjuan.app.lib.prefs.PreferenceCategory>

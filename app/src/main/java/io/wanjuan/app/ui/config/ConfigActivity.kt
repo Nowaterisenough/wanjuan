@@ -30,20 +30,22 @@ class ConfigActivity : VMBaseActivity<ActivityConfigBinding, ConfigViewModel>() 
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
         applyHeaderColors()
-        when (val configTag = intent.getStringExtra("configTag")) {
-            ConfigTag.READ_CONFIG -> {
-                setTitle(R.string.settings_reader)
-                replaceFragment(configTag, ReaderAdvancedSettingsFragment::class.java)
-            }
-            ConfigTag.LIBRARY_CONFIG, ConfigTag.MEDIA_CONFIG, ConfigTag.NETWORK_CONFIG,
-            ConfigTag.DISCOVERY_SUBSCRIPTION_CONFIG, ConfigTag.OTHER_CONFIG -> replaceFragment(configTag, OtherConfigFragment::class.java)
-            ConfigTag.THEME_CONFIG -> replaceFragment(configTag, ThemeConfigFragment::class.java)
-            ConfigTag.SYNC_CONFIG -> replaceFragment(configTag, SyncConfigFragment::class.java)
-            ConfigTag.AI_CONFIG -> replaceFragment(configTag, AiConfigFragment::class.java)
-            ConfigTag.COVER_CONFIG -> replaceFragment(configTag, CoverConfigFragment::class.java)
-            ConfigTag.WELCOME_CONFIG -> replaceFragment(configTag, WelcomeConfigFragment::class.java)
-            else -> finish()
+        val tag = intent.getStringExtra("configTag")
+        val page = AppSettingsPage.entries.firstOrNull { it.configTag == tag }
+        if (page == null) {
+            finish()
+            return
         }
+        setTitle(page.title)
+        val fragment = when (page) {
+            AppSettingsPage.READER -> ReaderAdvancedSettingsFragment::class.java
+            AppSettingsPage.THEME -> ThemeConfigFragment::class.java
+            AppSettingsPage.SYNC -> SyncConfigFragment::class.java
+            AppSettingsPage.AI -> AiConfigFragment::class.java
+            AppSettingsPage.COVER -> CoverConfigFragment::class.java
+            else -> OtherConfigFragment::class.java
+        }
+        replaceFragment(page.configTag, fragment)
     }
 
     override fun setTitle(resId: Int) {

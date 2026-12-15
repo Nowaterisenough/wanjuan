@@ -353,7 +353,7 @@ class ReadBookActivity : BaseReadBookActivity(),
         super.onPostCreate(savedInstanceState)
         viewModel.initReadBookConfig(intent)
         Looper.myQueue().addIdleHandler {
-            viewModel.initData(intent)
+            initRequestedBook(intent)
             false
         }
         justInitData = true
@@ -361,7 +361,18 @@ class ReadBookActivity : BaseReadBookActivity(),
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        viewModel.initData(intent)
+        setIntent(intent)
+        initRequestedBook(intent)
+    }
+
+    private fun initRequestedBook(request: Intent) {
+        val setting = request.getStringExtra(ConfigActivity.EXTRA_FOCUS_PREFERENCE)
+        request.removeExtra(ConfigActivity.EXTRA_FOCUS_PREFERENCE)
+        viewModel.initData(request) {
+            if (setting != null && !isFinishing && !isDestroyed &&
+                request.getStringExtra("bookUrl") == ReadBook.book?.bookUrl
+            ) binding.readMenu.openSetting(setting)
+        }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

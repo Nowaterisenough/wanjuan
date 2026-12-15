@@ -1,11 +1,11 @@
 package io.wanjuan.app.help.ai
 
 import io.wanjuan.app.constant.PreferKey
-import io.wanjuan.app.utils.getPrefBoolean
-import io.wanjuan.app.utils.getPrefInt
-import io.wanjuan.app.utils.getPrefString
+import io.wanjuan.app.help.config.NavigationSettings
+import io.wanjuan.app.help.config.ThemeConfig
+import io.wanjuan.app.utils.defaultSharedPreferences
+import io.wanjuan.app.utils.runOnUI
 import io.wanjuan.app.utils.putPrefBoolean
-import io.wanjuan.app.utils.putPrefInt
 import io.wanjuan.app.utils.putPrefString
 import org.json.JSONArray
 import org.json.JSONObject
@@ -197,6 +197,11 @@ object AiSettingsTool {
                         is Number -> rawValue.toInt() != 0
                         else -> throw IllegalArgumentException("invalid boolean")
                     }
+                    if (key == PreferKey.mergeDiscoveryRss && value) {
+                        require(NavigationSettings.canMerge(appCtx.defaultSharedPreferences)) {
+                            "合并前请打开发现和订阅，并使用底部导航"
+                        }
+                    }
                     appCtx.putPrefBoolean(key, value)
                 }
 
@@ -208,13 +213,22 @@ object AiSettingsTool {
                         else -> throw IllegalArgumentException("invalid int")
                     }
                     val limited = value.coerceIn(def.min ?: Int.MIN_VALUE, def.max ?: Int.MAX_VALUE)
-                    appCtx.putPrefInt(key, limited)
+                    // Keep the numeric tool API, but match the settings screen's on-disk format.
+                    if (NavigationSettings.theme(appCtx.defaultSharedPreferences) != limited.toString()) {
+                        appCtx.putPrefString(key, limited.toString())
+                        runOnUI { ThemeConfig.applyDayNight(appCtx) }
+                    }
                 }
 
                 else -> {
                     val value = rawValue?.toString()?.trim().orEmpty()
                     if (def.values.isNotEmpty() && value !in def.values) {
                         throw IllegalArgumentException("invalid enum")
+                    }
+                    if (key == PreferKey.defaultHomePage) {
+                        require(value in NavigationSettings.available(appCtx.defaultSharedPreferences)) {
+                            "请先显示相应的导航入口"
+                        }
                     }
                     appCtx.putPrefString(key, value)
                 }
@@ -234,10 +248,13 @@ object AiSettingsTool {
     }
 
     private fun readSettingValue(key: String, type: String): Any? {
-        return when (type) {
-            "boolean" -> appCtx.getPrefBoolean(key, false)
-            "int" -> appCtx.getPrefInt(key, 0)
-            else -> appCtx.getPrefString(key).orEmpty()
+        val prefs = appCtx.defaultSharedPreferences
+        return when (key) {
+            PreferKey.themeMode -> NavigationSettings.theme(prefs).toInt()
+            PreferKey.defaultHomePage -> NavigationSettings.home(prefs)
+            PreferKey.showDiscovery, PreferKey.aiEnterToSend -> prefs.getBoolean(key, true)
+            PreferKey.mergeDiscoveryRss -> NavigationSettings.canMerge(prefs) && prefs.getBoolean(key, false)
+            else -> if (type == "boolean") prefs.getBoolean(key, false) else prefs.getString(key, "").orEmpty()
         }
     }
 

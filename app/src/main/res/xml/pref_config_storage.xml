@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.preference.PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <io.wanjuan.app.lib.prefs.PreferenceCategory
+        android:title="@string/settings_files"
+        app:allowDividerAbove="false"
+        app:allowDividerBelow="false">
+
+        <io.wanjuan.app.lib.prefs.Preference
+            android:key="cacheManage"
+            android:title="@string/settings_offline"
+            android:icon="@drawable/ic_lucide_download"
+            android:summary="@string/cache_manage_summary"
+            app:iconSpaceReserved="false" />
+
+        <io.wanjuan.app.lib.prefs.Preference
+            android:icon="@drawable/ic_folder_outline"
+            android:key="fileManage"
+            android:summary="@string/file_manage_summary"
+            android:title="@string/file_manage"
+            app:iconSpaceReserved="false" />
+
+    </io.wanjuan.app.lib.prefs.PreferenceCategory>
+
+    <io.wanjuan.app.lib.prefs.PreferenceCategory
+        android:title="@string/settings_maintenance"
+        app:allowDividerAbove="false"
+        app:allowDividerBelow="false">
+
+        <io.wanjuan.app.lib.prefs.SwitchPreference
+            android:defaultValue="true"
+            android:key="autoClearExpired"
+            android:summary="@string/auto_clear_expired_summary"
+            android:title="@string/auto_clear_expired" />
+
+        <io.wanjuan.app.lib.prefs.Preference
+            android:key="cleanTemp"
+            android:title="@string/settings_clear_temp"
+            app:iconSpaceReserved="false" />
+
+        <io.wanjuan.app.lib.prefs.Preference
+            android:key="cleanCache"
+            android:summary="@string/settings_clear_desc"
+            android:title="@string/settings_clear_all"
+            app:iconSpaceReserved="false" />
+
+        <io.wanjuan.app.lib.prefs.Preference
+            android:key="clearWebViewData"
+            android:summary="@string/clear_webview_data_summary"
+            android:title="@string/clear_webview_data"
+            app:iconSpaceReserved="false" />
+
+        <io.wanjuan.app.lib.prefs.Preference
+            android:key="shrinkDatabase"
+            android:summary="@string/shrink_database_summary"
+            android:title="@string/shrink_database"
+            app:iconSpaceReserved="false" />
+
+    </io.wanjuan.app.lib.prefs.PreferenceCategory>
+
+</androidx.preference.PreferenceScreen>

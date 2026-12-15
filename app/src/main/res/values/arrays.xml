@@ -165,7 +165,7 @@
 		<item>@string/bookshelf</item>
 		<item>@string/discovery</item>
 		<item>@string/rss</item>
-		<item>@string/my</item>
+		<item>@string/setting</item>
 	</string-array>
 
 

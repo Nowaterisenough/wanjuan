@@ -34,13 +34,11 @@ import io.wanjuan.app.utils.putPrefString
 import io.wanjuan.app.utils.stackBlur
 import splitties.init.appCtx
 import java.io.File
-import androidx.core.graphics.drawable.toDrawable
 import io.wanjuan.app.help.coroutine.Coroutine
 import io.wanjuan.app.help.http.newCallResponse
 import io.wanjuan.app.help.http.okHttpClient
 import io.wanjuan.app.utils.CenterCropBitmapDrawable
 import io.wanjuan.app.utils.MD5Utils
-import io.wanjuan.app.utils.getPrefBoolean
 import io.wanjuan.app.utils.putPrefBoolean
 import io.wanjuan.app.utils.toastOnUi
 import java.io.FileOutputStream
@@ -443,11 +441,6 @@ object ThemeConfig {
         )
     }
 
-    fun saveDayTheme(context: Context, name: String) {
-        val config = getDayTheme(context, name)
-        addConfig(config)
-    }
-
     private fun getNightTheme(context: Context, name: String): Config {
         val primary =
             context.getPrefInt(
@@ -534,11 +527,6 @@ object ThemeConfig {
         } else {
             String.format(Locale.US, "%.2f", this).trimEnd('0').trimEnd('.')
         }
-    }
-
-    fun saveNightTheme(context: Context, name: String) {
-        val config = getNightTheme(context, name)
-        addConfig(config)
     }
 
     /**

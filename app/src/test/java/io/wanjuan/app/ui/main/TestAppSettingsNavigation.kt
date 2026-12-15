@@ -29,20 +29,24 @@ class TestAppSettingsNavigation {
             shortcuts.map { it.getAttribute("android:key") })
         val pages = AppSettingsPage.entries
         assertEquals(pages.size, pages.distinctBy { it.configTag }.size)
-        pages.forEach { page -> assertTrue(page.key, page.key in keys) }
-        assertTrue(keys.containsAll(listOf("themeMode", "txtTocRuleManage", "replaceManage",
-            "dictRuleManage", "webService", "fileManage", "cacheManage", "about", "exit")))
+        assertEquals(14, keys.size)
+        assertEquals(pages.filter { it.parentKey == null }.map { it.key }.toSet(), keys.drop(4).toSet())
+        for (page in pages.filter { it.parentKey != null }) assertTrue(page.parentKey in keys)
     }
 
     @Test
     fun splitSectionsRetainExistingPreferencesAndDefaults() {
         val sections = mapOf(
-            "discovery_subscription" to "showDiscovery showRss",
+            "discovery_subscription" to "showDiscovery showRss mergeDiscoveryRss",
             "library" to "defaultHomePage defaultToRead showAddToShelfAlert auto_refresh onlyUpdateRead preDownloadNum defaultBookTreeUri",
             "read" to "volumeKeyPage volumeKeyPageOnPlay keyPageOnLongPress customPageKey mouseWheelPage disableReturnKey pageTouchSlop pageTouchClick noAnimScrollPage selectText expandTextMenu contentSelectMenuConfig clickImgWay progressBarBehavior showBrightnessView showReadTitleAddition readBarStyleFollowPage readMenuAlpha replaceEnableDefault autoChangeSource",
-            "media" to "mediaButtonOnExit readAloudByMediaButton ignoreAudioFocus showMangaUi imageRetainNum videoSetting",
-            "network" to "userAgent customHosts Cronet threadCount checkSource sourceEditMaxLine uploadRule webPort webServiceWakeLock",
-            "other" to "language localPassword process_text antiAlias highBrush bitmapCacheSize autoClearExpired cleanCache clearWebViewData shrinkDatabase recordLog recordHeapDump"
+            "media" to "mediaButtonOnExit readAloudByMediaButton ignoreAudioFocus showMangaUi imageRetainNum videoSetting appTtsEngine sysTtsConfig ttsTimer readAloudByPage streamReadAloudAudio readAloudWakeLock mediaButtonPerNext pauseReadAloudWhilePhoneCalls",
+            "network" to "userAgent customHosts Cronet threadCount webService webPort webServiceWakeLock copyWebAddress openWebAddress",
+            "source_tools" to "checkSource sourceEditMaxLine uploadRule",
+            "rules" to "txtTocRuleManage replaceManage dictRuleManage",
+            "storage" to "cacheManage fileManage autoClearExpired cleanTemp cleanCache clearWebViewData shrinkDatabase",
+            "theme" to "themeMode theme_manage navigation_bar_manage launcherIcon mainTransparentStatusBar coverConfig discoverySubscriptionSettings",
+            "other" to "language localPassword process_text antiAlias highBrush bitmapCacheSize recordLog recordHeapDump about exit"
         )
         for ((name, expected) in sections) {
             val keys = options("config_$name").map { it.getAttribute("android:key") }

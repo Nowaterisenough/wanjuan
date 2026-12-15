@@ -21,9 +21,9 @@ class ConfigViewModel(application: Application) : BaseViewModel(application) {
         }
     }
 
-    fun clearCache() {
+    fun clearCache(includeDownloads: Boolean) {
         execute {
-            BookHelp.clearCache()
+            if (includeDownloads) BookHelp.clearCache()
             FileUtils.delete(context.cacheDir.absolutePath)
         }.onSuccess {
             context.toastOnUi(R.string.clear_cache_success)

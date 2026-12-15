@@ -15,6 +15,27 @@ import io.wanjuan.app.R
 import io.wanjuan.app.base.BaseActivity
 import io.wanjuan.app.constant.EventBus
 import io.wanjuan.app.constant.PreferKey
+import io.wanjuan.app.data.appDb
+import io.wanjuan.app.help.IntentHelp
+import io.wanjuan.app.help.config.NavigationSettings
+import io.wanjuan.app.lib.dialogs.SelectItem
+import io.wanjuan.app.lib.prefs.SwitchPreference
+import io.wanjuan.app.service.BaseReadAloudService
+import io.wanjuan.app.ui.about.AboutActivity
+import io.wanjuan.app.ui.book.cache.CacheManageActivity
+import io.wanjuan.app.ui.book.read.config.SpeakEngineDialog
+import io.wanjuan.app.ui.book.toc.rule.TxtTocRuleActivity
+import io.wanjuan.app.ui.dict.rule.DictRuleActivity
+import io.wanjuan.app.ui.file.FileManageActivity
+import io.wanjuan.app.ui.replace.ReplaceRuleActivity
+import io.wanjuan.app.utils.GSON
+import io.wanjuan.app.utils.StringUtils
+import io.wanjuan.app.utils.defaultSharedPreferences
+import io.wanjuan.app.utils.fromJsonObject
+import io.wanjuan.app.utils.observeEventSticky
+import io.wanjuan.app.utils.openUrl
+import io.wanjuan.app.utils.sendToClip
+import io.wanjuan.app.utils.startActivity
 import io.wanjuan.app.databinding.DialogEditCodeBinding
 import io.wanjuan.app.databinding.DialogEditTextBinding
 import io.wanjuan.app.help.AppFreezeMonitor
@@ -48,7 +69,7 @@ import splitties.init.appCtx
  * The section pages share the original preference handlers and storage keys.
  */
 class OtherConfigFragment : SettingsPreferenceFragment(),
-    SharedPreferences.OnSharedPreferenceChangeListener {
+    SharedPreferences.OnSharedPreferenceChangeListener, SpeakEngineDialog.CallBack {
 
     private val viewModel by activityViewModels<ConfigViewModel>()
     private val packageManager = appCtx.packageManager
@@ -82,10 +103,20 @@ class OtherConfigFragment : SettingsPreferenceFragment(),
                 upPreferenceSummary(PreferKey.userAgent, AppConfig.userAgent)
                 upPreferenceSummary(PreferKey.threadCount, AppConfig.threadCount.toString())
                 upPreferenceSummary(PreferKey.webPort, AppConfig.webPort.toString())
+                findPreference<SwitchPreference>(PreferKey.webService)?.setOnPreferenceChangeListener { _, enabled ->
+                    if (enabled == true) WebService.start(requireContext()) else WebService.stop(requireContext())
+                    true
+                }
+                updateWebService()
+            }
+            AppSettingsPage.SOURCE_TOOLS -> {
                 upPreferenceSummary(PreferKey.checkSource, CheckSource.summary)
                 upPreferenceSummary(PreferKey.sourceEditMaxLine, AppConfig.sourceEditMaxLine.toString())
             }
-            AppSettingsPage.MEDIA -> upPreferenceSummary(PreferKey.imageRetainNum, AppConfig.imageRetainNum.toString())
+            AppSettingsPage.MEDIA -> {
+                upPreferenceSummary(PreferKey.imageRetainNum, AppConfig.imageRetainNum.toString())
+                updateAudio()
+            }
             AppSettingsPage.GENERAL -> upPreferenceSummary(PreferKey.bitmapCacheSize, AppConfig.bitmapCacheSize.toString())
             else -> Unit
         }
@@ -94,17 +125,88 @@ class OtherConfigFragment : SettingsPreferenceFragment(),
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         activity?.setTitle(page.title)
-        preferenceManager.sharedPreferences?.registerOnSharedPreferenceChangeListener(this)
         listView.setEdgeEffectColor(primaryColor)
+        if (page == AppSettingsPage.NETWORK) observeEventSticky<String>(EventBus.WEB_SERVICE) {
+            if (viewLifecycleOwnerLiveData.value != null) updateWebService()
+        }
     }
 
-    override fun onDestroy() {
-        super.onDestroy()
+    override fun onResume() {
+        super.onResume()
+        preferenceManager.sharedPreferences?.registerOnSharedPreferenceChangeListener(this)
+        when (page) {
+            AppSettingsPage.DISCOVERY, AppSettingsPage.LIBRARY -> updateNavigation()
+            AppSettingsPage.MEDIA -> updateAudio()
+            AppSettingsPage.NETWORK -> updateWebService()
+            else -> Unit
+        }
+    }
+
+    override fun onPause() {
         preferenceManager.sharedPreferences?.unregisterOnSharedPreferenceChangeListener(this)
+        super.onPause()
+    }
+
+    private fun updateNavigation() {
+        val prefs = requireContext().defaultSharedPreferences
+        findPreference<ListPreference>(PreferKey.defaultHomePage)?.apply {
+            val labels = resources.getStringArray(R.array.default_home_page_value)
+                .zip(resources.getStringArray(R.array.default_home_page)).toMap()
+            val pages = NavigationSettings.available(prefs)
+            entries = pages.map { labels.getValue(it) }.toTypedArray()
+            entryValues = pages.toTypedArray()
+            value = NavigationSettings.home(prefs)
+        }
+        findPreference<SwitchPreference>(PreferKey.mergeDiscoveryRss)?.apply {
+            isEnabled = NavigationSettings.canMerge(prefs)
+            summary = getString(if (isEnabled) R.string.merge_discovery_rss_summary else R.string.settings_merge_disabled)
+        }
+    }
+
+    private fun updateWebService() {
+        val address = WebService.hostAddress.takeIf { WebService.isRun && it.startsWith("http") }
+        findPreference<SwitchPreference>(PreferKey.webService)?.apply {
+            isChecked = WebService.isRun
+            summary = if (isChecked) WebService.hostAddress else getString(R.string.web_service_desc)
+        }
+        for (key in listOf("copyWebAddress", "openWebAddress")) {
+            findPreference<Preference>(key)?.isVisible = address != null
+        }
+    }
+
+    private fun updateAudio() {
+        findPreference<Preference>(PreferKey.pauseReadAloudWhilePhoneCalls)?.isEnabled = AppConfig.ignoreAudioFocus
+        findPreference<Preference>(PreferKey.ttsTimer)?.summary = if (AppConfig.ttsTimer > 0)
+            getString(R.string.settings_timer_value, AppConfig.ttsTimer) else getString(R.string.settings_timer_off)
+        upSpeakEngineSummary()
+    }
+
+    override fun upSpeakEngineSummary() {
+        val engine = AppConfig.ttsEngine
+        findPreference<Preference>(PreferKey.ttsEngine)?.summary = when {
+            engine.isNullOrBlank() -> null
+            StringUtils.isNumeric(engine) -> appDb.httpTTSDao.getName(engine.toLong())
+            else -> GSON.fromJsonObject<SelectItem<String>>(engine).getOrNull()?.title
+        } ?: getString(R.string.system_tts)
     }
 
     override fun onPreferenceTreeClick(preference: Preference): Boolean {
         when (preference.key) {
+            "txtTocRuleManage" -> startActivity<TxtTocRuleActivity>()
+            "replaceManage" -> startActivity<ReplaceRuleActivity>()
+            "dictRuleManage" -> startActivity<DictRuleActivity>()
+            "cacheManage" -> startActivity<CacheManageActivity>()
+            "fileManage" -> startActivity<FileManageActivity>()
+            "about" -> startActivity<AboutActivity>()
+            "exit" -> activity?.finishAffinity()
+            "copyWebAddress" -> if (WebService.isRun) requireContext().sendToClip(WebService.hostAddress)
+            "openWebAddress" -> if (WebService.isRun) requireContext().openUrl(WebService.hostAddress)
+            PreferKey.ttsEngine -> showDialogFragment(SpeakEngineDialog())
+            "sysTtsConfig" -> IntentHelp.openTTSSetting()
+            PreferKey.ttsTimer -> NumberPickerDialog(requireContext())
+                .setTitle(getString(R.string.settings_speech_timer))
+                .setMinValue(0).setMaxValue(180).setValue(AppConfig.ttsTimer)
+                .show { AppConfig.ttsTimer = it }
             PreferKey.userAgent -> showUserAgentDialog()
             PreferKey.customHosts -> showCustomHostsDialog()
             PreferKey.videoSetting -> showDialogFragment(SettingsDialog(requireActivity()))
@@ -140,7 +242,8 @@ class OtherConfigFragment : SettingsPreferenceFragment(),
                     AppConfig.webPort = it
                 }
 
-            PreferKey.cleanCache -> clearCache()
+            "cleanTemp" -> clearCache(false)
+            PreferKey.cleanCache -> clearCache(true)
             PreferKey.uploadRule -> showDialogFragment<DirectLinkUploadConfig>()
             PreferKey.checkSource -> showDialogFragment<CheckSourceConfig>()
             PreferKey.bitmapCacheSize -> {
@@ -183,7 +286,11 @@ class OtherConfigFragment : SettingsPreferenceFragment(),
 
     override fun onSharedPreferenceChanged(sharedPreferences: SharedPreferences?, key: String?) {
         when (key) {
-            PreferKey.showDiscovery, PreferKey.showRss -> postEvent(EventBus.NOTIFY_MAIN, true)
+            PreferKey.showDiscovery, PreferKey.showRss, PreferKey.bottomBarLayoutMode -> updateNavigation()
+            PreferKey.ignoreAudioFocus, PreferKey.ttsTimer, PreferKey.ttsEngine -> if (page == AppSettingsPage.MEDIA) updateAudio()
+            PreferKey.readAloudByPage, PreferKey.streamReadAloudAudio -> {
+                if (BaseReadAloudService.isRun) postEvent(EventBus.MEDIA_BUTTON, false)
+            }
 
             PreferKey.cronet -> if (AppConfig.isCronet) Cronet.preDownload()
 
@@ -323,13 +430,13 @@ class OtherConfigFragment : SettingsPreferenceFragment(),
         }
     }
 
-    private fun clearCache() {
+    private fun clearCache(includeDownloads: Boolean) {
         requireContext().alert(
-            titleResource = R.string.clear_cache,
-            messageResource = R.string.sure_del
+            titleResource = if (includeDownloads) R.string.settings_clear_all else R.string.settings_clear_temp,
+            messageResource = if (includeDownloads) R.string.settings_clear_confirm else R.string.settings_clear_temp_confirm
         ) {
             okButton {
-                viewModel.clearCache()
+                viewModel.clearCache(includeDownloads)
             }
             noButton()
         }
@@ -345,7 +452,7 @@ class OtherConfigFragment : SettingsPreferenceFragment(),
     }
 
     private fun clearWebViewData() {
-        alert(R.string.clear_webview_data, R.string.sure_del) {
+        alert(R.string.clear_webview_data, R.string.settings_clear_browser_confirm) {
             okButton {
                 viewModel.clearWebViewData()
             }

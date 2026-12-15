@@ -2,7 +2,7 @@
     <string name="settings_search">Search settings</string>
     <string name="settings_none">No matching settings</string>
     <string name="settings_reset_search">Clear search</string>
-    <string name="settings_reading_look">Reading and appearance</string>
+    <string name="settings_reading_look">Reading and interface</string>
     <string name="settings_library_media">Library and media</string>
     <string name="settings_rules">Content rules</string>
     <string name="settings_data_services">Data and services</string>
@@ -12,8 +12,8 @@
     <string name="settings_reader_turn">Page turns and keys</string>
     <string name="settings_reader_toolbar">Menu and progress</string>
     <string name="settings_library">Library and startup</string>
-    <string name="settings_network">Network and sources</string>
-    <string name="settings_general">General</string>
+    <string name="settings_network">Network and services</string>
+    <string name="settings_general">General and about</string>
     <string name="settings_media">Audio and media</string>
     <string name="settings_startup">Startup and library</string>
     <string name="settings_updates">Updates and downloads</string>
@@ -26,8 +26,8 @@
     <string name="settings_maintenance">Storage and cleanup</string>
     <string name="settings_diagnostics">Logs and diagnostics</string>
     <string name="settings_read_hint">Keys and selection</string>
-    <string name="settings_look_hint">Themes and navigation</string>
-    <string name="settings_preferences_hint">Language and storage</string>
+    <string name="settings_look_hint">Themes, covers, navigation</string>
+    <string name="settings_preferences_hint">Language, display, logs</string>
     <string name="settings_legacy">Other settings</string>
     <string name="settings_result">Search results</string>
     <string name="settings_reader_selection">Selection and images</string>
