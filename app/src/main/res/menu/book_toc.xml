@@ -56,12 +56,12 @@
 
         <item
             android:id="@+id/menu_export_bookmark"
-            android:title="@string/export"
+            android:title="@string/mark_json_book"
             app:showAsAction="never" />
 
         <item
             android:id="@+id/menu_export_md"
-            android:title="@string/export_md"
+            android:title="@string/mark_md_book"
             app:showAsAction="never" />
 
     </group>

@@ -1,6 +1,7 @@
 package io.wanjuan.app.ui.book.toc
 
 
+import io.wanjuan.app.ui.book.bookmark.BookmarkExport
 import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.MutableLiveData
@@ -12,12 +13,7 @@ import io.wanjuan.app.data.entities.Book
 import io.wanjuan.app.exception.NoStackTraceException
 import io.wanjuan.app.model.ReadBook
 import io.wanjuan.app.model.localBook.LocalBook
-import io.wanjuan.app.utils.FileDoc
-import io.wanjuan.app.utils.GSON
-import io.wanjuan.app.utils.createFileIfNotExist
-import io.wanjuan.app.utils.openOutputStream
 import io.wanjuan.app.utils.toastOnUi
-import io.wanjuan.app.utils.writeText
 
 class TocViewModel(application: Application) : BaseViewModel(application) {
     var bookUrl: String = ""
@@ -80,45 +76,16 @@ class TocViewModel(application: Application) : BaseViewModel(application) {
         chapterListCallBack?.upAdapter()
     }
 
-    fun saveBookmark(treeUri: Uri) {
+    fun saveBookmark(treeUri: Uri, markdown: Boolean) {
         execute {
             val book = bookData.value
                 ?: throw NoStackTraceException(context.getString(R.string.no_book))
-            val fileName = "bookmark-${book.name} ${book.author}.json"
-            val doc = FileDoc.fromUri(treeUri, true)
-            doc.createFileIfNotExist(fileName).writeText(
-                GSON.toJson(
-                    appDb.bookmarkDao.getByBook(book.name, book.author)
-                )
-            )
+            val notes = appDb.bookmarkDao.getByBook(book.name, book.author)
+            BookmarkExport.save(treeUri, notes, markdown, book.name to book.author)
         }.onError {
             AppLog.put("导出失败\n${it.localizedMessage}", it, true)
         }.onSuccess {
-            context.toastOnUi("导出成功")
-        }
-    }
-
-    fun saveBookmarkMd(treeUri: Uri) {
-        execute {
-            val book = bookData.value
-                ?: throw NoStackTraceException(context.getString(R.string.no_book))
-            val fileName = "bookmark-${book.name} ${book.author}.md"
-            val treeDoc = FileDoc.fromUri(treeUri, true)
-            val fileDoc = treeDoc.createFileIfNotExist(fileName)
-                .openOutputStream()
-                .getOrThrow()
-            fileDoc.use { outputStream ->
-                outputStream.write("## ${book.name} ${book.author}\n\n".toByteArray())
-                appDb.bookmarkDao.getByBook(book.name, book.author).forEach {
-                    outputStream.write("#### ${it.chapterName}\n\n".toByteArray())
-                    outputStream.write("###### 原文\n ${it.bookText}\n\n".toByteArray())
-                    outputStream.write("###### 摘要\n ${it.content}\n\n".toByteArray())
-                }
-            }
-        }.onError {
-            AppLog.put("导出失败\n${it.localizedMessage}", it, true)
-        }.onSuccess {
-            context.toastOnUi("导出成功")
+            context.toastOnUi(R.string.export_success)
         }
     }
 

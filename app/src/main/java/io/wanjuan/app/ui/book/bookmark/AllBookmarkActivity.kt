@@ -1,5 +1,6 @@
 package io.wanjuan.app.ui.book.bookmark
 
+import io.wanjuan.app.lib.dialogs.alert
 import kotlinx.coroutines.flow.MutableStateFlow
 import androidx.appcompat.widget.SearchView
 import android.os.Bundle
@@ -39,8 +40,7 @@ class AllBookmarkActivity : VMBaseActivity<ActivityAllBookmarkBinding, AllBookma
     private val exportDir = registerForActivityResult(HandleFileContract()) {
         it.uri?.let { uri ->
             when (it.requestCode) {
-                1 -> viewModel.exportBookmark(uri)
-                2 -> viewModel.exportBookmarkMd(uri)
+                1, 2 -> viewModel.exportBookmark(uri, markdown = it.requestCode == 2)
                 3 -> { BookmarkMarkdownSync.select(uri); invalidateOptionsMenu() }
             }
         }
@@ -90,7 +90,11 @@ class AllBookmarkActivity : VMBaseActivity<ActivityAllBookmarkBinding, AllBookma
     override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
             R.id.menu_auto_md -> {
-                if (BookmarkMarkdownSync.enabled) BookmarkMarkdownSync.select(null) else exportDir.launch { requestCode = 3 }
+                if (BookmarkMarkdownSync.enabled) BookmarkMarkdownSync.select(null)
+                else alert(R.string.mark_auto_title, R.string.mark_auto_explain) {
+                    okButton { exportDir.launch { requestCode = 3 } }
+                    cancelButton()
+                }
                 invalidateOptionsMenu()
             }
             R.id.menu_export -> exportDir.launch {

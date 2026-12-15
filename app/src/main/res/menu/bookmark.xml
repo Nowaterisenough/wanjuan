@@ -11,11 +11,11 @@
 
     <item
         android:id="@+id/menu_export"
-        android:title="@string/export" />
+        android:title="@string/mark_json_all" />
 
     <item
         android:id="@+id/menu_export_md"
-        android:title="@string/export_md" />
+        android:title="@string/mark_md_all" />
 
     <item android:id="@+id/menu_auto_md" android:title="@string/bookmark_auto_md" android:checkable="true" />
 </menu>

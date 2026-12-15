@@ -1,11 +1,25 @@
 package io.wanjuan.app.ui.book.read
 
 import io.wanjuan.app.data.entities.Bookmark
+import io.wanjuan.app.ui.book.bookmark.BookmarkExport
 import io.wanjuan.app.ui.book.bookmark.matchesBookmark
 import org.junit.Assert.*
 import org.junit.Test
 
 class TestReaderBoundaries {
+    @Test fun separateHeadersEvenWhenOnlyOneFieldChanges() {
+        val notes = listOf(
+            Bookmark(3, "甲", "", 2, 3), Bookmark(2, "甲", "", 1, 4),
+            Bookmark(4, "乙", ""), Bookmark(5, "乙", "作者"), Bookmark(7, "丙", "作者")
+        )
+        val groups = BookmarkExport.groups(notes)
+        assertEquals(4, groups.size)
+        assertEquals(listOf(2L, 3L), groups.values.first().map { it.time })
+        val text = groups.entries.joinToString("") { (book, rows) -> BookmarkExport.markdown(book, rows) }
+        assertEquals(listOf("## 甲", "## 乙", "## 乙 作者", "## 丙 作者"),
+            text.lineSequence().filter { it.startsWith("## ") }.toList())
+    }
+
     @Test fun bookmarkTextIsLiteralAndBookFieldsAreGlobalOnly() {
         val note = Bookmark(bookName = "书名", bookAuthor = "作者", chapterName = "章一",
             bookText = "100% A_B", content = "海港")

@@ -30,7 +30,7 @@ class TestSourceProtocolInstrumented {
         assertTrue(runs.first { it.text == "A" }.baseline < runs.first { it.text == "B" }.baseline)
     }
 
-    @Test fun markdownFollowsEditsAndRetainsOtherFiles() {
+    @Test fun markdownFollowsEditsAndRetainsOtherFiles() = kotlinx.coroutines.runBlocking {
         val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
         val dir = java.io.File(context.cacheDir, "excerpts-${UUID.randomUUID()}").apply { mkdirs() }
         try {

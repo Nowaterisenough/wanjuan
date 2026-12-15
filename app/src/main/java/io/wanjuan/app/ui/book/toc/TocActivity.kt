@@ -51,8 +51,7 @@ class TocActivity : VMBaseActivity<ActivityChapterListBinding, TocViewModel>(),
     private val exportDir = registerForActivityResult(HandleFileContract()) {
         it.uri?.let { uri ->
             when (it.requestCode) {
-                1 -> viewModel.saveBookmark(uri)
-                2 -> viewModel.saveBookmarkMd(uri)
+                1, 2 -> viewModel.saveBookmark(uri, markdown = it.requestCode == 2)
             }
         }
     }

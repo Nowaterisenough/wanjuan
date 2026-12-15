@@ -75,7 +75,12 @@ internal object ExportFiles {
             val original = parent.findFile(name)
             val target = if (original == null) name else
                 name.substringBeforeLast('.') + " (" + System.currentTimeMillis() + ")." + name.substringAfterLast('.')
-            val type = if (name.endsWith(".epub", true)) "application/epub+zip" else "text/plain"
+            val type = when (name.substringAfterLast('.').lowercase()) {
+                "epub" -> "application/epub+zip"
+                "json" -> "application/json"
+                "md" -> "text/markdown"
+                else -> "text/plain"
+            }
             currentCoroutineContext().ensureActive()
             val doc = checkNotNull(parent.createFile(type, target))
             check(doc.uri != original?.uri)

@@ -1,5 +1,10 @@
 package io.wanjuan.app.ui.book.bookmark
 
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.Mutex
+import java.security.MessageDigest
+import io.wanjuan.app.help.book.ExportFiles
+import io.wanjuan.app.R
 import android.content.Context
 import android.net.Uri
 import io.wanjuan.app.constant.AppLog
@@ -41,39 +46,62 @@ internal object BookmarkMarkdownSync {
         start()
     }
 
-    internal fun update(uri: Uri, bookmarks: List<Bookmark>) {
+    private val writes = Mutex()
+
+    private fun digest(text: String) = MessageDigest.getInstance("SHA-256")
+        .digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
+
+    // A marker identifies the book, but only a matching last-write digest permits replacement.
+    internal suspend fun update(uri: Uri, bookmarks: List<Bookmark>) = writes.withLock {
         val folder = FileDoc.fromUri(uri, true).createFolderIfNotExist("万卷摘录")
         val ledger = "files-" + MD5Utils.md5Encode(uri.toString())
         val previous = prefs.getStringSet(ledger, emptySet()).orEmpty()
         val current = mutableSetOf<String>()
-        for ((book, notes) in bookmarks.groupBy { it.bookName to it.bookAuthor }) {
+        val changes = prefs.edit()
+        val files = checkNotNull(folder.list()).associateBy { it.name }
+        var conflict = false
+        for ((book, notes) in BookmarkExport.groups(bookmarks)) {
+            currentCoroutineContext().ensureActive()
             val id = MD5Utils.md5Encode(GSON.toJson(listOf(book.first, book.second)))
             val title = book.first.replace(Regex("""[\\/:*?"<>|\p{Cntrl}]"""), "_").take(48).ifBlank { "摘录" }
-            val name = "$title-${id.take(12)}.md"
             val marker = "<!-- wanjuan-bookmarks:$id -->"
-            val text = buildString {
-                appendLine(marker)
-                appendLine("# ${book.first}")
-                appendLine(book.second)
-                for (note in notes) {
-                    appendLine(); appendLine("## ${note.chapterName}"); appendLine()
-                    note.bookText.lineSequence().forEach { appendLine("> $it") }
-                    appendLine(); appendLine(note.content)
-                }
+            val text = BookmarkExport.markdown(book, notes, marker)
+            val base = "$title-${id.take(12)}.md"
+            val last = prefs.getString("$ledger/book/$id", null)?.takeIf { it in previous } ?: base
+            val existing = files[last]
+            val old = existing?.readText()
+            val known = prefs.getString("$ledger/hash/$last", null)
+            val edited = old != null && (last !in previous || !old.startsWith(marker + "\n") ||
+                (known == null && old != text) || (known != null && digest(old) != known))
+            // Use bounded names on document providers instead of appending a timestamp on every edit.
+            val name = when {
+                !edited && old == text -> last
+                !edited && !folder.isContentScheme -> last
+                base !in files -> base
+                else -> generateSequence(1) { it + 1 }.map { "$title-副本$it-${id.take(12)}.md" }
+                    .first { it !in files && it !in current }
             }
-            val existing = folder.find(name)
-            val oldText = existing?.readText()
-            if (oldText != null && oldText.lineSequence().firstOrNull() != marker) continue
-            if (oldText != text) (existing ?: folder.createFileIfNotExist(name)).writeText(text)
-            current.add(name)
+            if (edited) conflict = true
+            val actual = if (!edited && old == text) name else {
+                val written = ExportFiles.save(folder, name) { it.write(text.toByteArray()) }
+                check(written.readText() == text)
+                written.name
+            }
+            changes.putString("$ledger/book/$id", actual)
+            changes.putString("$ledger/hash/$actual", digest(text))
+            current.add(actual)
         }
         for (name in previous - current) {
-            folder.find(name)?.let { file ->
-                val marker = file.readText().lineSequence().firstOrNull().orEmpty()
-                val id = Regex("<!-- wanjuan-bookmarks:([a-fA-F0-9]{32}) -->").matchEntire(marker)?.groupValues?.get(1)
-                if (id != null && name.endsWith("-${id.take(12)}.md")) file.delete()
+            currentCoroutineContext().ensureActive()
+            val known = prefs.getString("$ledger/hash/$name", null)
+            val file = files[name]
+            if (known != null && file != null) {
+                val old = file.readText()
+                if (old.startsWith("<!-- wanjuan-bookmarks:") && digest(old) == known) file.delete()
             }
+            changes.remove("$ledger/hash/$name")
         }
-        prefs.edit().putStringSet(ledger, current).apply()
+        changes.putStringSet(ledger, current).apply()
+        if (conflict) appCtx.toastOnUi(R.string.mark_conflict)
     }
 }

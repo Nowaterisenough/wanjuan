@@ -4,5 +4,12 @@
     <string name="mark_search">搜索章节、摘录或笔记</string>
     <string name="all_mark_search">搜索书名、作者、章节、摘录或笔记</string>
     <string name="mark_count">书签 %1$d / %2$d</string>
+    <string name="mark_json_all">导出全部书签 · JSON</string>
+    <string name="mark_md_all">导出全部书签 · Markdown</string>
+    <string name="mark_json_book">导出本书书签 · JSON</string>
+    <string name="mark_md_book">导出本书书签 · Markdown</string>
     <string name="mark_delete">删除这条书签及笔记？</string>
+    <string name="mark_conflict">检测到摘录文件已在外部修改，已保留原文件并另存副本。</string>
+    <string name="mark_auto_title">自动更新 Markdown 摘录</string>
+    <string name="mark_auto_explain">将在所选目录的“万卷摘录”下按书自动更新。删除最后一条书签后，未手动修改的对应文件会被移除，外部编辑过的文件会保留。</string>
 </resources>

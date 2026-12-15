@@ -4,5 +4,12 @@
     <string name="mark_search">Search chapters, excerpts or notes</string>
     <string name="all_mark_search">Search books, authors, chapters, excerpts or notes</string>
     <string name="mark_count">%1$d of %2$d bookmarks</string>
+    <string name="mark_json_all">Export all bookmarks · JSON</string>
+    <string name="mark_md_all">Export all bookmarks · Markdown</string>
+    <string name="mark_json_book">Export this book’s bookmarks · JSON</string>
+    <string name="mark_md_book">Export this book’s bookmarks · Markdown</string>
     <string name="mark_delete">Delete this bookmark and its note?</string>
+    <string name="mark_conflict">An excerpt was edited outside the app. Kept the original and saved a separate copy.</string>
+    <string name="mark_auto_title">Automatically update Markdown excerpts</string>
+    <string name="mark_auto_explain">Keep one file per book under 万卷摘录. Unmodified files follow bookmark changes and are removed with the last bookmark. External edits will be preserved.</string>
 </resources>
