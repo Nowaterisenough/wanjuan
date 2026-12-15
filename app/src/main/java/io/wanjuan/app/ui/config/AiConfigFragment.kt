@@ -3,8 +3,9 @@ package io.wanjuan.app.ui.config
 import android.content.SharedPreferences
 import android.os.Bundle
 import android.text.InputType
-import android.text.method.PasswordTransformationMethod
 import android.view.View
+import androidx.appcompat.app.AlertDialog
+import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.Preference
 import io.wanjuan.app.R
@@ -21,9 +22,11 @@ import io.wanjuan.app.lib.prefs.SwitchPreference
 import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.ui.main.ai.AiModelConfig
 import io.wanjuan.app.ui.main.ai.AiProviderConfig
+import io.wanjuan.app.ui.widget.SourceSelectDialog
 import io.wanjuan.app.utils.postEvent
 import io.wanjuan.app.utils.setEdgeEffectColor
 import io.wanjuan.app.utils.toastOnUi
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -52,8 +55,8 @@ class AiConfigFragment : SettingsPreferenceFragment(),
         when (preference.key) {
             "aiAddProvider" -> showEditProviderDialog()
             "aiManageProviders" -> showManageProvidersDialog()
-            "aiAddModel" -> showAddModelOptionsDialog()
-            "aiFetchModels" -> fetchModelsFromCurrentProvider(showSelector = true)
+            "aiAddModel" -> showEditModelDialog()
+            "aiFetchModels" -> fetchModelsFromCurrentProvider()
             "aiManageModels" -> showManageModelsDialog()
             "aiManageNativeTools" -> showManageNativeToolsDialog()
             PreferKey.aiSystemPrompt -> showSystemPromptDialog()
@@ -71,63 +74,69 @@ class AiConfigFragment : SettingsPreferenceFragment(),
         val binding = DialogAiProviderEditBinding.inflate(layoutInflater).apply {
             editProviderName.setText(provider?.name.orEmpty())
             editProviderBaseUrl.setText(provider?.baseUrl ?: "https://api.openai.com/v1")
-            editProviderApiKey.apply {
-                val editing = transformationMethod
-                val masked = PasswordTransformationMethod.getInstance()
-                transformationMethod = if (hasFocus()) editing else masked
-                setOnFocusChangeListener { _, focused ->
-                    transformationMethod = if (focused) editing else masked
-                }
-                setText(provider?.apiKey.orEmpty())
+            editProviderApiKey.setText(provider?.apiKey.orEmpty())
+            fun showHeaders(visible: Boolean) {
+                headersContainer.isVisible = visible
+                toggleHeaders.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0,
+                    if (visible) R.drawable.ic_lucide_chevron_up else R.drawable.ic_lucide_chevron_down, 0)
+            }
+            showHeaders(!provider?.headers.isNullOrBlank())
+            toggleHeaders.setOnClickListener {
+                showHeaders(!headersContainer.isVisible)
+                if (headersContainer.isVisible) editProviderHeaders.requestFocus()
             }
             editProviderHeaders.setText(provider?.headers.orEmpty())
         }
-        alert(
+        val dialog = alert(
             title = getString(
                 if (provider == null) R.string.ai_add_provider else R.string.ai_edit_provider
             )
         ) {
             customView { binding.root }
-            okButton {
-                val name = binding.editProviderName.text?.toString()?.trim().orEmpty()
-                val baseUrl = binding.editProviderBaseUrl.text?.toString()?.trim().orEmpty()
-                val apiKey = binding.editProviderApiKey.text?.toString()?.trim().orEmpty()
-                val headers = binding.editProviderHeaders.text?.toString()?.trim().orEmpty()
-                when {
-                    name.isEmpty() -> {
-                        toastOnUi(R.string.ai_provider_name_required)
-                        return@okButton
-                    }
-
-                    baseUrl.isEmpty() -> {
-                        toastOnUi(R.string.ai_provider_url_required)
-                        return@okButton
-                    }
-                }
-                val providers = AppConfig.aiProviderList.toMutableList()
-                val updated = provider?.copy(
-                    name = name,
-                    baseUrl = baseUrl,
-                    apiKey = apiKey,
-                    headers = headers
-                ) ?: AiProviderConfig(
-                    name = name,
-                    baseUrl = baseUrl,
-                    apiKey = apiKey,
-                    headers = headers
-                )
-                val targetIndex = providers.indexOfFirst { it.id == updated.id }
-                if (targetIndex >= 0) {
-                    providers[targetIndex] = updated
-                } else {
-                    providers.add(updated)
-                }
-                AppConfig.aiProviderList = providers
-                AppConfig.aiCurrentProviderId = updated.id
-                refreshUi()
-                toastOnUi(R.string.ai_provider_saved)
-            }
+            positiveButton(R.string.action_save)
             cancelButton()
+        }
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val name = binding.editProviderName.text?.toString()?.trim().orEmpty()
+            val baseUrl = binding.editProviderBaseUrl.text?.toString()?.trim().orEmpty()
+            val apiKey = binding.editProviderApiKey.text?.toString()?.trim().orEmpty()
+            val headers = binding.editProviderHeaders.text?.toString()?.trim().orEmpty()
+            when {
+                name.isEmpty() -> {
+                    binding.editProviderName.error = getString(R.string.ai_provider_name_required)
+                    binding.editProviderName.requestFocus()
+                    return@setOnClickListener
+                }
+
+                baseUrl.isEmpty() -> {
+                    binding.editProviderBaseUrl.error = getString(R.string.ai_provider_url_required)
+                    binding.editProviderBaseUrl.requestFocus()
+                    return@setOnClickListener
+                }
+            }
+            val providers = AppConfig.aiProviderList.toMutableList()
+            val updated = provider?.copy(
+                name = name,
+                baseUrl = baseUrl,
+                apiKey = apiKey,
+                headers = headers
+            ) ?: AiProviderConfig(
+                name = name,
+                baseUrl = baseUrl,
+                apiKey = apiKey,
+                headers = headers
+            )
+            val targetIndex = providers.indexOfFirst { it.id == updated.id }
+            if (targetIndex >= 0) {
+                providers[targetIndex] = updated
+            } else {
+                providers.add(updated)
+            }
+            AppConfig.aiProviderList = providers
+            AppConfig.aiCurrentProviderId = updated.id
+            refreshUi()
+            toastOnUi(R.string.ai_provider_saved)
+            dialog.dismiss()
         }
     }
 
@@ -137,11 +146,10 @@ class AiConfigFragment : SettingsPreferenceFragment(),
             toastOnUi(R.string.ai_no_providers)
             return
         }
-        context?.selector(
-            getString(R.string.ai_manage_providers),
-            providers.map { it.name }
-        ) { _, _, index ->
-            val provider = providers[index]
+        SourceSelectDialog.show(
+            requireContext(), getString(R.string.ai_manage_providers), providers, AppConfig.aiCurrentProviderId,
+            displayName = { it.name }, searchTexts = { listOf(it.name) }, itemKey = { it.id }
+        ) { provider ->
             context?.selector(
                 provider.name,
                 arrayListOf(
@@ -197,65 +205,49 @@ class AiConfigFragment : SettingsPreferenceFragment(),
             editView.setText(model?.modelId.orEmpty())
             editView.setSelection(editView.text?.length ?: 0)
         }
-        alert(
+        val dialog = alert(
             title = getString(
                 if (model == null) R.string.ai_add_model else R.string.ai_edit_model
             )
         ) {
             customView { binding.root }
-            okButton {
-                val modelId = binding.editView.text?.toString()?.trim().orEmpty()
-                if (modelId.isEmpty()) {
-                    return@okButton
-                }
-                val models = AppConfig.aiModelConfigList.toMutableList()
-                val exists = models.any {
-                    it.providerId == provider.id && it.modelId == modelId && it.id != model?.id
-                }
-                if (exists) {
-                    toastOnUi(R.string.ai_model_exists)
-                    return@okButton
-                }
-                val updated = model?.copy(
-                    providerId = provider.id,
-                    modelId = modelId
-                ) ?: AiModelConfig(
-                    providerId = provider.id,
-                    modelId = modelId
-                )
-                val targetIndex = models.indexOfFirst { it.id == updated.id }
-                if (targetIndex >= 0) {
-                    models[targetIndex] = updated
-                } else {
-                    models.add(updated)
-                }
-                AppConfig.aiModelConfigList = models
-                AppConfig.aiCurrentModelId = updated.id
-                refreshUi()
-                toastOnUi(
-                    if (model == null) R.string.ai_model_added else R.string.ai_model_saved
-                )
-            }
+            positiveButton(R.string.action_save)
             cancelButton()
         }
-    }
-
-    private fun showAddModelOptionsDialog() {
-        if (AppConfig.aiCurrentProvider == null) {
-            toastOnUi(R.string.ai_no_providers)
-            return
-        }
-        context?.selector(
-            getString(R.string.ai_add_model),
-            listOf(
-                getString(R.string.ai_add_model_from_list),
-                getString(R.string.ai_add_model_manual)
-            )
-        ) { _, _, index ->
-            when (index) {
-                0 -> fetchModelsFromCurrentProvider(showSelector = true)
-                1 -> showEditModelDialog()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val modelId = binding.editView.text?.toString()?.trim().orEmpty()
+            if (modelId.isEmpty()) {
+                binding.editView.error = getString(R.string.ai_model_required)
+                return@setOnClickListener
             }
+            val models = AppConfig.aiModelConfigList.toMutableList()
+            val exists = models.any {
+                it.providerId == provider.id && it.modelId == modelId && it.id != model?.id
+            }
+            if (exists) {
+                binding.editView.error = getString(R.string.ai_model_exists)
+                return@setOnClickListener
+            }
+            val updated = model?.copy(
+                providerId = provider.id,
+                modelId = modelId
+            ) ?: AiModelConfig(
+                providerId = provider.id,
+                modelId = modelId
+            )
+            val targetIndex = models.indexOfFirst { it.id == updated.id }
+            if (targetIndex >= 0) {
+                models[targetIndex] = updated
+            } else {
+                models.add(updated)
+            }
+            AppConfig.aiModelConfigList = models
+            AppConfig.aiCurrentModelId = updated.id
+            refreshUi()
+            toastOnUi(
+                if (model == null) R.string.ai_model_added else R.string.ai_model_saved
+            )
+            dialog.dismiss()
         }
     }
 
@@ -269,11 +261,10 @@ class AiConfigFragment : SettingsPreferenceFragment(),
             toastOnUi(R.string.ai_no_models)
             return
         }
-        context?.selector(
-            getString(R.string.ai_manage_models),
-            models.map { it.modelId }
-        ) { _, _, index ->
-            val model = models[index]
+        SourceSelectDialog.show(
+            requireContext(), getString(R.string.ai_manage_models), models, AppConfig.aiCurrentModelId,
+            displayName = { it.modelId }, searchTexts = { listOf(it.modelId) }, itemKey = { it.id }
+        ) { model ->
             context?.selector(
                 model.modelId,
                 arrayListOf(
@@ -295,56 +286,45 @@ class AiConfigFragment : SettingsPreferenceFragment(),
         }
     }
 
-    private fun fetchModelsFromCurrentProvider(showSelector: Boolean = false) {
-        val provider = AppConfig.aiCurrentProvider
-        if (provider == null) {
-            toastOnUi(R.string.ai_no_providers)
-            return
-        }
-        toastOnUi(R.string.ai_fetch_models_loading)
-        lifecycleScope.launch {
-            val result = withContext(IO) {
-                runCatching { AiChatService.fetchModels(provider) }
-            }
-            result.onSuccess { modelIds ->
-                if (modelIds.isEmpty()) {
-                    toastOnUi(R.string.ai_fetch_models_empty)
-                    return@onSuccess
-                }
-                if (showSelector) {
-                    showFetchedModelSelector(provider.id, modelIds)
-                } else {
-                    appendFetchedModels(provider.id, modelIds)
-                }
-            }.onFailure {
-                toastOnUi(getString(R.string.ai_fetch_models_failed, it.localizedMessage ?: "Error"))
+    private fun fetchModelsFromCurrentProvider() {
+        val provider = AppConfig.aiCurrentProvider ?: return
+        val fetch = findPreference<Preference>("aiFetchModels") ?: return
+        fetch.isEnabled = false
+        fetch.summary = getString(R.string.ai_fetch_models_loading)
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                val ids = withContext(IO) { AiChatService.fetchModels(provider).distinct() }
+                if (provider.id != AppConfig.aiCurrentProviderId) return@launch
+                if (ids.isEmpty()) toastOnUi(R.string.ai_fetch_models_empty)
+                else showFetchedModelSelector(provider.id, ids)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                toastOnUi(getString(R.string.ai_fetch_models_failed, e.localizedMessage ?: "Error"))
+            } finally {
+                fetch.isEnabled = AppConfig.aiCurrentProvider != null
+                fetch.summary = context?.getString(R.string.ai_add_model_hint)
             }
         }
     }
 
     private fun showFetchedModelSelector(providerId: String, modelIds: List<String>) {
-        val items = buildList {
-            add(getString(R.string.ai_add_all_models))
-            addAll(modelIds)
-        }
-        context?.selector(
-            getString(R.string.ai_add_model_from_list),
-            items
-        ) { _, _, index ->
-            if (index == 0) {
-                appendFetchedModels(providerId, modelIds)
+        val saved = currentProviderModels().associateBy { it.modelId }
+        val newCount = modelIds.count { it !in saved }
+        val addAll = if (newCount == 0) null else
+            getString(R.string.ai_add_new_count, newCount) to { appendFetchedModels(providerId, modelIds) }
+        SourceSelectDialog.show(
+            requireContext(), getString(R.string.ai_add_model_from_list), modelIds,
+            selectedKey = AppConfig.aiCurrentModelConfig?.modelId, displayName = { it },
+            searchTexts = { listOf(it) }, itemKey = { it }, footerAction = addAll
+        ) { modelId ->
+            val existing = saved[modelId]
+            if (existing != null) {
+                AppConfig.aiCurrentModelId = existing.id
+                refreshUi()
+                toastOnUi(R.string.ai_model_saved)
             } else {
-                val selectedModelId = items[index]
-                val existing = AppConfig.aiModelConfigList.firstOrNull {
-                    it.providerId == providerId && it.modelId == selectedModelId
-                }
-                if (existing != null) {
-                    AppConfig.aiCurrentModelId = existing.id
-                    refreshUi()
-                    toastOnUi(R.string.ai_model_saved)
-                } else {
-                    appendFetchedModels(providerId, listOf(selectedModelId))
-                }
+                appendFetchedModels(providerId, listOf(modelId))
             }
         }
     }
@@ -505,7 +485,11 @@ class AiConfigFragment : SettingsPreferenceFragment(),
             isEnabled = canEnable
             isChecked = AppConfig.aiAssistantEnabled
             summary = getString(
-                if (canEnable) R.string.ai_enable_summary else R.string.ai_enable_summary_disabled
+                when {
+                    currentProvider == null -> R.string.ai_no_active_provider
+                    canEnable -> R.string.ai_toggle_hint
+                    else -> R.string.ai_enable_summary_disabled
+                }
             )
         }
         findPreference<Preference>("aiManageProviders")?.summary =
@@ -534,10 +518,10 @@ class AiConfigFragment : SettingsPreferenceFragment(),
                     append(getString(R.string.ai_manage_models_summary, providerModels.size))
                 }
             }
-        findPreference<Preference>("aiAddModel")?.summary =
-            getString(R.string.ai_add_model_summary_modern)
-        findPreference<Preference>("aiFetchModels")?.summary =
-            getString(R.string.ai_fetch_models_summary_modern)
+        findPreference<Preference>("aiManageProviders")?.isEnabled = currentProvider != null
+        findPreference<Preference>("aiManageModels")?.isEnabled = providerModels.isNotEmpty()
+        findPreference<Preference>("aiAddModel")?.isEnabled = currentProvider != null
+        findPreference<Preference>("aiFetchModels")?.isEnabled = currentProvider != null
         findPreference<Preference>(PreferKey.aiSystemPrompt)?.summary =
             getString(R.string.ai_system_prompt_summary)
         findPreference<Preference>("aiManageNativeTools")?.summary = run {

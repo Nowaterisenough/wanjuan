@@ -400,7 +400,8 @@ class RssFragment() : VMBaseFragment<RssViewModel>(R.layout.fragment_rss), MainF
             title = getString(R.string.rss),
             items = rssSources,
             selectedKey = selectedRssSource?.sourceUrl,
-            displayName = { it.getDisplayNameGroup() },
+            displayName = { it.sourceName },
+            detail = { it.sourceGroup },
             searchTexts = {
                 listOfNotNull(it.sourceName, it.sourceUrl, it.sourceGroup, it.sourceComment)
             },

@@ -14,6 +14,7 @@ import android.view.ViewStub
 import android.widget.EditText
 import android.widget.SeekBar
 import android.widget.TextView
+import androidx.appcompat.widget.Toolbar
 import androidx.core.view.descendants
 import androidx.core.view.isVisible
 import androidx.test.core.app.ActivityScenario
@@ -29,6 +30,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.wanjuan.app.R
 import io.wanjuan.app.data.appDb
+import io.wanjuan.app.help.book.BookHelp
 import io.wanjuan.app.help.config.LocalConfig
 import io.wanjuan.app.help.config.ReadBookConfig
 import io.wanjuan.app.help.config.ReadTipConfig
@@ -294,6 +296,30 @@ class TestReaderParagraphIndent {
             defaults.applySection(AppearanceReset.TURN)
             assertEquals(1, ReadBook.book!!.readConfig?.pageAnim)
         }
+    }
+
+    @Test fun editingSavesOnlyToTheOpenChapterAndRestoresLocalText() = withOpenBook { scenario ->
+        val book = ReadBook.book!!
+        val chapter = ReadBook.curTextChapter!!.chapter
+        val raw = BookHelp.getContent(book, chapter)
+        val editor = ContentEditDialog()
+        scenario.onActivity { editor.showNow(it.supportFragmentManager, "edit") }
+        awaitContent { editor.view?.findViewById<EditText>(R.id.content_view)?.isEnabled == true }
+        scenario.onActivity {
+            val input = editor.requireView().findViewById<EditText>(R.id.content_view)
+            val toolbar = editor.requireView().findViewById<Toolbar>(R.id.tool_bar)
+            assertFalse(toolbar.menu.findItem(R.id.menu_discard_body).isVisible)
+            input.setText("")
+            assertFalse(toolbar.menu.findItem(R.id.menu_save).isEnabled)
+            input.setText("edited fixture text")
+            assertTrue(toolbar.menu.findItem(R.id.menu_discard_body).isVisible)
+            toolbar.menu.performIdentifierAction(R.id.menu_save, 0)
+        }
+        awaitContent { !editor.isAdded }
+        assertEquals("edited fixture text", BookHelp.getContent(book, chapter))
+        val model = ContentEditDialog.ContentEditViewModel()
+        assertTrue(kotlinx.coroutines.runBlocking { model.load(true) }.isNotEmpty())
+        assertEquals(raw, BookHelp.getContent(book, chapter))
     }
 
     private fun withOpenBook(paragraphCount: Int = 20, test: (ActivityScenario<ReadBookActivity>) -> Unit) {

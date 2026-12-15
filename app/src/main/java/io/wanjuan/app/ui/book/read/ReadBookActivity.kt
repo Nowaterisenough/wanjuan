@@ -320,7 +320,7 @@ class ReadBookActivity : BaseReadBookActivity(),
         ReadBook.register(this)
         onBackPressedDispatcher.addCallback(this) {
             if (binding.readAiPanel.isVisible) {
-                binding.readAiPanel.close()
+                binding.readAiPanel.handleBack()
                 return@addCallback
             }
             if (binding.readMenu.handleExpandedBack()) return@addCallback

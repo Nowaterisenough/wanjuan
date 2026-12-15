@@ -3,15 +3,31 @@ package io.wanjuan.app.help.ai
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Rect
 import android.view.MenuInflater
+import android.view.View
+import android.widget.EditText
 import android.widget.FrameLayout
 import androidx.appcompat.view.menu.MenuBuilder
 import androidx.preference.Preference
 import androidx.test.core.app.ActivityScenario
+import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.action.ViewActions.click
+import androidx.test.espresso.action.ViewActions.closeSoftKeyboard
+import androidx.test.espresso.action.ViewActions.replaceText
+import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.matcher.RootMatchers.isDialog
+import androidx.test.espresso.matcher.ViewMatchers.hasErrorText
+import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
+import androidx.test.espresso.matcher.ViewMatchers.isEnabled
+import androidx.test.espresso.matcher.ViewMatchers.withHint
+import androidx.test.espresso.matcher.ViewMatchers.withId
+import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.wanjuan.app.R
 import io.wanjuan.app.help.config.AppConfig
+import io.wanjuan.app.ui.book.read.ReadAiActions
 import io.wanjuan.app.ui.book.read.ReadAiFloatingPanel
 import io.wanjuan.app.ui.config.AiConfigFragment
 import io.wanjuan.app.ui.config.ConfigActivity
@@ -20,7 +36,14 @@ import io.wanjuan.app.ui.main.ai.AiChatMessage
 import io.wanjuan.app.ui.main.ai.AiModelConfig
 import io.wanjuan.app.ui.main.ai.AiProviderConfig
 import io.wanjuan.app.utils.defaultSharedPreferences
+import java.io.File
+import java.net.ServerSocket
+import java.net.Socket
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.*
+import org.hamcrest.Matchers.not
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
@@ -28,12 +51,6 @@ import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
-import java.net.ServerSocket
-import java.net.Socket
-import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 
 @RunWith(AndroidJUnit4::class)
 class TestAiResponsesInstrumented {
@@ -208,6 +225,126 @@ class TestAiResponsesInstrumented {
                 }
             }
             screenshot("ai-responses-settings.png")
+        }
+    }
+
+    @Test fun characterRequiresNameAndExplicitSendWhileKeepingScopeOnBack() {
+        FixtureServer(emptyList()).use { server ->
+            configure(server)
+            var submitted: Triple<String, Boolean, Boolean>? = null
+            ActivityScenario.launch<ConfigActivity>(configIntent()).use { scenario ->
+                scenario.onActivity { activity ->
+                    ReadAiActions.show(activity, manga = true) { prompt, web, chapter ->
+                        submitted = Triple(prompt, web, chapter)
+                    }
+                }
+                fun item(text: Int) = onView(withText(text)).inRoot(isDialog())
+                item(R.string.ai_read_name_title).check(matches(isDisplayed()))
+                screenshot("reader-tasks.png")
+                item(R.string.ai_read_name_title).perform(click())
+                item(R.string.ai_scope_send).check(matches(not(isEnabled())))
+                val input = onView(withHint(R.string.ai_scope_name)).inRoot(isDialog())
+                input.perform(replaceText("  "), closeSoftKeyboard())
+                item(R.string.ai_scope_send).check(matches(not(isEnabled())))
+                input.perform(replaceText("Lin"), closeSoftKeyboard())
+                item(R.string.ai_scope_online).perform(click())
+                item(R.string.back).perform(click())
+                assertNull(submitted)
+                item(R.string.ai_read_name_title).perform(click())
+                input.perform(closeSoftKeyboard()).check(matches(withText("Lin")))
+                screenshot("reader-person.png")
+                item(R.string.ai_scope_send).perform(click())
+                assertTrue(submitted!!.first.contains("Lin"))
+                assertTrue(submitted!!.second)
+                assertFalse(submitted!!.third)
+                assertTrue(server.requests.isEmpty())
+            }
+        }
+    }
+
+    @Test fun historyBackRestoresUnsentDraftAndEmptySendIsDisabled() {
+        ActivityScenario.launch<ConfigActivity>(configIntent()).use { scenario ->
+            scenario.onActivity { activity ->
+                val panel = ReadAiFloatingPanel(activity)
+                activity.addContentView(panel, panelLayoutParams())
+                panel.attach(activity)
+                panel.open(ReadAiFloatingPanel.ReadContext("empty-draft", "Test", "", "", "Chapter", 0, ""))
+                val input = panel.findViewById<EditText>(R.id.et_question)
+                val send = panel.findViewById<View>(R.id.btn_send)
+                assertFalse(send.isEnabled)
+                input.setText("Unsent question")
+                assertTrue(send.isEnabled)
+                panel.findViewById<View>(R.id.btn_history).performClick()
+                assertEquals(View.GONE, panel.findViewById<View>(R.id.input_container).visibility)
+                panel.handleBack()
+                assertEquals(View.VISIBLE, panel.findViewById<View>(R.id.input_container).visibility)
+                assertEquals("Unsent question", input.text.toString())
+                panel.handleBack()
+                assertEquals(View.GONE, panel.visibility)
+            }
+        }
+    }
+
+    @Test fun invalidProviderAndDuplicateModelKeepTheEditorOpen() {
+        FixtureServer(emptyList()).use { server ->
+            configure(server)
+            ActivityScenario.launch<ConfigActivity>(configIntent()).use { scenario ->
+                fun open(key: String) = scenario.onActivity { activity ->
+                    val config = activity.supportFragmentManager.findFragmentByTag(ConfigTag.AI_CONFIG) as AiConfigFragment
+                    config.onPreferenceTreeClick(config.findPreference<Preference>(key)!!)
+                }
+                fun button(label: Int) = onView(withText(label)).inRoot(isDialog()).perform(click())
+                onView(withText(R.string.ai_add_provider)).check(matches(isDisplayed()))
+                screenshot("configured-ai.png")
+                open("aiAddProvider")
+                val name = onView(withId(R.id.edit_provider_name)).inRoot(isDialog())
+                name.check(matches(isDisplayed()))
+                screenshot("provider-form.png")
+                button(R.string.action_save)
+                name.check(matches(hasErrorText(context.getString(R.string.ai_provider_name_required))))
+                onView(withId(R.id.edit_provider_base_url)).inRoot(isDialog()).check { view, _ ->
+                    assertFalse((view as EditText).text.isBlank())
+                }
+                button(android.R.string.cancel)
+                open("aiAddModel")
+                val id = onView(withId(R.id.edit_view)).inRoot(isDialog())
+                id.perform(replaceText("fixture"), closeSoftKeyboard())
+                button(R.string.action_save)
+                id.check(matches(hasErrorText(context.getString(R.string.ai_model_exists))))
+                id.check(matches(withText("fixture")))
+                button(android.R.string.cancel)
+                assertEquals(1, AppConfig.aiModelConfigList.size)
+                assertTrue(server.requests.isEmpty())
+            }
+        }
+    }
+
+    @Test fun composerRemainsAccessibleAboveKeyboard() {
+        ActivityScenario.launch<ConfigActivity>(configIntent()).use { scenario ->
+            lateinit var panel: ReadAiFloatingPanel
+            scenario.onActivity { activity ->
+                panel = ReadAiFloatingPanel(activity)
+                activity.addContentView(panel, FrameLayout.LayoutParams(-1, -2))
+                panel.attach(activity)
+                panel.open(ReadAiFloatingPanel.ReadContext(
+                    bookUrl = "composer-test", bookName = "雾港来信", author = "", sourceName = "",
+                    chapterTitle = "第一章", chapterIndex = 0, selectedText = "", contentScope = "当前章节正文"
+                ), ReadAiFloatingPanel.Anchor(540, 1300, 1450))
+            }
+            val input = onView(withId(R.id.et_question))
+            input.perform(click(), replaceText("上文提及的两个人物是什么关系？"))
+            instrumentation.waitForIdleSync()
+            onView(withId(R.id.btn_send)).check(matches(isDisplayed()))
+            scenario.onActivity {
+                val frame = Rect()
+                panel.getWindowVisibleDisplayFrame(frame)
+                val button = panel.findViewById<View>(R.id.btn_send)
+                val location = IntArray(2)
+                button.getLocationOnScreen(location)
+                assertTrue(location[1] + button.height <= frame.bottom)
+            }
+            screenshot("reader-input.png")
+            scenario.onActivity { panel.close() }
         }
     }
 

@@ -343,7 +343,9 @@ class MyFragment() : BaseFragment(R.layout.fragment_my_config), MainFragmentInte
                     title = getString(R.string.record_open_settings) + " · " + match.title,
                     items = books,
                     selectedKey = null,
-                    displayName = { if (it.author.isBlank()) it.name else "${it.name} · ${it.author}" },
+                    displayName = { it.name },
+                    detail = { it.author },
+                    searchHint = getString(R.string.pick_book),
                     searchTexts = { listOf(it.name, it.author) },
                     itemKey = { it.bookUrl }
                 ) { book ->

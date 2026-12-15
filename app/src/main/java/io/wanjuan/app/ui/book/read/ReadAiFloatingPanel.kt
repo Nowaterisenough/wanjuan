@@ -3,6 +3,7 @@ package io.wanjuan.app.ui.book.read
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.util.AttributeSet
@@ -11,6 +12,7 @@ import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.view.inputmethod.EditorInfo
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -21,39 +23,46 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.doOnLayout
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
+import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
-import io.wanjuan.app.help.ai.AiReadingImages
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import io.noties.markwon.Markwon
+import io.noties.markwon.ext.tables.TablePlugin
+import io.noties.markwon.html.HtmlPlugin
 import io.wanjuan.app.R
 import io.wanjuan.app.databinding.ItemReadAiMessageBinding
 import io.wanjuan.app.databinding.ViewReadAiFloatingPanelBinding
 import io.wanjuan.app.help.ai.AiChatService
+import io.wanjuan.app.help.ai.AiReadingImages
 import io.wanjuan.app.help.config.AppConfig
+import io.wanjuan.app.lib.theme.UiCorner
+import io.wanjuan.app.lib.theme.WindowStyle
 import io.wanjuan.app.lib.theme.accentColor
 import io.wanjuan.app.lib.theme.backgroundColor
 import io.wanjuan.app.lib.theme.primaryTextColor
 import io.wanjuan.app.lib.theme.secondaryTextColor
 import io.wanjuan.app.ui.main.ai.AiChatMessage
 import io.wanjuan.app.utils.ColorUtils
+import io.wanjuan.app.utils.applyTint
 import io.wanjuan.app.utils.dpToPx
+import io.wanjuan.app.utils.getCompatColor
+import io.wanjuan.app.utils.hideSoftInput
 import io.wanjuan.app.utils.sendToClip
 import io.wanjuan.app.utils.setMarkdown
+import io.wanjuan.app.utils.showSoftInput
 import io.wanjuan.app.utils.toastOnUi
-import io.noties.markwon.Markwon
-import io.noties.markwon.ext.tables.TablePlugin
-import io.noties.markwon.html.HtmlPlugin
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers.IO
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers.IO
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class ReadAiFloatingPanel @JvmOverloads constructor(
     context: Context,
@@ -104,6 +113,12 @@ class ReadAiFloatingPanel @JvmOverloads constructor(
     private var downRawY = 0f
     private var startX = 0f
     private var startY = 0f
+    private val viewport = Rect()
+    private val parentOrigin = IntArray(2)
+    private var visibleTop = 0
+    private var visibleBottom = 0
+    private var followReply = true
+    private val fitListener = ViewTreeObserver.OnGlobalLayoutListener { fitVisibleArea() }
 
     init {
         orientation = VERTICAL
@@ -111,6 +126,22 @@ class ReadAiFloatingPanel @JvmOverloads constructor(
             stackFromEnd = true
         }
         binding.answerContainer.adapter = messageAdapter
+        binding.answerContainer.itemAnimator = null
+        binding.answerContainer.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(list: RecyclerView, dx: Int, dy: Int) {
+                if (list.scrollState != RecyclerView.SCROLL_STATE_IDLE || dy < 0) {
+                    followReply = !list.canScrollVertically(1)
+                } else if (!list.canScrollVertically(1)) followReply = true
+                binding.latestAnswer.isVisible = !showingHistory && !followReply && list.canScrollVertically(1)
+            }
+        })
+        binding.latestAnswer.setTextColor(WindowStyle.accent(context))
+        binding.latestAnswer.setOnClickListener {
+            followReply = true
+            scrollToReply()
+        }
+        binding.emptyPrompt.setOnClickListener { binding.etQuestion.showSoftInput() }
+        binding.etQuestion.doAfterTextChanged { updateSendButtonState() }
         binding.btnClose.setOnClickListener { close() }
         binding.btnNewChat.setOnClickListener { startNewChat() }
         binding.btnHistory.setOnClickListener { toggleHistory() }
@@ -122,7 +153,7 @@ class ReadAiFloatingPanel @JvmOverloads constructor(
             }
         }
         binding.etQuestion.setOnEditorActionListener { _, actionId, _ ->
-            if (AppConfig.aiEnterToSend && actionId == EditorInfo.IME_ACTION_SEND) {
+            if (AppConfig.aiEnterToSend && actionId == EditorInfo.IME_ACTION_SEND && answerJob?.isActive != true) {
                 askFromInput()
                 true
             } else {
@@ -155,6 +186,8 @@ class ReadAiFloatingPanel @JvmOverloads constructor(
             visibility = VISIBLE
         }
         bringToFront()
+        viewTreeObserver.removeOnGlobalLayoutListener(fitListener)
+        viewTreeObserver.addOnGlobalLayoutListener(fitListener)
         doOnLayout {
             if (anchor != null) {
                 placeNearAnchor(anchor)
@@ -172,7 +205,14 @@ class ReadAiFloatingPanel @JvmOverloads constructor(
         }
     }
 
+    fun handleBack() {
+        if (showingHistory) toggleHistory() else close()
+    }
+
     fun close() {
+        viewTreeObserver.removeOnGlobalLayoutListener(fitListener)
+        binding.etQuestion.hideSoftInput()
+        binding.etQuestion.clearFocus()
         stopAnswer()
         preparedImages = null
         updateSendButtonState()
@@ -215,7 +255,7 @@ class ReadAiFloatingPanel @JvmOverloads constructor(
 
     private fun askFromInput() {
         val question = binding.etQuestion.text?.toString().orEmpty().trim()
-        if (question.isBlank()) return
+        if (question.isBlank() || answerJob?.isActive == true) return
         binding.etQuestion.setText("")
         showingHistory = false
         showMessages()
@@ -281,14 +321,22 @@ class ReadAiFloatingPanel @JvmOverloads constructor(
     }
 
     override fun onDetachedFromWindow() {
+        if (viewTreeObserver.isAlive) viewTreeObserver.removeOnGlobalLayoutListener(fitListener)
         stopAnswer()
         preparedImages = null
         super.onDetachedFromWindow()
     }
 
-    private fun showMessages() {
-        binding.historyContainer.isGone = true
-        binding.answerContainer.isVisible = true
+    private fun showMessages() = with(binding) {
+        showingHistory = false
+        followReply = true
+        btnHistory.setImageResource(R.drawable.ic_history)
+        btnHistory.contentDescription = resources.getString(R.string.history)
+        tvTitle.setText(R.string.ask_ai)
+        historyContainer.isGone = true
+        answerContainer.isVisible = true
+        inputContainer.isVisible = true
+        latestAnswer.isGone = true
         renderCurrentSession()
     }
 
@@ -300,41 +348,40 @@ class ReadAiFloatingPanel @JvmOverloads constructor(
             messages.dropLast(1) + (messages.lastOrNull()?.copy(content = partial)
                 ?: ReadAiMessage(role = ReadAiMessage.Role.ASSISTANT, content = partial))
         } ?: messages
-        if (displayMessages.isEmpty()) {
-            renderMessages(
-                listOf(
-                    ReadAiMessage(
-                        role = ReadAiMessage.Role.ASSISTANT,
-                        content = resources.getString(R.string.ai_chat_empty)
-                    )
-                ),
-                allowDelete = false
-            )
-        } else {
-            renderMessages(displayMessages, allowDelete = true)
-        }
+        binding.emptyPrompt.isVisible = displayMessages.isEmpty() && !showingHistory
+        messageAdapter.streamingMessageId = streamingAssistantMessageId
+        messageAdapter.submit(displayMessages)
+        if (followReply) scrollToReply()
     }
 
-    private fun renderMessages(messages: List<ReadAiMessage>, allowDelete: Boolean) {
-        messageAdapter.allowDelete = allowDelete
-        messageAdapter.streamingMessageId = streamingAssistantMessageId
-        messageAdapter.submit(messages)
-        binding.answerContainer.post {
-            if (messageAdapter.itemCount > 0) {
-                binding.answerContainer.scrollToPosition(messageAdapter.itemCount - 1)
+    private fun scrollToReply() = with(binding) {
+        latestAnswer.isGone = true
+        answerContainer.post {
+            if (followReply && !showingHistory && messageAdapter.itemCount > 0) {
+                answerContainer.scrollToPosition(messageAdapter.itemCount - 1)
             }
         }
     }
 
     private fun toggleHistory() {
-        showingHistory = !showingHistory
-        binding.historyContainer.isVisible = showingHistory
-        binding.answerContainer.isGone = showingHistory
         if (showingHistory) {
-            renderHistory()
-        } else {
-            renderCurrentSession()
+            showMessages()
+            return
         }
+        showingHistory = true
+        binding.run {
+            etQuestion.hideSoftInput()
+            etQuestion.clearFocus()
+            btnHistory.setImageResource(R.drawable.ic_lucide_arrow_left)
+            btnHistory.contentDescription = resources.getString(R.string.ai_scope_back)
+            tvTitle.setText(R.string.ai_session_history)
+            inputContainer.isGone = true
+            answerContainer.isGone = true
+            latestAnswer.isGone = true
+            emptyPrompt.isGone = true
+            historyContainer.isVisible = true
+        }
+        renderHistory()
     }
 
     private fun renderHistory() {
@@ -363,7 +410,13 @@ class ReadAiFloatingPanel @JvmOverloads constructor(
     private fun makeHistoryItem(session: ReadAiSession): View {
         val row = LinearLayout(context).apply {
             orientation = HORIZONTAL
-            background = resources.getDrawable(R.drawable.bg_read_ai_history_item, context.theme)
+            gravity = Gravity.CENTER_VERTICAL
+            val active = session.id == currentSessionId
+            isSelected = active
+            val accent = WindowStyle.accent(context)
+            background = UiCorner.actionSelector(if (active) ColorUtils.adjustAlpha(accent, 0.12f)
+                else context.getCompatColor(R.color.background_menu),
+                context.getCompatColor(R.color.divider), UiCorner.actionRadius(context))
             setPadding(12.dpToPx(), 10.dpToPx(), 8.dpToPx(), 10.dpToPx())
             val lp = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
             lp.setMargins(0, 0, 0, 8.dpToPx())
@@ -382,12 +435,10 @@ class ReadAiFloatingPanel @JvmOverloads constructor(
         }
         row.addView(titleView, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         val deleteView = TextView(context).apply {
-            text = resources.getString(R.string.delete)
-            setTextColor(context.accentColor)
-            textSize = 13f
-            gravity = android.view.Gravity.CENTER
-            setPadding(10.dpToPx(), 0, 4.dpToPx(), 0)
-            setOnClickListener { deleteSession(session.id) }
+            setText(R.string.delete)
+            WindowStyle.action(this, WindowStyle.Action.REMOVE)
+            contentDescription = resources.getString(R.string.delete) + " · " + session.title
+            setOnClickListener { confirmDelete(R.string.ai_session_delete) { deleteSession(session.id) } }
         }
         row.addView(deleteView, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
         row.setOnClickListener {
@@ -398,7 +449,7 @@ class ReadAiFloatingPanel @JvmOverloads constructor(
             showMessages()
         }
         row.setOnLongClickListener {
-            deleteSession(session.id)
+            confirmDelete(R.string.ai_session_delete) { deleteSession(session.id) }
             true
         }
         return row
@@ -407,10 +458,7 @@ class ReadAiFloatingPanel @JvmOverloads constructor(
     private fun makeClearAllView(): View {
         return TextView(context).apply {
             text = resources.getString(R.string.ai_read_clear_history)
-            setTextColor(context.accentColor)
-            textSize = 13f
-            gravity = android.view.Gravity.CENTER
-            setPadding(12.dpToPx(), 12.dpToPx(), 12.dpToPx(), 12.dpToPx())
+            WindowStyle.action(this, WindowStyle.Action.REMOVE)
             setOnClickListener { confirmClearHistory() }
         }
     }
@@ -501,6 +549,13 @@ class ReadAiFloatingPanel @JvmOverloads constructor(
         if (showingHistory) renderHistory() else renderCurrentSession()
     }
 
+    private fun confirmDelete(message: Int, onDelete: () -> Unit) {
+        AlertDialog.Builder(context).setMessage(message)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.delete) { _, _ -> onDelete() }
+            .show().applyTint()
+    }
+
     private fun confirmClearHistory() {
         val context = readContext ?: return
         AlertDialog.Builder(this.context)
@@ -513,7 +568,7 @@ class ReadAiFloatingPanel @JvmOverloads constructor(
                 currentSessionId = ""
                 if (showingHistory) renderHistory() else renderCurrentSession()
             }
-            .show()
+            .show().applyTint()
     }
 
     private fun updateCurrentSession(context: ReadContext, mapper: (ReadAiSession) -> ReadAiSession) {
@@ -567,6 +622,44 @@ class ReadAiFloatingPanel @JvmOverloads constructor(
         currentSessionId = normalized.currentSessionId
     }
 
+    // The reader can extend behind the system bars and the IME. Use parent-local coordinates.
+    private fun fitVisibleArea() {
+        val host = parent as? ViewGroup ?: return
+        if (!isVisible || host.height == 0) return
+        getWindowVisibleDisplayFrame(viewport)
+        host.getLocationOnScreen(parentOrigin)
+        val top = (viewport.top - parentOrigin[1]).coerceAtLeast(0)
+        val bottom = (viewport.bottom - parentOrigin[1]).coerceAtMost(host.height)
+        if (bottom <= top) return
+        if (top != visibleTop || bottom != visibleBottom) {
+            visibleTop = top
+            visibleBottom = bottom
+            val compact = bottom - top < 320.dpToPx()
+            binding.etQuestion.maxLines = if (compact) 1 else 4
+            binding.tvContext.maxLines = if (compact) 1 else 2
+            requestLayout()
+        }
+        ensureInsideParent()
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val widthLimit = MeasureSpec.getSize(widthMeasureSpec)
+        val heightLimit = MeasureSpec.getSize(heightMeasureSpec)
+        val visible = (visibleBottom - visibleTop).takeIf { it > 0 } ?: heightLimit
+        val available = min(visible, heightLimit) - 16.dpToPx()
+        val panelWidth = min(420.dpToPx(), widthLimit - 24.dpToPx()).coerceAtLeast(0)
+        val preferred = if (!showingHistory && binding.emptyPrompt.isVisible) 294 else 440
+        val panelHeight = min(preferred.dpToPx(), available).coerceAtLeast(0)
+        super.onMeasure(MeasureSpec.makeMeasureSpec(panelWidth, MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec(panelHeight, MeasureSpec.EXACTLY))
+    }
+
+    private fun boundedY(position: Float, parentHeight: Int): Float {
+        val bottom = if (visibleBottom > 0) min(visibleBottom, parentHeight) else parentHeight
+        val top = visibleTop + 8.dpToPx()
+        return position.coerceIn(top.toFloat(), max(top, bottom - height - 8.dpToPx()).toFloat())
+    }
+
     private fun handleDrag(event: MotionEvent): Boolean {
         val parentView = parent as? ViewGroup ?: return false
         when (event.actionMasked) {
@@ -582,7 +675,7 @@ class ReadAiFloatingPanel @JvmOverloads constructor(
                 val targetX = startX + event.rawX - downRawX
                 val targetY = startY + event.rawY - downRawY
                 x = targetX.coerceIn(0f, max(0, parentView.width - width).toFloat())
-                y = targetY.coerceIn(0f, max(0, parentView.height - height).toFloat())
+                y = boundedY(targetY, parentView.height)
                 return true
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
@@ -598,7 +691,7 @@ class ReadAiFloatingPanel @JvmOverloads constructor(
         val parentView = parent as? ViewGroup ?: return
         if (width <= 0 || height <= 0 || parentView.width <= 0 || parentView.height <= 0) return
         x = min(max(0f, x), max(0, parentView.width - width).toFloat())
-        y = min(max(0f, y), max(0, parentView.height - height).toFloat())
+        y = boundedY(y, parentView.height)
     }
 
     private fun placeNearAnchor(anchor: Anchor) {
@@ -620,18 +713,25 @@ class ReadAiFloatingPanel @JvmOverloads constructor(
     }
 
     private fun applyTheme() {
-        binding.btnSend.backgroundTintList = ColorStateList.valueOf(context.accentColor)
-        binding.btnSend.setColorFilter(Color.WHITE)
+        binding.root.background = UiCorner.opaqueRoundedStroke(
+            context.getCompatColor(R.color.background_card), UiCorner.scaledDp(16f), 1.dpToPx(),
+            context.getCompatColor(R.color.ui_hairline)
+        )
+        binding.btnSend.backgroundTintList = ColorStateList.valueOf(WindowStyle.accent(context))
+        binding.btnSend.setColorFilter(if (ColorUtils.isColorLight(WindowStyle.accent(context))) Color.BLACK else Color.WHITE)
         binding.btnClose.imageTintList = ColorStateList.valueOf(context.secondaryTextColor)
         binding.btnHistory.imageTintList = ColorStateList.valueOf(context.secondaryTextColor)
         binding.btnNewChat.imageTintList = ColorStateList.valueOf(context.secondaryTextColor)
-        binding.inputContainer.backgroundTintList =
-            ColorStateList.valueOf(ColorUtils.adjustAlpha(context.primaryTextColor, 0.06f))
+        binding.inputContainer.background = UiCorner.opaqueRounded(
+            context.getCompatColor(R.color.background_menu), UiCorner.actionRadius(context)
+        )
         updateSendButtonState()
     }
 
     private fun updateSendButtonState() {
         val requesting = answerJob?.isActive == true
+        binding.btnSend.isEnabled = requesting || !binding.etQuestion.text.isNullOrBlank()
+        binding.btnSend.alpha = if (binding.btnSend.isEnabled) 1f else 0.38f
         binding.btnSend.contentDescription = resources.getString(
             if (requesting) R.string.ai_chat_stop else R.string.ai_chat_send
         )
@@ -645,7 +745,7 @@ class ReadAiFloatingPanel @JvmOverloads constructor(
             append(context.bookName.ifBlank { resources.getString(R.string.book_name) })
             if (context.chapterTitle.isNotBlank()) append(" · ").append(context.chapterTitle)
             if (context.contentScope.isNotBlank()) append("\n").append(context.contentScope)
-            if (context.webSearch) append(" · 联网检索")
+            append(" · ").append(resources.getString(if (context.webSearch) R.string.ai_scope_online else R.string.ai_free_local))
         }
     }
 
@@ -723,7 +823,9 @@ class ReadAiFloatingPanel @JvmOverloads constructor(
                         true
                     }
                     actionDeleteMessage -> {
-                        deleteMessage(readContext ?: return@setOnMenuItemClickListener true, message.id)
+                        confirmDelete(R.string.ai_message_delete) {
+                            readContext?.let { deleteMessage(it, message.id) }
+                        }
                         true
                     }
                     else -> false
@@ -734,13 +836,19 @@ class ReadAiFloatingPanel @JvmOverloads constructor(
 
     private inner class MessageAdapter : RecyclerView.Adapter<MessageAdapter.Holder>() {
         private val messages = arrayListOf<ReadAiMessage>()
-        var allowDelete: Boolean = true
         var streamingMessageId: String? = null
 
         fun submit(items: List<ReadAiMessage>) {
-            messages.clear()
-            messages.addAll(items)
-            notifyDataSetChanged()
+            val last = items.lastIndex
+            if (last >= 0 && messages.size == items.size && messages[last].id == items[last].id &&
+                (0 until last).all { items[it] == messages[it] }) {
+                messages[last] = items[last]
+                notifyItemChanged(last)
+            } else {
+                messages.clear()
+                messages.addAll(items)
+                notifyDataSetChanged()
+            }
         }
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
@@ -801,7 +909,6 @@ class ReadAiFloatingPanel @JvmOverloads constructor(
                     tvMessage.setMarkdown(markwon, markwon.toMarkdown(message.content), imgOnLongClickListener = {})
                 }
                 tvMessage.setOnLongClickListener {
-                    if (!allowDelete) return@setOnLongClickListener false
                     showMessageActions(tvMessage, message)
                     true
                 }

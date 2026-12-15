@@ -15,39 +15,10 @@
             android:summary="@string/ai_enable_summary"
             android:title="@string/ai_enable"
             app:iconSpaceReserved="false" />
-
-        <io.wanjuan.app.lib.prefs.Preference
-            android:key="aiSystemPrompt"
-            android:summary="@string/ai_system_prompt_summary"
-            android:title="@string/ai_system_prompt"
-            app:iconSpaceReserved="false" />
-
-
-
-        <io.wanjuan.app.lib.prefs.SwitchPreference
-            android:key="aiShowToolSummary"
-            android:defaultValue="false"
-            android:summary="@string/ai_show_tool_summary_summary"
-            android:title="@string/ai_show_tool_summary"
-            app:iconSpaceReserved="false" />
-
-        <io.wanjuan.app.lib.prefs.Preference
-            android:key="aiManageNativeTools"
-            android:summary="@string/ai_manage_native_tools_summary"
-            android:title="@string/ai_manage_native_tools"
-            app:iconSpaceReserved="false" />
-
-        <io.wanjuan.app.lib.prefs.SwitchPreference
-            android:key="aiEnterToSend"
-            android:defaultValue="true"
-            android:summary="@string/ai_enter_to_send_summary"
-            android:title="@string/ai_enter_to_send"
-            app:iconSpaceReserved="false" />
-
     </io.wanjuan.app.lib.prefs.PreferenceCategory>
 
     <io.wanjuan.app.lib.prefs.PreferenceCategory
-        android:title="@string/ai_responses_config"
+        android:title="@string/ai_provider"
         app:allowDividerAbove="false"
         app:allowDividerBelow="false"
         app:iconSpaceReserved="false"
@@ -55,7 +26,7 @@
 
         <io.wanjuan.app.lib.prefs.Preference
             android:key="aiAddProvider"
-            android:summary="@string/ai_responses_summary"
+            android:summary="@string/ai_provider_hint"
             android:title="@string/ai_add_provider"
             app:iconSpaceReserved="false" />
 
@@ -64,7 +35,6 @@
             android:summary="@string/ai_no_providers"
             android:title="@string/ai_manage_providers"
             app:iconSpaceReserved="false" />
-
     </io.wanjuan.app.lib.prefs.PreferenceCategory>
 
     <io.wanjuan.app.lib.prefs.PreferenceCategory
@@ -75,15 +45,15 @@
         app:layout="@layout/view_preference_category">
 
         <io.wanjuan.app.lib.prefs.Preference
-            android:key="aiAddModel"
-            android:summary="@string/ai_add_model_summary"
-            android:title="@string/ai_add_model"
+            android:key="aiFetchModels"
+            android:summary="@string/ai_add_model_hint"
+            android:title="@string/ai_fetch_models"
             app:iconSpaceReserved="false" />
 
         <io.wanjuan.app.lib.prefs.Preference
-            android:key="aiFetchModels"
-            android:summary="@string/ai_fetch_models_summary"
-            android:title="@string/ai_fetch_models"
+            android:key="aiAddModel"
+            android:summary="@string/ai_manual_hint"
+            android:title="@string/ai_add_model_manual"
             app:iconSpaceReserved="false" />
 
         <io.wanjuan.app.lib.prefs.Preference
@@ -91,7 +61,40 @@
             android:summary="@string/ai_no_models"
             android:title="@string/ai_manage_models"
             app:iconSpaceReserved="false" />
+    </io.wanjuan.app.lib.prefs.PreferenceCategory>
 
+    <io.wanjuan.app.lib.prefs.PreferenceCategory
+        android:title="@string/ai_chat_appearance"
+        app:allowDividerAbove="false"
+        app:allowDividerBelow="false"
+        app:iconSpaceReserved="false"
+        app:layout="@layout/view_preference_category">
+
+        <io.wanjuan.app.lib.prefs.Preference
+            android:key="aiSystemPrompt"
+            android:summary="@string/ai_system_prompt_summary"
+            android:title="@string/ai_system_prompt"
+            app:iconSpaceReserved="false" />
+
+        <io.wanjuan.app.lib.prefs.SwitchPreference
+            android:key="aiEnterToSend"
+            android:defaultValue="true"
+            android:summary="@string/ai_enter_to_send_summary"
+            android:title="@string/ai_enter_to_send"
+            app:iconSpaceReserved="false" />
+
+        <io.wanjuan.app.lib.prefs.Preference
+            android:key="aiManageNativeTools"
+            android:summary="@string/ai_manage_native_tools_summary"
+            android:title="@string/ai_manage_native_tools"
+            app:iconSpaceReserved="false" />
+
+        <io.wanjuan.app.lib.prefs.SwitchPreference
+            android:key="aiShowToolSummary"
+            android:defaultValue="false"
+            android:summary="@string/ai_show_tool_summary_summary"
+            android:title="@string/ai_show_tool_summary"
+            app:iconSpaceReserved="false" />
     </io.wanjuan.app.lib.prefs.PreferenceCategory>
 
 </androidx.preference.PreferenceScreen>

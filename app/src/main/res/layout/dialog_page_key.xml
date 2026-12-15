@@ -1,94 +1,122 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/content_view"
-    android:orientation="vertical"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@color/background"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:focusableInTouchMode="true"
     android:padding="16dp">
 
     <TextView
         android:id="@+id/tv_title"
+        style="@style/WindowSectionTitle"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_margin="5dp"
-        android:textSize="18sp"
-        android:textStyle="bold"
+        android:paddingBottom="12dp"
         android:text="@string/custom_page_key" />
 
-    <io.wanjuan.app.ui.widget.text.TextInputLayout
+    <androidx.core.widget.NestedScrollView
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_margin="5dp"
-        android:hint="@string/prev_page_key">
+        android:layout_height="0dp"
+        android:layout_weight="1">
 
-        <io.wanjuan.app.lib.theme.view.ThemeEditText
-            android:id="@+id/et_prev"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:singleLine="true" />
+            android:orientation="vertical">
 
-    </io.wanjuan.app.ui.widget.text.TextInputLayout>
+            <TextView
+                style="@style/AppCaption"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingBottom="12dp"
+                android:text="@string/key_binding_help" />
 
-    <io.wanjuan.app.ui.widget.text.TextInputLayout
+            <io.wanjuan.app.ui.widget.text.TextInputLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="@string/prev_page_key">
+
+                <io.wanjuan.app.lib.theme.view.ThemeEditText
+                    android:id="@+id/et_prev"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="textNoSuggestions"
+                    android:imeOptions="actionNext"
+                    android:singleLine="true" />
+
+            </io.wanjuan.app.ui.widget.text.TextInputLayout>
+
+            <TextView
+                android:id="@+id/prev_preview"
+                style="@style/AppCaption"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingStart="4dp"
+                android:paddingEnd="4dp"
+                android:paddingTop="6dp"
+                android:paddingBottom="12dp" />
+
+            <io.wanjuan.app.ui.widget.text.TextInputLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="@string/next_page_key">
+
+                <io.wanjuan.app.lib.theme.view.ThemeEditText
+                    android:id="@+id/et_next"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="textNoSuggestions"
+                    android:imeOptions="actionDone"
+                    android:singleLine="true" />
+
+            </io.wanjuan.app.ui.widget.text.TextInputLayout>
+
+            <TextView
+                android:id="@+id/next_preview"
+                style="@style/AppCaption"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingStart="4dp"
+                android:paddingEnd="4dp"
+                android:paddingTop="6dp"
+                android:paddingBottom="12dp" />
+
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+
+    <com.google.android.flexbox.FlexboxLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_margin="5dp"
-        android:hint="@string/next_page_key">
-
-        <io.wanjuan.app.lib.theme.view.ThemeEditText
-            android:id="@+id/et_next"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:singleLine="true" />
-
-    </io.wanjuan.app.ui.widget.text.TextInputLayout>
-
-    <TextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_margin="5dp"
-        android:textColor="@color/secondaryText"
-        android:text="@string/page_key_set_help" />
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_margin="5dp"
-        android:orientation="horizontal">
+        android:paddingTop="6dp"
+        app:flexWrap="wrap"
+        app:alignItems="center">
 
         <TextView
             android:id="@+id/tv_reset"
-            android:layout_width="0dp"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:background="@drawable/selector_fillet_btn_bg"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center"
-            android:paddingTop="5dp"
-            android:paddingBottom="5dp"
-            android:text="@string/reset"
-            android:textColor="@color/primaryText" />
+            android:text="@string/reset" />
 
-        <Space
-            android:layout_width="3dp"
-            android:layout_height="wrap_content" />
-
-        <TextView
-            android:id="@+id/tv_ok"
-            android:layout_width="0dp"
+        <LinearLayout
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:background="@drawable/selector_fillet_btn_bg"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center"
-            android:paddingTop="5dp"
-            android:paddingBottom="5dp"
-            android:text="@string/ok"
-            android:textColor="@color/primaryText" />
+            android:gravity="end|center_vertical"
+            app:layout_flexGrow="1">
 
-    </LinearLayout>
+            <TextView
+                android:id="@+id/tv_cancel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/cancel" />
 
+            <TextView
+                android:id="@+id/tv_ok"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:text="@string/action_save" />
+        </LinearLayout>
+    </com.google.android.flexbox.FlexboxLayout>
 </LinearLayout>

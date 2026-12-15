@@ -1989,7 +1989,7 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
 
     override fun finish() {
         if (binding.readAiPanel.isVisible) {
-            binding.readAiPanel.close()
+            binding.readAiPanel.handleBack()
             return
         }
         if (binding.mangaMenu.hideChapterList()) return

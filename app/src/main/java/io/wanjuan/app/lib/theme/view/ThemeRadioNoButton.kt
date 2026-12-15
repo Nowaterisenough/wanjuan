@@ -15,7 +15,7 @@ import io.wanjuan.app.lib.theme.uiTypeface
 import io.wanjuan.app.utils.dpToPx
 import io.wanjuan.app.utils.getCompatColor
 
-class ThemeRadioNoButton(context: Context, attrs: AttributeSet) : AppCompatRadioButton(context, attrs) {
+class ThemeRadioNoButton(context: Context, attrs: AttributeSet?) : AppCompatRadioButton(context, attrs) {
     init {
         if (!isInEditMode) {
             val accent = WindowStyle.accent(context)

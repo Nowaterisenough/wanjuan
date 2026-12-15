@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:padding="16dp">
@@ -10,6 +11,7 @@
         android:orientation="vertical">
 
         <io.wanjuan.app.ui.widget.text.TextInputLayout
+            android:layout_marginTop="8dp"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:hint="@string/ai_provider_name">
@@ -24,6 +26,7 @@
         </io.wanjuan.app.ui.widget.text.TextInputLayout>
 
         <io.wanjuan.app.ui.widget.text.TextInputLayout
+            android:layout_marginTop="8dp"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:hint="@string/ai_base_url">
@@ -38,21 +41,40 @@
         </io.wanjuan.app.ui.widget.text.TextInputLayout>
 
         <io.wanjuan.app.ui.widget.text.TextInputLayout
+            android:layout_marginTop="8dp"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:hint="@string/ai_api_key">
+            android:hint="@string/ai_api_key"
+            app:endIconMode="password_toggle">
 
             <io.wanjuan.app.lib.theme.view.ThemeEditText
                 android:id="@+id/edit_provider_api_key"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:imeOptions="actionNext|flagNoPersonalizedLearning"
-                android:inputType="textNoSuggestions"
+                android:inputType="textPassword"
+                android:importantForAutofill="no"
                 android:singleLine="true" />
 
         </io.wanjuan.app.ui.widget.text.TextInputLayout>
 
+        <TextView
+            android:id="@+id/toggle_headers"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="?attr/selectableItemBackground"
+            android:drawableEnd="@drawable/ic_lucide_chevron_down"
+            android:drawableTint="@color/secondaryText"
+            android:gravity="center_vertical"
+            android:minHeight="46dp"
+            android:focusable="true"
+            android:text="@string/ai_headers_more"
+            android:textColor="@color/secondaryText"
+            android:textSize="14sp" />
+
         <io.wanjuan.app.ui.widget.text.TextInputLayout
+            android:id="@+id/headers_container"
+            android:visibility="gone"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:hint="@string/ai_custom_headers">

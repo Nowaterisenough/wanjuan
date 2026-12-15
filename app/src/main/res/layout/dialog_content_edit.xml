@@ -1,38 +1,72 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/background"
     android:orientation="vertical">
 
     <androidx.appcompat.widget.Toolbar
         android:id="@+id/tool_bar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:theme="?attr/actionBarStyle"
+        app:navigationIcon="@drawable/ic_lucide_arrow_left"
+        app:navigationContentDescription="@string/back"
         app:popupTheme="@style/AppTheme.PopupOverlay"
-        app:title="edit"
-        app:titleTextAppearance="@style/ToolbarTitle"
-        app:layout_constraintTop_toTopOf="parent" />
+        app:title="@string/edit_body" />
 
-    <io.wanjuan.app.lib.theme.view.ThemeEditText
-        android:id="@+id/content_view"
+    <TextView
+        android:id="@+id/chapter_name"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginVertical="8dp"
+        android:background="@drawable/bg_edit"
+        android:drawableEnd="@drawable/ic_lucide_pencil"
+        android:drawablePadding="12dp"
+        android:drawableTint="@color/secondaryText"
+        android:gravity="center_vertical"
+        android:minHeight="48dp"
+        android:paddingHorizontal="14dp"
+        android:paddingVertical="10dp"
+        android:textColor="@color/primaryText"
+        android:textSize="16sp"
+        android:textStyle="bold"
+        android:maxLines="2"
+        android:ellipsize="end" />
+
+    <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:padding="12dp"
-        android:importantForAutofill="no"
-        app:layout_constraintTop_toBottomOf="@+id/tool_bar"
-        app:layout_constraintBottom_toBottomOf="parent" />
+        android:layout_weight="1">
 
-    <io.wanjuan.app.ui.widget.anima.RotateLoading
-        android:id="@+id/rl_loading"
-        android:layout_width="60dp"
-        android:layout_height="60dp"
-        android:visibility="invisible"
-        app:layout_constraintTop_toBottomOf="@+id/tool_bar"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintLeft_toLeftOf="parent"
-        app:layout_constraintRight_toRightOf="parent" />
+        <io.wanjuan.app.lib.theme.view.ThemeEditText
+            android:id="@+id/content_view"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@null"
+            android:gravity="start|top"
+            android:inputType="textMultiLine|textCapSentences"
+            android:lineSpacingExtra="5dp"
+            android:paddingHorizontal="20dp"
+            android:paddingVertical="12dp"
+            android:importantForAutofill="no"
+            android:scrollbars="vertical"
+            android:textSize="16sp"
+            android:textColor="@color/primaryText" />
 
-</androidx.constraintlayout.widget.ConstraintLayout>
+        <TextView
+            android:id="@+id/retry"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:visibility="gone"
+            android:text="@string/edit_load_error" />
+
+        <io.wanjuan.app.ui.widget.anima.RotateLoading
+            android:id="@+id/rl_loading"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_gravity="center"
+            android:visibility="invisible" />
+    </FrameLayout>
+</LinearLayout>

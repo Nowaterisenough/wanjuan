@@ -595,7 +595,8 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
             items = discoverSources,
             selectedKey = selectedDiscoverSourcePart?.bookSourceUrl,
             searchHint = getString(R.string.screen_find),
-            displayName = { it.getDisPlayNameGroup() },
+            displayName = { it.bookSourceName },
+            detail = { it.bookSourceGroup },
             searchTexts = {
                 listOfNotNull(it.bookSourceName, it.bookSourceUrl, it.bookSourceGroup)
             },
