@@ -53,8 +53,9 @@ class TestReaderParagraphIndent {
     @Test
     fun changingIndentationReflowsTheOpenChapterWithoutReopeningTheBook() {
         withOpenBook { scenario ->
+            onView(withText("版式")).perform(click())
             for (spaces in listOf(4, 0, 2)) {
-                onView(withText("段首空格数")).perform(click())
+                onView(withText("首行缩进")).perform(click())
                 onView(isAssignableFrom(EditText::class.java)).perform(replaceText("$spaces"))
                 onView(withText("确定")).perform(click())
                 awaitContent {

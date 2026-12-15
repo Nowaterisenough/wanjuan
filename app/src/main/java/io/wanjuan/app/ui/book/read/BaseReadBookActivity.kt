@@ -17,7 +17,6 @@ import androidx.lifecycle.lifecycleScope
 import io.wanjuan.app.R
 import io.wanjuan.app.base.VMBaseActivity
 import io.wanjuan.app.constant.AppConst.charsets
-import io.wanjuan.app.constant.PageAnim
 import io.wanjuan.app.constant.PreferKey
 import io.wanjuan.app.databinding.ActivityBookReadBinding
 import io.wanjuan.app.databinding.DialogDownloadChoiceBinding
@@ -27,7 +26,6 @@ import io.wanjuan.app.help.config.AppConfig
 import io.wanjuan.app.help.config.LocalConfig
 import io.wanjuan.app.help.config.ReadBookConfig
 import io.wanjuan.app.lib.dialogs.alert
-import io.wanjuan.app.lib.dialogs.selector
 import io.wanjuan.app.lib.theme.ThemeStore
 import io.wanjuan.app.model.CacheBook
 import io.wanjuan.app.model.ReadBook
@@ -382,23 +380,6 @@ abstract class BaseReadBookActivity :
                 }
             }
             cancelButton()
-        }
-    }
-
-    fun showPageAnimConfig(success: () -> Unit) {
-        val items = listOf(
-            getString(R.string.btn_default_s) to null,
-            getString(R.string.page_anim_cover) to PageAnim.coverPageAnim,
-            getString(R.string.page_anim_linked_cover) to PageAnim.linkedCoverPageAnim,
-            getString(R.string.page_anim_slide) to PageAnim.slidePageAnim,
-            getString(R.string.page_anim_simulation) to PageAnim.simulationPageAnim,
-            getString(R.string.page_anim_scroll) to PageAnim.scrollPageAnim,
-            getString(R.string.page_anim_none) to PageAnim.noAnim
-        )
-        selector(R.string.page_anim, items.map { it.first }) { _, i ->
-            ReadBook.book?.setPageAnim(items.getOrNull(i)?.second ?: -1)
-            ReadBook.saveRead()
-            success()
         }
     }
 

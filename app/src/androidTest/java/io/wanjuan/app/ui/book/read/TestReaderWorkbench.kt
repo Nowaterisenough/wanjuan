@@ -84,6 +84,33 @@ class TestReaderWorkbench {
     }
 
     @Test
+    fun settingsRoutesOpenTheCorrectPanelWithoutLosingTheDock() {
+        instrumentation.runOnMainSync {
+            val context = ContextThemeWrapper(instrumentation.targetContext, androidx.appcompat.R.style.Theme_AppCompat)
+            val callback = Proxy.newProxyInstance(
+                ReadMenu.CallBack::class.java.classLoader, arrayOf(ReadMenu.CallBack::class.java)
+            ) { _, _, _ -> null } as ReadMenu.CallBack
+            val menu = ReadMenuWorkbench(context, callback, {}, {}, {})
+            val dock = menu.getChildAt(menu.childCount - 1)
+            menu.beginSession()
+            for ((tab, key) in listOf("readerFont", "readerSpacing", "readerBackground").withIndex()) {
+                menu.openSetting(key)
+                assertEquals(tab, menu.descendants.filterIsInstance<ViewPager>().single().currentItem)
+                assertSame(dock, menu.getChildAt(menu.childCount - 1))
+            }
+            menu.openSetting("readerAnimation")
+            assertEquals(ReadMenuWorkbench.Page.TURN, menu.page)
+            assertFalse(menu.editBookTurn)
+            menu.show(ReadMenuWorkbench.Page.SETTINGS, false)
+            menu.openTurning(bookOnly = true)
+            assertTrue(menu.editBookTurn)
+            menu.goBack()
+            assertEquals(ReadMenuWorkbench.Page.SETTINGS, menu.page)
+            assertSame(dock, menu.getChildAt(menu.childCount - 1))
+        }
+    }
+
+    @Test
     fun fontImportColorAndVoiceActionsDispatchFromTheActivePanel() {
         instrumentation.runOnMainSync {
             val context = ContextThemeWrapper(instrumentation.targetContext, androidx.appcompat.R.style.Theme_AppCompat)
@@ -103,8 +130,8 @@ class TestReaderWorkbench {
             click("选择图片或自定义颜色")
             click("文字颜色")
             menu.show(ReadMenuWorkbench.Page.ALOUD, false)
-            click("朗读声音")
-            click("朗读设置")
+            click("朗读引擎")
+            click("播放选项")
             assertEquals(ReadMenuWorkbench.Page.ALOUD_DETAILS, menu.page)
             menu.goBack()
             assertEquals(ReadMenuWorkbench.Page.ALOUD, menu.page)

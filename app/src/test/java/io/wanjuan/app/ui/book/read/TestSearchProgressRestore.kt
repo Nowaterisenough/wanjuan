@@ -48,7 +48,7 @@ class TestSearchProgressRestore {
             "app/src/main/java/io/wanjuan/app/ui/book/read/ReadBookActivity.kt"
         ).readText()
         val readMenu = repoFile(
-            "app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenuWorkbench.kt"
+            "app/src/main/java/io/wanjuan/app/ui/book/read/ReaderLibraryPanels.kt"
         ).readText()
         val readViewModel = repoFile(
             "app/src/main/java/io/wanjuan/app/ui/book/read/ReadBookViewModel.kt"

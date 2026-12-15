@@ -639,10 +639,7 @@ class ReadBookActivity : BaseReadBookActivity(),
                 refreshContentAll(it)
             }
 
-            R.id.menu_page_anim -> showPageAnimConfig {
-                binding.readView.upPageAnim()
-                ReadBook.loadContent(false)
-            }
+            R.id.menu_page_anim -> binding.readMenu.showBookTurning()
 
             R.id.menu_log -> showDialogFragment<AppLogDialog>()
             R.id.menu_toc_regex -> showDialogFragment(
@@ -1472,6 +1469,13 @@ class ReadBookActivity : BaseReadBookActivity(),
     /**
      * 鏇挎崲
      */
+    internal fun openMediaPreferences() {
+        readingPreferences.launch {
+            putExtra("configTag", ConfigTag.MEDIA_CONFIG)
+            putExtra(ConfigActivity.EXTRA_FOCUS_PREFERENCE, PreferKey.ttsTimer)
+        }
+    }
+
     override fun openReadingPreferences(focusKey: String?) {
         readingPreferences.launch {
             putExtra("configTag", ConfigTag.READ_CONFIG)

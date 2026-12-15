@@ -64,7 +64,10 @@ class TestReaderCommentColors {
             val font = ReadBookConfig.textFont
             val size = ReadBookConfig.textSize
             val weight = ReadBookConfig.textWeight
-            for (parent in listOf(ReadMenuWorkbench.Page.BACKGROUND, ReadMenuWorkbench.Page.BACKGROUND_DETAILS)) {
+            menu.show(ReadMenuWorkbench.Page.BACKGROUND_DETAILS, false)
+            assertFalse(descendants(menu).filterIsInstance<TextView>().any { it.text == context.getString(R.string.theme_comment_indicator) })
+            run {
+                val parent = ReadMenuWorkbench.Page.BACKGROUND
                 menu.show(parent, false)
                 (label(menu, R.string.theme_comment_indicator).parent as View).performClick()
                 assertEquals(ReadMenuWorkbench.Page.COMMENT_COLORS, menu.page)

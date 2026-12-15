@@ -11,7 +11,7 @@ class TestForkSyncFeature {
         val preferKey = repoFile("app/src/main/java/io/wanjuan/app/constant/PreferKey.kt").readText()
         val appConfig = repoFile("app/src/main/java/io/wanjuan/app/help/config/AppConfig.kt").readText()
         val readView = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/page/ReadView.kt").readText()
-        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReadMenuWorkbench.kt").readText()
+        val readMenu = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/ReaderAppearancePanels.kt").readText()
         val config = repoFile("app/src/main/java/io/wanjuan/app/help/config/ReadBookConfig.kt").readText()
 
         assertTrue(preferKey.contains("pageAnimationSpeed"))

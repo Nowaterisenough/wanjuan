@@ -35,7 +35,7 @@ import io.wanjuan.app.lib.theme.getPrimaryTextColor
 import io.wanjuan.app.model.ReadBook
 import io.wanjuan.app.ui.book.read.config.BgTextConfigDialog
 import io.wanjuan.app.ui.book.read.config.BgTextConfigDialog.Companion.TEXT_COLOR
-import io.wanjuan.app.ui.book.read.config.ReadAloudConfigDialog
+import io.wanjuan.app.ui.book.read.config.SpeakEngineDialog
 import io.wanjuan.app.ui.book.read.config.ReaderSheetStyle
 import io.wanjuan.app.ui.book.searchContent.SearchResult
 import io.wanjuan.app.ui.browser.WebViewActivity
@@ -180,6 +180,11 @@ class ReadMenu @JvmOverloads constructor(
         workbench.show(page)
     }
 
+    fun showBookTurning() {
+        if (!isVisible) runMenuIn()
+        workbench.openTurning(bookOnly = true)
+    }
+
     fun openSetting(key: String) {
         if (!isVisible) runMenuIn()
         workbench.openSetting(key)
@@ -254,7 +259,7 @@ class ReadMenu @JvmOverloads constructor(
             ReadMenuWorkbench.Advanced.FOOTER -> showEditor(ReadMarginPreviewView.Mode.Footer)
             ReadMenuWorkbench.Advanced.BACKGROUND -> activity?.showDialogFragment<BgTextConfigDialog>()
             ReadMenuWorkbench.Advanced.TEXT_COLOR -> pickTextColor()
-            ReadMenuWorkbench.Advanced.VOICE -> activity?.showDialogFragment<ReadAloudConfigDialog>()
+            ReadMenuWorkbench.Advanced.VOICE -> activity?.showDialogFragment<SpeakEngineDialog>()
             ReadMenuWorkbench.Advanced.REPLACE -> callBack.openReplaceRule()
         }
     }

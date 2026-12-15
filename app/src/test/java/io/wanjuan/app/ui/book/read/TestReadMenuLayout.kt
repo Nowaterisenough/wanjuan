@@ -651,7 +651,7 @@ class TestReadMenuLayout {
 
     @Test
     fun tocAndBookmarksUseAnAnchoredFastScroller() {
-        val list = readerSource("ReadMenuWorkbench").substringAfter("private fun createList(")
+        val list = readerSource("ReaderLibraryPanels").substringAfter("private fun createList(")
             .substringBefore("private data class Entry")
         assertTrue(list.contains("FastScrollRecyclerView(context)"))
         assertTrue(list.contains("id = View.generateViewId()"))
@@ -801,7 +801,7 @@ class TestReadMenuLayout {
 
     @Test
     fun chapterCachingTracksInFlightWorkAndChecksTheBookBeforeUpdatingTheList() {
-        val workbench = readerSource("ReadMenuWorkbench")
+        val workbench = readerSource("ReaderLibraryPanels")
         val download = workbench.substringAfter("private fun cacheChapter").substringBefore("private fun renderChapters")
         assertTrue(download.contains("!downloadingChapters.add(index)"))
         assertTrue(download.contains("ReadBook.loadContentAwait(index, upContent = false)"))
@@ -814,26 +814,27 @@ class TestReadMenuLayout {
 
     @Test
     fun animationPreviewsApplyTheChosenModeAndClearAnExplicitBookOverride() {
-        val panel = readerSource("ReadMenuWorkbench").substringAfter("private fun buildTurning(")
+        val panel = readerSource("ReaderAppearancePanels").substringAfter("fun ReadMenuWorkbench.buildTurning(")
             .substringBefore("private fun buildBackground(")
         for (anim in listOf("coverPageAnim", "linkedCoverPageAnim", "slidePageAnim", "simulationPageAnim", "scrollPageAnim", "noAnim")) {
             assertTrue(anim, panel.contains("PageAnim.$anim"))
         }
         assertTrue(panel.contains("PageAnimPreviewDrawable("))
         assertTrue(panel.contains("ReadBookConfig.pageAnim = mode"))
-        assertTrue(panel.contains("ReadBook.book?.setPageAnim(null)"))
+        assertTrue(panel.contains("book?.setPageAnim(null)"))
         assertTrue(panel.contains("ReadBook.saveRead()"))
     }
 
     @Test
-    fun legacyPageAnimSelectorPersistsBookOverrideImmediately() {
-        val activity = repoFile("app/src/main/java/io/wanjuan/app/ui/book/read/BaseReadBookActivity.kt").readText()
-        val selectorBlock = activity.substringAfter("fun showPageAnimConfig(success: () -> Unit) {")
-            .substringBefore("\n    fun isPrevKey")
-
-        assertTrue(selectorBlock.contains("ReadBook.book?.setPageAnim(items.getOrNull(i)?.second ?: -1)"))
-        assertTrue(selectorBlock.contains("ReadBook.saveRead()"))
-        assertTrue(selectorBlock.contains("success()"))
+    fun bookAndDefaultAnimationsUseTheSamePanelWithExplicitScope() {
+        val activity = readerSource("ReadBookActivity")
+        val appearance = readerSource("ReaderAppearancePanels")
+        assertTrue(activity.contains("R.id.menu_page_anim -> binding.readMenu.showBookTurning()"))
+        assertTrue(appearance.contains("book?.setPageAnim(mode)"))
+        assertTrue(appearance.contains("book?.setPageAnim(-1)"))
+        assertTrue(appearance.contains("book?.setPageAnim(null)"))
+        assertTrue(appearance.contains("ReadBook.saveRead()"))
+        assertFalse(readerSource("BaseReadBookActivity").contains("showPageAnimConfig("))
     }
 
     @Test
@@ -1171,8 +1172,8 @@ class TestReadMenuLayout {
 
     @Test
     fun savingAndChangingReaderAppearanceAreSeparateOperations() {
-        val workbench = readerSource("ReadMenuWorkbench")
-        val save = workbench.substringAfter("private fun buildSave(").substringBefore("private fun manageTheme(")
+        val workbench = readerSource("ReaderThemePanels")
+        val save = workbench.substringAfter("fun ReadMenuWorkbench.buildSave(").substringBefore("private fun ReadMenuWorkbench.manageTheme(")
         assertTrue(save.contains("ReadMenuThemeSuite.captureCurrent(name)"))
         assertTrue(save.contains("ReadMenuThemeSuiteStore.save(context, suite)"))
         assertTrue(save.contains("includeTypography = saveTypography"))
@@ -1180,12 +1181,12 @@ class TestReadMenuLayout {
         assertTrue(save.contains("includeTurning = saveTurning"))
         assertFalse(readerSource("ReadMenu").contains("ReadMenuThemeSuiteStore"))
         assertFalse(readerSource("ReaderLayoutEditor").contains("ReadMenuThemeSuiteStore"))
-        assertFalse(workbench.substringBefore("private fun buildSave(").contains("ReadMenuThemeSuiteStore.save("))
+        assertFalse(workbench.substringBefore("fun ReadMenuWorkbench.buildSave(").contains("ReadMenuThemeSuiteStore.save("))
     }
 
     @Test
     fun themeLibrarySupportsApplyRenameDuplicateExportAndDelete() {
-        val library = readerSource("ReadMenuWorkbench").substringAfter("private fun buildThemeLibrary(")
+        val library = readerSource("ReaderThemePanels").substringAfter("fun ReadMenuWorkbench.buildThemeLibrary(")
             .substringBefore("private fun buildSettings(")
         assertTrue(library.contains("suite.applyToReader()"))
         assertTrue(library.contains("ReadMenuThemeSuiteStore.rename"))
