@@ -36,6 +36,19 @@ internal fun ReadMenuWorkbench.buildAloud(body: LinearLayout) {
     }
     body.addView(controls)
     actionRow(body, "朗读引擎", "本书或默认声音") { advanced(Advanced.VOICE) }
+    val following = AppConfig.ttsFlowSys
+    val followLabel = if (ReadAloud.httpTTS == null) R.string.rate_follow else R.string.rate_default
+    choiceRow(body, "语速", listOf(context.getString(followLabel), context.getString(R.string.rate_manual)),
+        if (following) 0 else 1) { mode ->
+        AppConfig.ttsFlowSys = mode == 0
+        ReadAloud.upTtsSpeechRate(context)
+        refresh()
+    }
+    if (!following) manualRateRow(body)
+    actionRow(body, "播放选项", "本次定时 · 高亮 · 章节") { show(Page.ALOUD_DETAILS) }
+}
+
+private fun ReadMenuWorkbench.manualRateRow(body: LinearLayout): Unit = with(this) {
     val rateRow = row()
     fun rateText(value: Int) = String.format(Locale.ROOT, "%.1f×", (value + 5) / 10f)
     val rate = AppConfig.ttsSpeechRate.coerceIn(0, 45)
@@ -56,17 +69,14 @@ internal fun ReadMenuWorkbench.buildAloud(body: LinearLayout) {
             }
         }
     }
-    rateRow.addView(text("语速"))
     rateRow.addView(step(-1), LayoutParams(dp(44), dp(44)))
     rateRow.addView(seek, LayoutParams(0, dp(44), 1f))
     rateRow.addView(step(1), LayoutParams(dp(44), dp(44)))
     rateRow.addView(value, LayoutParams(dp(46), dp(44)))
     body.addView(rateRow)
-    actionRow(body, "播放选项", "本次定时 · 高亮 · 章节") { show(Page.ALOUD_DETAILS) }
 }
 
 private fun ReadMenuWorkbench.setSpeechRate(rate: Int) {
-    AppConfig.ttsFlowSys = false
     AppConfig.ttsSpeechRate = rate
     ReadAloud.upTtsSpeechRate(context)
 }
@@ -86,7 +96,6 @@ internal fun ReadMenuWorkbench.updateAloudTimer(minutes: Int) {
 }
 
 internal fun ReadMenuWorkbench.buildAloudDetails(body: LinearLayout) {
-    switchRow(body, "语速跟随系统", AppConfig.ttsFlowSys) { AppConfig.ttsFlowSys = it; ReadAloud.upTtsSpeechRate(context) }
     switchRow(body, "高亮正在朗读的段落", AppConfig.readAloudHighlight) {
         AppConfig.readAloudHighlight = it
         ReadBook.curTextChapter?.let { chapter ->

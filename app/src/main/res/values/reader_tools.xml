@@ -31,5 +31,13 @@
     <string name="search_use_once">Only this time</string>
     <string name="search_disabled_confirm">“%1$s” is disabled. Use it only for this search?</string>
     <string name="search_once_label">One source · this session</string>
+    <string name="engine_book">Only this book</string>
+    <string name="engine_default">Set as default</string>
+    <string name="engine_and_book">Default and this book</string>
+    <string name="engine_follow">Use default for this book</string>
+    <string name="engine_follows">This book follows the default</string>
+    <string name="rate_follow">System rate</string>
+    <string name="rate_manual">Manual</string>
+    <string name="rate_default">Default rate</string>
     <string name="timer_disabled">Off</string>
 </resources>

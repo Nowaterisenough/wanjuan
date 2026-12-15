@@ -1,5 +1,8 @@
 package io.wanjuan.app.ui.book.read.config
 
+import android.view.Gravity
+import io.wanjuan.app.ui.widget.text.AccentTextView
+import io.wanjuan.app.utils.dpToPx
 import android.content.Context
 import android.os.Bundle
 import android.view.MenuItem
@@ -143,23 +146,32 @@ class SpeakEngineDialog() : BaseDialogFragment(R.layout.dialog_recycler_view),
                 }
             }
         }
-        tvFooterLeft.setText(R.string.book)
+        fun applyVoice(setDefault: Boolean, follow: Boolean) {
+            if (setDefault) AppConfig.ttsEngine = ttsEngine
+            if (!globalOnly) {
+                ReadBook.book?.setTtsEngine(if (follow) null else ttsEngine)
+                ReadBook.saveRead()
+            }
+            callBack?.upSpeakEngineSummary()
+            ReadAloud.upReadAloudClass()
+            dismissAllowingStateLoss()
+        }
+        if (!globalOnly) {
+            val follows = ReadBook.book?.getTtsEngine() == null
+            root.addView(AccentTextView(requireContext(), null).apply {
+                setText(if (follows) R.string.engine_follows else R.string.engine_follow)
+                minHeight = 48.dpToPx()
+                gravity = Gravity.CENTER
+                isEnabled = !follows
+                setOnClickListener { applyVoice(setDefault = false, follow = true) }
+            }, 1)
+        }
+        tvFooterLeft.setText(R.string.engine_book)
         if (globalOnly) tvFooterLeft.gone() else tvFooterLeft.visible()
-        tvFooterLeft.setOnClickListener {
-            ReadBook.book?.setTtsEngine(ttsEngine)
-            callBack?.upSpeakEngineSummary()
-            ReadAloud.upReadAloudClass()
-            dismissAllowingStateLoss()
-        }
-        tvOk.setText(R.string.general)
+        tvFooterLeft.setOnClickListener { applyVoice(setDefault = false, follow = false) }
+        tvOk.setText(if (globalOnly) R.string.engine_default else R.string.engine_and_book)
         tvOk.visible()
-        tvOk.setOnClickListener {
-            if (!globalOnly) ReadBook.book?.setTtsEngine(null)
-            AppConfig.ttsEngine = ttsEngine
-            callBack?.upSpeakEngineSummary()
-            ReadAloud.upReadAloudClass()
-            dismissAllowingStateLoss()
-        }
+        tvOk.setOnClickListener { applyVoice(setDefault = true, follow = true) }
         tvCancel.visible()
         tvCancel.setOnClickListener {
             dismissAllowingStateLoss()
