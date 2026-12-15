@@ -29,43 +29,6 @@ class TxtTocRuleAdapter(context: Context, private val callBack: CallBack) :
             selected.contains(it)
         }
 
-    val diffItemCallBack = object : DiffUtil.ItemCallback<TxtTocRule>() {
-
-        override fun areItemsTheSame(oldItem: TxtTocRule, newItem: TxtTocRule): Boolean {
-            return oldItem.id == newItem.id
-        }
-
-        override fun areContentsTheSame(oldItem: TxtTocRule, newItem: TxtTocRule): Boolean {
-            if (oldItem.name != newItem.name) {
-                return false
-            }
-            if (oldItem.enable != newItem.enable) {
-                return false
-            }
-            if (oldItem.example != newItem.example) {
-                return false
-            }
-            return true
-        }
-
-        override fun getChangePayload(oldItem: TxtTocRule, newItem: TxtTocRule): Any? {
-            val payload = Bundle()
-            if (oldItem.name != newItem.name) {
-                payload.putBoolean("upName", true)
-            }
-            if (oldItem.enable != newItem.enable) {
-                payload.putBoolean("enabled", newItem.enable)
-            }
-            if (oldItem.example != newItem.example) {
-                payload.putBoolean("upExample", true)
-            }
-            if (payload.isEmpty) {
-                return null
-            }
-            return payload
-        }
-    }
-
     override fun getViewBinding(parent: ViewGroup): ItemTxtTocRuleBinding {
         return ItemTxtTocRuleBinding.inflate(inflater, parent, false)
     }
@@ -230,4 +193,18 @@ class TxtTocRuleAdapter(context: Context, private val callBack: CallBack) :
         fun upCountView()
     }
 
+}
+
+internal object TxtTocRuleDiff : DiffUtil.ItemCallback<TxtTocRule>() {
+    override fun areItemsTheSame(oldItem: TxtTocRule, newItem: TxtTocRule) = oldItem.id == newItem.id
+
+    override fun areContentsTheSame(oldItem: TxtTocRule, newItem: TxtTocRule) =
+        oldItem.name == newItem.name && oldItem.enable == newItem.enable &&
+            oldItem.example == newItem.example
+
+    override fun getChangePayload(oldItem: TxtTocRule, newItem: TxtTocRule) = Bundle().apply {
+        if (oldItem.name != newItem.name) putBoolean("upName", true)
+        if (oldItem.enable != newItem.enable) putBoolean("enabled", newItem.enable)
+        if (oldItem.example != newItem.example) putBoolean("upExample", true)
+    }
 }

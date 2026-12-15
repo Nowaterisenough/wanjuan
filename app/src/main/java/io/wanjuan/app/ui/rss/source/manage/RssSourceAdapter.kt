@@ -10,28 +10,18 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import io.wanjuan.app.R
 import io.wanjuan.app.base.adapter.ItemViewHolder
-import io.wanjuan.app.base.adapter.RecyclerAdapter
+import io.wanjuan.app.ui.source.SourceSelectionAdapter
 import io.wanjuan.app.data.entities.RssSource
 import io.wanjuan.app.databinding.ItemRssSourceBinding
 import io.wanjuan.app.ui.widget.ModernActionPopup
 import io.wanjuan.app.ui.widget.recycler.DragSelectTouchHelper
 import io.wanjuan.app.ui.widget.recycler.ItemTouchCallback
-import java.util.Collections
-
 
 class RssSourceAdapter(context: Context, val callBack: CallBack) :
-    RecyclerAdapter<RssSource, ItemRssSourceBinding>(context),
+    SourceSelectionAdapter<RssSource, ItemRssSourceBinding>(context, callBack::upCountView),
     ItemTouchCallback.Callback {
 
-    private val selected = linkedSetOf<RssSource>()
     private var modernMenuPopup: PopupWindow? = null
-
-    val selection: List<RssSource>
-        get() {
-            return getItems().filter {
-                selected.contains(it)
-            }
-        }
 
     val diffItemCallback = object : DiffUtil.ItemCallback<RssSource>() {
 
@@ -122,45 +112,6 @@ class RssSourceAdapter(context: Context, val callBack: CallBack) :
     }
 
     override fun onCurrentListChanged() {
-        callBack.upCountView()
-    }
-
-    fun selectAll() {
-        getItems().forEach {
-            selected.add(it)
-        }
-        notifyItemRangeChanged(0, itemCount, bundleOf(Pair("selected", null)))
-        callBack.upCountView()
-    }
-
-    fun revertSelection() {
-        getItems().forEach {
-            if (selected.contains(it)) {
-                selected.remove(it)
-            } else {
-                selected.add(it)
-            }
-        }
-        notifyItemRangeChanged(0, itemCount, bundleOf(Pair("selected", null)))
-        callBack.upCountView()
-    }
-
-    fun checkSelectedInterval() {
-        val selectedPosition = linkedSetOf<Int>()
-        getItems().forEachIndexed { index, it ->
-            if (selected.contains(it)) {
-                selectedPosition.add(index)
-            }
-        }
-        val minPosition = Collections.min(selectedPosition)
-        val maxPosition = Collections.max(selectedPosition)
-        val itemCount = maxPosition - minPosition + 1
-        for (i in minPosition..maxPosition) {
-            getItem(i)?.let {
-                selected.add(it)
-            }
-        }
-        notifyItemRangeChanged(minPosition, itemCount, bundleOf(Pair("selected", null)))
         callBack.upCountView()
     }
 

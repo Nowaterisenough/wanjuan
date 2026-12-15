@@ -175,29 +175,7 @@ class RssArticlesFragment() : VMBaseFragment<RssArticlesViewModel>(R.layout.frag
                     if (!isResumed || fullRefresh || newList.isEmpty()) {
                         adapter.setItems(newList)
                     } else {
-                        //用DiffUtil只对差异数据进行更新
-                        //注意RecyclerView的复用机制,切换标签时采用差异化更新会报ViewHolder的状态管理混乱
-                        adapter.setItems(newList, object : DiffUtil.ItemCallback<RssArticle>() {
-                            override fun areItemsTheSame(
-                                oldItem: RssArticle, newItem: RssArticle
-                            ): Boolean {
-                                return oldItem.link == newItem.link
-                            }
-
-                            override fun areContentsTheSame(
-                                oldItem: RssArticle, newItem: RssArticle
-                            ): Boolean {
-                                return oldItem.title == newItem.title && oldItem.image == newItem.image && oldItem.read == newItem.read
-                            }
-
-                            override fun getChangePayload(
-                                oldItem: RssArticle, newItem: RssArticle
-                            ): Any? {
-                                return if (oldItem.read != newItem.read) { "read" }
-                                else if (oldItem.title != newItem.title) { "title" }
-                                else { null }
-                            }
-                        }, true)
+                        adapter.setItems(newList, RssArticleDiff, limitDiffTime = true)
                     }
                     delay(200) // 200毫秒防抖
                 }
@@ -249,5 +227,21 @@ class RssArticlesFragment() : VMBaseFragment<RssArticlesViewModel>(R.layout.frag
     override fun readRss(rssArticle: RssArticle) {
         fullRefresh = false //read会触发数据库更新,此时进行差异化更新
         ReadRss.readRss(this, rssArticle, activityViewModel.rssSource)
+    }
+}
+
+internal object RssArticleDiff : DiffUtil.ItemCallback<RssArticle>() {
+    // RssArticle.equals compares the three primary key fields (origin, link, sort).
+    override fun areItemsTheSame(oldItem: RssArticle, newItem: RssArticle) = oldItem == newItem
+
+    override fun areContentsTheSame(oldItem: RssArticle, newItem: RssArticle) =
+        oldItem.title == newItem.title && oldItem.read == newItem.read &&
+            oldItem.image == newItem.image && oldItem.pubDate == newItem.pubDate
+
+    override fun getChangePayload(oldItem: RssArticle, newItem: RssArticle): Any? = when {
+        oldItem.image != newItem.image || oldItem.pubDate != newItem.pubDate -> null
+        oldItem.read != newItem.read && oldItem.title == newItem.title -> "read"
+        oldItem.read == newItem.read && oldItem.title != newItem.title -> "title"
+        else -> null
     }
 }

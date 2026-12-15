@@ -13,7 +13,7 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import io.wanjuan.app.R
 import io.wanjuan.app.base.adapter.ItemViewHolder
-import io.wanjuan.app.base.adapter.RecyclerAdapter
+import io.wanjuan.app.ui.source.SourceSelectionAdapter
 import io.wanjuan.app.data.entities.BookSourcePart
 import io.wanjuan.app.databinding.ItemBookSourceBinding
 import io.wanjuan.app.model.Debug
@@ -26,27 +26,22 @@ import io.wanjuan.app.utils.gone
 import io.wanjuan.app.utils.invisible
 import io.wanjuan.app.utils.startActivity
 import io.wanjuan.app.utils.visible
-import java.util.Collections
-
 
 class BookSourceAdapter(
     context: Context,
     private val callBack: CallBack,
     private val recyclerView: RecyclerView
-) : RecyclerAdapter<BookSourcePart, ItemBookSourceBinding>(context),
+) : SourceSelectionAdapter<BookSourcePart, ItemBookSourceBinding>(context, callBack::upCountView),
     ItemTouchCallback.Callback {
 
-    private val selected = linkedSetOf<BookSourcePart>()
     private val finalMessageRegex = Regex("成功|失败")
     private val handler = buildMainHandler()
     private var modernMenuPopup: PopupWindow? = null
     var showSourceHost = false
-
-    val selection: List<BookSourcePart>
-        get() {
-            return getItems().filter {
-                selected.contains(it)
-            }
+        set(value) {
+            if (field == value) return
+            field = value
+            notifyItemRangeChanged(0, itemCount, bundleOf("upSourceHost" to null))
         }
 
     val diffItemCallback = object : DiffUtil.ItemCallback<BookSourcePart>() {
@@ -153,6 +148,7 @@ class BookSourceAdapter(
 
     override fun onCurrentListChanged() {
         callBack.upCountView()
+        if (!showSourceHost) return
         recyclerView.doOnLayout {
             handler.post {
                 notifyItemRangeChanged(0, itemCount, bundleOf("upSourceHost" to null))
@@ -239,45 +235,6 @@ class BookSourceAdapter(
         } else {
             tvHostText.gone()
         }
-    }
-
-    fun selectAll() {
-        getItems().forEach {
-            selected.add(it)
-        }
-        notifyItemRangeChanged(0, itemCount, bundleOf(Pair("selected", null)))
-        callBack.upCountView()
-    }
-
-    fun revertSelection() {
-        getItems().forEach {
-            if (selected.contains(it)) {
-                selected.remove(it)
-            } else {
-                selected.add(it)
-            }
-        }
-        notifyItemRangeChanged(0, itemCount, bundleOf(Pair("selected", null)))
-        callBack.upCountView()
-    }
-
-    fun checkSelectedInterval() {
-        val selectedPosition = linkedSetOf<Int>()
-        getItems().forEachIndexed { index, it ->
-            if (selected.contains(it)) {
-                selectedPosition.add(index)
-            }
-        }
-        val minPosition = Collections.min(selectedPosition)
-        val maxPosition = Collections.max(selectedPosition)
-        val itemCount = maxPosition - minPosition + 1
-        for (i in minPosition..maxPosition) {
-            getItem(i)?.let {
-                selected.add(it)
-            }
-        }
-        notifyItemRangeChanged(minPosition, itemCount, bundleOf(Pair("selected", null)))
-        callBack.upCountView()
     }
 
     fun getHeaderText(position: Int): String {
