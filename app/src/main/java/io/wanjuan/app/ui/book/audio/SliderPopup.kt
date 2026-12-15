@@ -1,8 +1,8 @@
 package io.wanjuan.app.ui.book.audio
 
+import io.wanjuan.app.service.PlaybackTiming
 import android.annotation.SuppressLint
 import android.content.Context
-import android.os.Build
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -13,7 +13,6 @@ import io.wanjuan.app.databinding.PopupSeekBarBinding
 import io.wanjuan.app.model.AudioPlay
 import io.wanjuan.app.service.AudioPlayService
 import io.wanjuan.app.ui.widget.seekbar.SeekBarChangeListener
-import kotlin.math.roundToInt
 
 class SliderPopup(private val context: Context, private val name: Int) :
     PopupWindow(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT) {
@@ -38,7 +37,7 @@ class SliderPopup(private val context: Context, private val name: Int) :
                     }
                     return
                 }
-                val speed = (progress / 10f).roundToInt() / 10f
+                val speed = PlaybackTiming.fromStep(progress)
                 setProcessSpeedText(speed)
                 if (fromUser) {
                     // 设置播放速度 (转换为0.5-3.0范围)
@@ -53,7 +52,7 @@ class SliderPopup(private val context: Context, private val name: Int) :
         if (name == TIMER) {
             binding.seekBar.progress = AudioPlayService.timeMinute
         } else {
-            binding.seekBar.progress = (AudioPlayService.playSpeed * 100).toInt()
+            binding.seekBar.progress = PlaybackTiming.toStep(AudioPlayService.playSpeed)
         }
     }
 
@@ -62,12 +61,13 @@ class SliderPopup(private val context: Context, private val name: Int) :
         if (name == TIMER) {
             binding.seekBar.progress = AudioPlayService.timeMinute
         } else {
-            binding.seekBar.progress = (AudioPlayService.playSpeed * 100).toInt()
+            binding.seekBar.progress = PlaybackTiming.toStep(AudioPlayService.playSpeed)
         }
     }
 
     private fun setProcessTimerText(process: Int) {
-        binding.tvSeekValue.text = context.getString(R.string.timer_m, process)
+        binding.tvSeekValue.text = if (process == 0) context.getString(R.string.timer_disabled)
+            else context.getString(R.string.timer_m, process)
     }
 
     @SuppressLint("SetTextI18n")
@@ -77,15 +77,12 @@ class SliderPopup(private val context: Context, private val name: Int) :
 
     private fun setProcess() {
         if (name == TIMER) {
-            binding.seekBar.max = 180
+            binding.seekBar.max = PlaybackTiming.MAX_MINUTES
             setProcessTimerText(0)
             return
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            binding.seekBar.min = 50
-        }
-        binding.seekBar.max = 300
-        binding.seekBar.progress = (AudioPlayService.playSpeed * 100).toInt()
+        binding.seekBar.max = PlaybackTiming.SPEED_STEPS
+        binding.seekBar.progress = PlaybackTiming.toStep(AudioPlayService.playSpeed)
         setProcessSpeedText(AudioPlayService.playSpeed)
     }
 }

@@ -49,14 +49,12 @@ import io.wanjuan.app.utils.LogUtils
 import io.wanjuan.app.utils.activityPendingIntent
 import io.wanjuan.app.utils.broadcastPendingIntent
 import io.wanjuan.app.utils.getPrefBoolean
-import io.wanjuan.app.utils.observeEvent
 import io.wanjuan.app.utils.observeSharedPreferences
 import io.wanjuan.app.utils.postEvent
 import io.wanjuan.app.utils.toastOnUi
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.Dispatchers.Main
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import splitties.init.appCtx
@@ -175,12 +173,6 @@ abstract class BaseReadAloudService : BaseService(),
     }
 
     fun observeLiveBus() {
-        observeEvent<Bundle>(EventBus.READ_ALOUD_PLAY) {
-            val play = it.getBoolean("play")
-            val pageIndex = it.getInt("pageIndex")
-            val startPos = it.getInt("startPos")
-            newReadAloud(play, pageIndex, startPos)
-        }
         observeSharedPreferences { _, key ->
             when (key) {
                 PreferKey.ignoreAudioFocus,
@@ -316,7 +308,7 @@ abstract class BaseReadAloudService : BaseService(),
         upReadAloudNotification()
         upMediaSessionPlaybackState(PlaybackStateCompat.STATE_PAUSED)
         postEvent(EventBus.ALOUD_STATE, Status.PAUSE)
-        doDs()
+        setTimer(timeMinute)
     }
 
     @SuppressLint("WakelockTimeout")
@@ -423,50 +415,17 @@ abstract class BaseReadAloudService : BaseService(),
         }
     }
 
-    private fun setTimer(minute: Int) {
-        timeMinute = minute
-        doDs()
-    }
-
-    private fun addTimer() {
-        if (timeMinute == 180) {
-            timeMinute = 0
-        } else {
-            timeMinute += 10
-            if (timeMinute > 180) timeMinute = 180
-        }
-        doDs()
-    }
-
-    /**
-     * 定时
-     */
     @Synchronized
-    private fun doDs() {
-        postEvent(EventBus.READ_ALOUD_DS, timeMinute)
-        upReadAloudNotification()
+    private fun setTimer(minute: Int) {
         dsJob?.cancel()
-        if (timeMinute <= 0) {
-            return
-        }
-        dsJob = lifecycleScope.launch {
-            while (isActive) {
-                delay(60000)
-                if (!pause) {
-                    if (timeMinute > 0) {
-                        timeMinute--
-                    }
-                    if (timeMinute == 0) {
-                        ReadAloud.stop(this@BaseReadAloudService)
-                        postEvent(EventBus.READ_ALOUD_DS, timeMinute)
-                        break
-                    }
-                }
-                postEvent(EventBus.READ_ALOUD_DS, timeMinute)
-                upReadAloudNotification()
-            }
-        }
+        dsJob = PlaybackTiming.countdown(lifecycleScope, minute, paused = { pause }, update = {
+            timeMinute = it
+            postEvent(EventBus.READ_ALOUD_DS, it)
+            upReadAloudNotification()
+        }, stop = { ReadAloud.stop(this@BaseReadAloudService) })
     }
+
+    private fun addTimer() = setTimer(PlaybackTiming.addTen(timeMinute))
 
     /**
      * 请求音频焦点

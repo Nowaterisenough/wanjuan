@@ -2,8 +2,10 @@ package io.wanjuan.app.ui.book.read
 
 import io.wanjuan.app.data.entities.BookSourcePart
 import io.wanjuan.app.data.entities.Bookmark
+import io.wanjuan.app.service.PlaybackTiming
 import io.wanjuan.app.ui.book.bookmark.BookmarkExport
 import io.wanjuan.app.ui.book.bookmark.matchesBookmark
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -36,5 +38,26 @@ class TestReaderBoundaries {
         assertTrue(source.belongsToAny(setOf("乙")))
         assertTrue(source.belongsToAny(setOf("小说%组")))
         assertFalse(source.belongsToAny(setOf("甲", "%", "_")))
+    }
+
+    @Test fun disabledTimerNeverStartsAndMinuteChangesStayInRange() = runBlocking {
+        val times = mutableListOf<Int>()
+        val timer = PlaybackTiming.countdown(this, -1, { false }, { times += it }) { fail() }
+        assertNull(timer)
+        assertEquals(listOf(0), times)
+        assertEquals(0, PlaybackTiming.tick(0, false))
+        assertEquals(10, PlaybackTiming.addTen(-1))
+        assertEquals(0, PlaybackTiming.tick(1, false))
+        assertEquals(61, PlaybackTiming.tick(61, true))
+        assertEquals(60, PlaybackTiming.tick(61, false))
+        assertEquals(180, PlaybackTiming.addTen(175))
+        assertEquals(0, PlaybackTiming.addTen(180))
+    }
+
+    @Test fun speedThumbRoundTripsOnAllApiLevels() {
+        for (step in 0..25) assertEquals(step, PlaybackTiming.toStep(PlaybackTiming.fromStep(step)))
+        assertEquals(0.5f, PlaybackTiming.speed(0f), 0f)
+        assertEquals(3f, PlaybackTiming.speed(4f), 0f)
+        assertEquals(1f, PlaybackTiming.speed(Float.NaN), 0f)
     }
 }

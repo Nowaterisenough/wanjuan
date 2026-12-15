@@ -134,7 +134,7 @@ class AudioPlayService : BaseService(),
         initMediaSession()
         initBroadcastReceiver()
         upMediaSessionPlaybackState(PlaybackStateCompat.STATE_PLAYING)
-        doDs()
+        setTimer(timeMinute)
         execute {
             ImageLoader
                 .loadBitmap(this@AudioPlayService, AudioPlay.book?.getDisplayCover())
@@ -353,7 +353,7 @@ class AudioPlayService : BaseService(),
      */
     private fun upSpeed(speed: Float) {
         kotlin.runCatching {
-            playSpeed = speed
+            playSpeed = PlaybackTiming.speed(speed)
             exoPlayer.setPlaybackSpeed(playSpeed)
             postEvent(EventBus.AUDIO_SPEED, playSpeed)
         }
@@ -430,46 +430,17 @@ class AudioPlayService : BaseService(),
         upAudioPlayNotification()
     }
 
+    @Synchronized
     private fun setTimer(minute: Int) {
-        timeMinute = minute
-        doDs()
-    }
-
-    private fun addTimer() {
-        if (timeMinute == 180) {
-            timeMinute = 0
-        } else {
-            timeMinute += 10
-            if (timeMinute > 180) timeMinute = 180
-        }
-        doDs()
-    }
-
-    /**
-     * 定时
-     */
-    private fun doDs() {
-        postEvent(EventBus.AUDIO_DS, timeMinute)
-        upAudioPlayNotification()
         dsJob?.cancel()
-        dsJob = lifecycleScope.launch {
-            while (isActive) {
-                delay(60000)
-                if (!pause) {
-                    if (timeMinute >= 0) {
-                        timeMinute--
-                    }
-                    if (timeMinute == 0) {
-                        AudioPlay.stop()
-                        postEvent(EventBus.AUDIO_DS, timeMinute)
-                        break
-                    }
-                }
-                postEvent(EventBus.AUDIO_DS, timeMinute)
-                upAudioPlayNotification()
-            }
-        }
+        dsJob = PlaybackTiming.countdown(lifecycleScope, minute, paused = { pause }, update = {
+            timeMinute = it
+            postEvent(EventBus.AUDIO_DS, it)
+            upAudioPlayNotification()
+        }, stop = { AudioPlay.stop() })
     }
+
+    private fun addTimer() = setTimer(PlaybackTiming.addTen(timeMinute))
 
     /**
      * 每隔0.5秒发送播放进度
@@ -637,7 +608,7 @@ class AudioPlayService : BaseService(),
     private fun createNotification(): NotificationCompat.Builder {
         var nTitle: String = when {
             pause -> getString(R.string.audio_pause)
-            timeMinute in 1..60 -> getString(
+            timeMinute > 0 -> getString(
                 R.string.playing_timer,
                 timeMinute
             )

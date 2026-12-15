@@ -31,4 +31,5 @@
     <string name="search_use_once">仅本次使用</string>
     <string name="search_disabled_confirm">“%1$s”已禁用。仅本次搜索使用，不改变书源启用状态。</string>
     <string name="search_once_label">单书源 · 仅本次</string>
+    <string name="timer_disabled">关闭</string>
 </resources>

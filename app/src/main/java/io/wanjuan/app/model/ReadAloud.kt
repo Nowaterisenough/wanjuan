@@ -2,9 +2,7 @@ package io.wanjuan.app.model
 
 import android.content.Context
 import android.content.Intent
-import android.os.Bundle
 import io.wanjuan.app.constant.AppLog
-import io.wanjuan.app.constant.EventBus
 import io.wanjuan.app.constant.IntentAction
 import io.wanjuan.app.data.appDb
 import io.wanjuan.app.data.entities.HttpTTS
@@ -14,7 +12,6 @@ import io.wanjuan.app.service.HttpReadAloudService
 import io.wanjuan.app.service.TTSReadAloudService
 import io.wanjuan.app.utils.LogUtils
 import io.wanjuan.app.utils.StringUtils
-import io.wanjuan.app.utils.postEvent
 import io.wanjuan.app.utils.startForegroundServiceCompat
 import io.wanjuan.app.utils.toastOnUi
 import splitties.init.appCtx
@@ -68,19 +65,6 @@ object ReadAloud {
             AppLog.put(msg, e)
             context.toastOnUi(msg)
         }
-    }
-
-    fun playByEventBus(
-        play: Boolean = true,
-        pageIndex: Int = ReadBook.durPageIndex,
-        startPos: Int = 0
-    ) {
-        val bundle = Bundle().apply {
-            putBoolean("play", play)
-            putInt("pageIndex", pageIndex)
-            putInt("startPos", startPos)
-        }
-        postEvent(EventBus.READ_ALOUD_PLAY, bundle)
     }
 
     fun pause(context: Context) {

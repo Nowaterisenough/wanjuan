@@ -1,5 +1,6 @@
 package io.wanjuan.app.model
 
+import io.wanjuan.app.service.PlaybackTiming
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
@@ -120,7 +121,8 @@ object AudioPlay : CoroutineScope by MainScope() {
             playMode = it
             postEvent(EventBus.PLAY_MODE_CHANGED, it)
         }
-        val playSpeed = book.getPlaySpeed()
+        val playSpeed = PlaybackTiming.speed(book.getPlaySpeed())
+        if (playSpeed != book.getPlaySpeed()) book.setPlaySpeed(playSpeed)
         AudioPlayService.playSpeed = playSpeed
         postEvent(EventBus.AUDIO_SPEED, playSpeed)
         durPlayUrl = ""
@@ -315,8 +317,8 @@ object AudioPlay : CoroutineScope by MainScope() {
 
     fun setSpeed(speed: Float) {
         if (AudioPlayService.isRun) {
-            book?.setPlaySpeed(speed)
-            val clampedSpeed = speed.coerceIn(0.5f, 3.0f)
+            val clampedSpeed = PlaybackTiming.speed(speed)
+            book?.setPlaySpeed(clampedSpeed)
             context.startService<AudioPlayService> {
                 action = IntentAction.setSpeed
                 putExtra("speed", clampedSpeed)
@@ -415,8 +417,8 @@ object AudioPlay : CoroutineScope by MainScope() {
             intent.putExtra("minute", minute)
             context.startService(intent)
         } else {
-            AudioPlayService.timeMinute = minute
-            postEvent(EventBus.AUDIO_DS, minute)
+            AudioPlayService.timeMinute = PlaybackTiming.minutes(minute)
+            postEvent(EventBus.AUDIO_DS, AudioPlayService.timeMinute)
         }
     }
 
