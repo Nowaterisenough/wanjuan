@@ -19,12 +19,9 @@ import io.wanjuan.app.ui.book.read.page.provider.ChapterProvider
 import io.wanjuan.app.ui.config.AppSettingsAdapter
 import io.wanjuan.app.ui.config.ConfigActivity
 import io.wanjuan.app.ui.widget.number.NumberPickerDialog
-import io.wanjuan.app.utils.canvasrecorder.CanvasRecorderFactory
 import io.wanjuan.app.utils.getPrefBoolean
 import io.wanjuan.app.utils.postEvent
-import io.wanjuan.app.utils.removePref
 import io.wanjuan.app.utils.setEdgeEffectColor
-import io.wanjuan.app.utils.showDialogFragment
 
 class ReaderAdvancedSettingsFragment : ReaderPreferenceFragment(),
     SharedPreferences.OnSharedPreferenceChangeListener {
@@ -39,10 +36,6 @@ class ReaderAdvancedSettingsFragment : ReaderPreferenceFragment(),
             upPreferenceSummary(PreferKey.readMenuAlpha, AppConfig.readMenuAlpha.toString())
         } else {
             addPreferencesFromResource(R.xml.pref_reader_display)
-            if (!CanvasRecorderFactory.isSupport) {
-                removePref(PreferKey.optimizeRender)
-                preferenceScreen.removePreferenceRecursively(PreferKey.optimizeRender)
-            }
         }
     }
 

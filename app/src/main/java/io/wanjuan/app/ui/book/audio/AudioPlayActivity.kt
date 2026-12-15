@@ -1,7 +1,6 @@
 package io.wanjuan.app.ui.book.audio
 
 import android.annotation.SuppressLint
-import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.view.Menu
@@ -65,7 +64,6 @@ import io.wanjuan.app.utils.gone
 /**
  * 音频播放
  */
-@SuppressLint("ObsoleteSdkInt")
 class AudioPlayActivity :
     VMBaseActivity<ActivityAudioPlayBinding, AudioPlayViewModel>(toolBarTheme = Theme.Dark),
     ChangeBookSourceDialog.CallBack,
@@ -195,7 +193,7 @@ class AudioPlayActivity :
     private fun initView() {
         observeEventSticky<AudioPlay.PlayMode>(EventBus.PLAY_MODE_CHANGED) {
             playMode = it
-            updatePlayModeIcon()
+            invalidateOptionsMenu()
         }
         binding.playerProgress.setOnSeekBarChangeListener(object : SeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
@@ -211,10 +209,6 @@ class AudioPlayActivity :
                 AudioPlay.adjustProgress(seekBar.progress)
             }
         })
-        /* 低于安卓6不显示调速按钮 */
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
-            binding.ivSpeedControl.invisible()
-        }
         
         binding.ivSpeedControl.setOnClickListener {
             speedControlPopup.showAsDropDown(it, 0, (-100).dpToPx(), Gravity.TOP)
@@ -287,10 +281,6 @@ class AudioPlayActivity :
             }
             cancelButton()
         }
-    }
-
-    private fun updatePlayModeIcon() {
-        invalidateOptionsMenu()
     }
 
     private fun getPlayModeTitle(mode: AudioPlay.PlayMode): String {

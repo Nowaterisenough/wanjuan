@@ -4,7 +4,6 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.MutableContextWrapper
 import android.graphics.Color
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.ViewGroup
@@ -161,9 +160,7 @@ class CommentWebViewSession {
             clearFocus()
             setOnLongClickListener(null)
             setOnTouchListener(null)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                setOnScrollChangeListener(null)
-            }
+            setOnScrollChangeListener(null)
             setDownloadListener(null)
             outlineProvider = null
             clipToOutline = false

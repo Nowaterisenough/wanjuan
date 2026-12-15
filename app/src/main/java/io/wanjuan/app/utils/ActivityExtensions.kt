@@ -114,30 +114,12 @@ fun Activity.setHuaweiDisplayCutoutShortEdgesCompat(enabled: Boolean) {
  * 设置状态栏颜色
  */
 @Suppress("DEPRECATION")
-fun Activity.setStatusBarColorAuto(
-    @ColorInt color: Int,
-    isTransparent: Boolean,
-    fullScreen: Boolean
-) {
-    val iconReferenceColor = if (isTransparent && fullScreen) {
-        ThemeStore.backgroundColor(this)
-    } else {
-        color
-    }
-    val isLightBar = ColorUtils.isColorLight(iconReferenceColor)
-    if (fullScreen) {
-        if (isTransparent) {
-            window.statusBarColor = Color.TRANSPARENT
-        } else {
-            window.statusBarColor = getCompatColor(R.color.status_bar_bag)
-        }
-    } else {
-        window.statusBarColor = color
-    }
-    setLightStatusBar(isLightBar)
+fun Activity.setStatusBarColorAuto(@ColorInt color: Int, fullScreen: Boolean) {
+    val iconReferenceColor = if (fullScreen) ThemeStore.backgroundColor(this) else color
+    window.statusBarColor = if (fullScreen) Color.TRANSPARENT else color
+    setLightStatusBar(ColorUtils.isColorLight(iconReferenceColor))
 }
 
-@SuppressLint("ObsoleteSdkInt")
 fun Activity.setLightStatusBar(isLightBar: Boolean) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
         window.insetsController?.let {
@@ -155,16 +137,14 @@ fun Activity.setLightStatusBar(isLightBar: Boolean) {
         }
     }
     @Suppress("DEPRECATION")
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-        val decorView = window.decorView
-        val systemUiVisibility = decorView.systemUiVisibility
-        if (isLightBar) {
-            decorView.systemUiVisibility =
-                systemUiVisibility or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
-        } else {
-            decorView.systemUiVisibility =
-                systemUiVisibility and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
-        }
+    val decorView = window.decorView
+    val systemUiVisibility = decorView.systemUiVisibility
+    if (isLightBar) {
+        decorView.systemUiVisibility =
+            systemUiVisibility or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+    } else {
+        decorView.systemUiVisibility =
+            systemUiVisibility and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
     }
 }
 

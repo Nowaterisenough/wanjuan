@@ -53,7 +53,6 @@ import kotlinx.coroutines.launch
 import splitties.init.appCtx
 import java.io.FileOutputStream
 
-
 @Suppress("SameParameterValue")
 class ThemeConfigFragment : SettingsPreferenceFragment(),
     SharedPreferences.OnSharedPreferenceChangeListener,
@@ -181,7 +180,6 @@ class ThemeConfigFragment : SettingsPreferenceFragment(),
         when (key) {
             PreferKey.launcherIcon -> LauncherIconHelp.changeIcon(getPrefString(key))
             PreferKey.mainTransparentStatusBar -> recreateActivities()
-            PreferKey.transparentStatusBar -> recreateActivities()
             PreferKey.immNavigationBar -> recreateActivities()
             PreferKey.cPrimary,
             PreferKey.cAccent,

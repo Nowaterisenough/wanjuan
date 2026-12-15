@@ -75,7 +75,7 @@ class App : Application() {
             ThreadUtils.setThreadAssertsDisabledForTesting(true)
         }
         oldConfig = Configuration(resources.configuration)
-        networkChangedListener = NetworkChangedListener(this).apply {
+        networkChangedListener = NetworkChangedListener().apply {
             onNetworkChanged = SyncManager::onNetworkAvailable
             register()
         }

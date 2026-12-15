@@ -174,7 +174,7 @@ class PageView(context: Context) : FrameLayout(context) {
 //        setPadding(paddingLeft, context.statusBarHeight, paddingRight, paddingBottom)
         isGone = ReadBook.book?.isEpub == true ||
             ReadBookConfig.hideStatusBar ||
-            readBookActivity?.isInMultiWindow == true
+            readBookActivity?.isInMultiWindowMode == true
     }
 
     fun upNavigationBar() {

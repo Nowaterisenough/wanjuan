@@ -10,8 +10,6 @@ import io.wanjuan.app.utils.asIOException
 import io.wanjuan.app.utils.splitNotBlank
 import kotlinx.coroutines.delay
 import okhttp3.Call
-import okhttp3.Callback
-import okhttp3.EventListener
 import okhttp3.Headers
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.Protocol
@@ -34,20 +32,18 @@ import java.net.ProtocolException
 import java.nio.ByteBuffer
 import java.util.Locale
 import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
-
 @Keep
-abstract class AbsCallBack(
+internal class CronetCallback(
     var originalRequest: Request,
     val mCall: Call,
-    var readTimeoutMillis: Int,
-    private val eventListener: EventListener? = null,
-    private val responseCallback: Callback? = null
+    private var readTimeoutMillis: Int
 ) : UrlRequest.Callback() {
 
-    var mResponse: Response
+    private val responseFuture = CompletableFuture<Response>()
     private var followCount = 0
     private var request: UrlRequest? = null
     private var finished = AtomicBoolean(false)
@@ -70,22 +66,18 @@ abstract class AbsCallBack(
         }
     }
 
-
     @Throws(IOException::class)
-    abstract fun waitForDone(urlRequest: UrlRequest): Response
+    fun waitForDone(urlRequest: UrlRequest): Response {
+        urlRequest.start()
+        startCheckCancelJob(urlRequest)
+        val timeout = mCall.timeout().timeoutNanos()
+        return if (timeout > 0) responseFuture.get(timeout, TimeUnit.NANOSECONDS)
+        else responseFuture.get()
+    }
 
-    /**
-     * 当发生错误时，通知子类终止阻塞抛出错误
-     * @param error
-     */
-    abstract fun onError(error: IOException)
-
-    /**
-     * 请求成功后，通知子类结束阻塞，返回response
-     * @param response
-     */
-    abstract fun onSuccess(response: Response)
-
+    private fun onError(error: IOException) {
+        responseFuture.completeExceptionally(error)
+    }
 
     override fun onRedirectReceived(
         request: UrlRequest,
@@ -131,7 +123,6 @@ abstract class AbsCallBack(
         request.cancel()
     }
 
-
     override fun onResponseStarted(request: UrlRequest, info: UrlResponseInfo) {
         this.request = request
 
@@ -149,23 +140,12 @@ abstract class AbsCallBack(
             CookieManager.saveResponse(response)
         }
 
-        mResponse = response
-        onSuccess(response)
+        responseFuture.complete(response)
 
         //打印协议，用于调试
         val msg = "onResponseStarted[${info.negotiatedProtocol}][${info.httpStatusCode}]${info.url}"
         DebugLog.i(javaClass.simpleName, msg)
-        if (eventListener != null) {
-            eventListener.responseHeadersEnd(mCall, response)
-            eventListener.responseBodyStart(mCall)
-        }
-        try {
-            responseCallback?.onResponse(mCall, response)
-        } catch (e: IOException) {
-            // Pass?
-        }
     }
-
 
     @Throws(IOException::class)
     override fun onReadCompleted(
@@ -176,16 +156,11 @@ abstract class AbsCallBack(
         callbackResults.add(CallbackResult(CallbackStep.ON_READ_COMPLETED, byteBuffer))
     }
 
-
     override fun onSucceeded(request: UrlRequest, info: UrlResponseInfo) {
         callbackResults.add(CallbackResult(CallbackStep.ON_SUCCESS))
         cancelJob?.cancel()
-        eventListener?.responseBodyEnd(mCall, info.receivedByteCount)
-        //DebugLog.i(javaClass.simpleName, "end[${info.negotiatedProtocol}]${info.url}")
 
-        eventListener?.callEnd(mCall)
     }
-
 
     //UrlResponseInfo可能为null
     override fun onFailed(request: UrlRequest, info: UrlResponseInfo?, error: CronetException) {
@@ -193,8 +168,6 @@ abstract class AbsCallBack(
         cancelJob?.cancel()
         DebugLog.e(javaClass.name, error.message.toString())
         onError(error.asIOException())
-        eventListener?.callFailed(mCall, error)
-        responseCallback?.onFailure(mCall, error)
     }
 
     override fun onCanceled(request: UrlRequest?, info: UrlResponseInfo?) {
@@ -211,28 +184,16 @@ abstract class AbsCallBack(
         canceled.set(true)
         callbackResults.add(CallbackResult(CallbackStep.ON_CANCELED))
         cancelJob?.cancel()
-        //DebugLog.i(javaClass.simpleName, "cancel[${info?.negotiatedProtocol}]${info?.url}")
-        eventListener?.callEnd(mCall)
         onError(IOException("Cronet Request Canceled"))
     }
 
-    fun startCheckCancelJob(request: UrlRequest) {
+    private fun startCheckCancelJob(request: UrlRequest) {
         cancelJob = Coroutine.async {
             while (!mCall.isCanceled()) {
                 delay(1000)
             }
             request.cancel()
         }
-    }
-
-    init {
-        mResponse = Response.Builder()
-            .sentRequestAtMillis(System.currentTimeMillis())
-            .request(originalRequest)
-            .protocol(Protocol.HTTP_1_0)
-            .code(0)
-            .message("")
-            .build()
     }
 
     companion object {

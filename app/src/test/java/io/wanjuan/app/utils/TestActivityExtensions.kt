@@ -11,7 +11,8 @@ class TestActivityExtensions {
         val source = repoFile("app/src/main/java/io/wanjuan/app/utils/ActivityExtensions.kt").readText()
 
         assertTrue(source.contains("import io.wanjuan.app.lib.theme.ThemeStore"))
-        assertTrue(source.contains("val iconReferenceColor = if (isTransparent && fullScreen)"))
+        assertTrue(source.contains("val iconReferenceColor = if (fullScreen) ThemeStore.backgroundColor(this) else color"))
+        assertTrue(source.contains("window.statusBarColor = if (fullScreen) Color.TRANSPARENT else color"))
         assertTrue(source.contains("ThemeStore.backgroundColor(this)"))
         assertTrue(source.contains("ColorUtils.isColorLight(iconReferenceColor)"))
     }

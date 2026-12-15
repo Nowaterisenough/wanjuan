@@ -1,7 +1,5 @@
 package io.wanjuan.app.lib.cronet
 
-import android.annotation.SuppressLint
-import android.os.Build
 import androidx.annotation.Keep
 import io.wanjuan.app.help.config.AppConfig
 import io.wanjuan.app.help.http.CookieManager
@@ -52,20 +50,14 @@ class CronetInterceptor(private val cookieJar: CookieJar) : Interceptor {
         )
     }
 
-    @SuppressLint("ObsoleteSdkInt")
     @Throws(IOException::class)
     private fun proceedWithCronet(request: Request, call: Call, readTimeoutMillis: Int): Response? {
-        val callBack = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            NewCallBack(request, call, readTimeoutMillis)
-        } else {
-            OldCallback(request, call, readTimeoutMillis)
-        }
+        val callBack = CronetCallback(request, call, readTimeoutMillis)
         buildRequest(request, callBack)?.let {
             return callBack.waitForDone(it)
         }
         return null
     }
-
 
     /** Returns a 'Cookie' HTTP request header with all cookies, like `a=b; c=d`. */
     private fun getCookie(url: HttpUrl): String = buildString {

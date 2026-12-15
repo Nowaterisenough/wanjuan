@@ -1610,7 +1610,7 @@ class ReadBookActivity : BaseReadBookActivity(),
      * 鏇存柊鐘舵€佹爮,瀵艰埅鏍?
      */
     override fun upSystemUiVisibility() {
-        upSystemUiVisibility(isInMultiWindow, !menuLayoutIsVisible, bottomDialog > 0)
+        upSystemUiVisibility(isInMultiWindowMode, !menuLayoutIsVisible, bottomDialog > 0)
         syncReaderStatusIcons()
         upNavigationBarColor()
     }

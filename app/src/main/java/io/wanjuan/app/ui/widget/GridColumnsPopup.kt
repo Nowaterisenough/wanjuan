@@ -3,7 +3,6 @@ package io.wanjuan.app.ui.widget
 import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.drawable.ColorDrawable
-import android.os.Build
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -64,9 +63,7 @@ object GridColumnsPopup {
         ).apply {
             isOutsideTouchable = true
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                elevation = 0f
-            }
+            elevation = 0f
             showAnchored(anchor)
         }
     }
@@ -94,9 +91,7 @@ object GridColumnsPopup {
                 ContextCompat.getColor(context, R.color.background_card),
                 UiCorner.panelRadius(context)
             )
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                clipToOutline = true
-            }
+            clipToOutline = true
             addSlider(
                 titleRes = titleRes,
                 minColumns = minColumns,

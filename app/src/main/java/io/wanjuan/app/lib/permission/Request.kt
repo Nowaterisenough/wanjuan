@@ -1,6 +1,5 @@
 package io.wanjuan.app.lib.permission
 
-import android.annotation.SuppressLint
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Environment
@@ -52,7 +51,6 @@ internal class Request : OnRequestPermissionsResultCallback {
         this.rationale = rationale
     }
 
-    @SuppressLint("ObsoleteSdkInt")
     fun start() {
         RequestPlugins.setOnRequestPermissionsCallback(this)
 
@@ -66,27 +64,22 @@ internal class Request : OnRequestPermissionsResultCallback {
             onPermissionsDenied(deniedPermissions)
             return
         }
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
-            toSetting()
-        } else {
-            if (deniedPermissions.contains(Permissions.SYSTEM_ALERT_WINDOW)) {
-                toSystemAlertWindowSetting(deniedPermissions)
+        if (deniedPermissions.contains(Permissions.SYSTEM_ALERT_WINDOW)) {
+            toSystemAlertWindowSetting(deniedPermissions)
+        } else if (deniedPermissions.contains(Permissions.MANAGE_EXTERNAL_STORAGE)) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                toManageFileSetting(deniedPermissions)
             }
-            else if (deniedPermissions.contains(Permissions.MANAGE_EXTERNAL_STORAGE)) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    toManageFileSetting(deniedPermissions)
-                }
-            } else if (deniedPermissions.contains(Permissions.POST_NOTIFICATIONS)) {
-                toNotificationSetting(deniedPermissions)
-            } else if (deniedPermissions.contains(Permissions.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)) {
-                toIgnoreBatterySetting(deniedPermissions)
-            } else if (deniedPermissions.isNotEmpty()) {
-                appCtx.startActivity<PermissionActivity> {
-                    putExtra(PermissionActivity.KEY_RATIONALE, rationale)
-                    putExtra(PermissionActivity.KEY_INPUT_REQUEST_TYPE, TYPE_REQUEST_PERMISSION)
-                    putExtra(PermissionActivity.KEY_INPUT_PERMISSIONS_CODE, requestCode)
-                    putExtra(PermissionActivity.KEY_INPUT_PERMISSIONS, deniedPermissions)
-                }
+        } else if (deniedPermissions.contains(Permissions.POST_NOTIFICATIONS)) {
+            toNotificationSetting(deniedPermissions)
+        } else if (deniedPermissions.contains(Permissions.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)) {
+            toIgnoreBatterySetting(deniedPermissions)
+        } else if (deniedPermissions.isNotEmpty()) {
+            appCtx.startActivity<PermissionActivity> {
+                putExtra(PermissionActivity.KEY_RATIONALE, rationale)
+                putExtra(PermissionActivity.KEY_INPUT_REQUEST_TYPE, TYPE_REQUEST_PERMISSION)
+                putExtra(PermissionActivity.KEY_INPUT_PERMISSIONS_CODE, requestCode)
+                putExtra(PermissionActivity.KEY_INPUT_PERMISSIONS, deniedPermissions)
             }
         }
     }
@@ -115,18 +108,14 @@ internal class Request : OnRequestPermissionsResultCallback {
                 }
 
                 Permissions.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS -> {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                        if (!powerManager.isIgnoringBatteryOptimizations(appCtx.packageName)) {
-                            deniedPermissionList.add(permission)
-                        }
+                    if (!powerManager.isIgnoringBatteryOptimizations(appCtx.packageName)) {
+                        deniedPermissionList.add(permission)
                     }
                 }
 
                 Permissions.SYSTEM_ALERT_WINDOW -> {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                        if (!Settings.canDrawOverlays(appCtx)) {
-                            deniedPermissionList.add(permission)
-                        }
+                    if (!Settings.canDrawOverlays(appCtx)) {
+                        deniedPermissionList.add(permission)
                     }
                 }
 
@@ -163,13 +152,6 @@ internal class Request : OnRequestPermissionsResultCallback {
         }
 
         RequestPlugins.sResultCallback?.onPermissionsDenied(deniedPermissions)
-    }
-
-    private fun toSetting() {
-        appCtx.startActivity<PermissionActivity> {
-            putExtra(PermissionActivity.KEY_RATIONALE, rationale)
-            putExtra(PermissionActivity.KEY_INPUT_REQUEST_TYPE, TYPE_REQUEST_SETTING)
-        }
     }
 
     private fun toManageFileSetting(deniedPermissions: Array<String>) {
@@ -211,7 +193,6 @@ internal class Request : OnRequestPermissionsResultCallback {
         }
     }
 
-
     override fun onRequestPermissionsResult(
         permissions: Array<String>,
         grantResults: IntArray
@@ -240,7 +221,6 @@ internal class Request : OnRequestPermissionsResultCallback {
 
     companion object {
         const val TYPE_REQUEST_PERMISSION = 1
-        const val TYPE_REQUEST_SETTING = 2
         const val TYPE_MANAGE_ALL_FILES_ACCESS = 3
         const val TYPE_REQUEST_NOTIFICATIONS = 4
         const val TYPE_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS = 5

@@ -8,7 +8,6 @@ import io.wanjuan.app.constant.AppLog
 import io.wanjuan.app.constant.PreferKey
 import io.wanjuan.app.data.appDb
 import io.wanjuan.app.utils.GSON
-import io.wanjuan.app.utils.canvasrecorder.CanvasRecorderFactory
 import io.wanjuan.app.utils.fromJsonArray
 import io.wanjuan.app.utils.fromJsonObject
 import io.wanjuan.app.utils.getPrefBoolean
@@ -63,8 +62,7 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
     var themeMode = appCtx.getPrefString(PreferKey.themeMode, "0")
     var useDefaultCover = appCtx.getPrefBoolean(PreferKey.useDefaultCover, false)
     var loadCoverHighQuality = appCtx.getPrefBoolean(PreferKey.loadCoverHighQuality, false)
-    var optimizeRender = CanvasRecorderFactory.isSupport
-            && appCtx.getPrefBoolean(PreferKey.optimizeRender, false)
+    var optimizeRender = appCtx.getPrefBoolean(PreferKey.optimizeRender, false)
     var recordLog = appCtx.getPrefBoolean(PreferKey.recordLog)
     var editFontScale = appCtx.getPrefInt(PreferKey.editFontScale, 16)
     var editNonPrintable = appCtx.getPrefInt(PreferKey.editNonPrintable, 0)
@@ -146,8 +144,7 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
             PreferKey.loadCoverHighQuality -> loadCoverHighQuality =
                 appCtx.getPrefBoolean(PreferKey.loadCoverHighQuality, false)
 
-            PreferKey.optimizeRender -> optimizeRender = CanvasRecorderFactory.isSupport
-                    && appCtx.getPrefBoolean(PreferKey.optimizeRender, false)
+            PreferKey.optimizeRender -> optimizeRender = appCtx.getPrefBoolean(PreferKey.optimizeRender, false)
 
             PreferKey.recordLog -> recordLog = appCtx.getPrefBoolean(PreferKey.recordLog)
 
@@ -244,9 +241,6 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
 
     val textSelectAble: Boolean
         get() = appCtx.getPrefBoolean(PreferKey.textSelectAble, true)
-
-    val isTransparentStatusBar: Boolean
-        get() = true
 
     val isMainTransparentStatusBar: Boolean
         get() = appCtx.getPrefBoolean(PreferKey.mainTransparentStatusBar, false)
@@ -1129,20 +1123,6 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
         ).coerceIn(0, 100)
         set(value) {
             appCtx.putPrefInt(PreferKey.uiLayoutAlpha, value.coerceIn(0, 100))
-        }
-
-    @Deprecated("Use uiLayoutAlpha")
-    var uiCornerEffectMode: String
-        get() = "solid"
-        set(value) {
-            appCtx.putPrefString(PreferKey.uiCornerEffectMode, value)
-        }
-
-    @Deprecated("Use uiLayoutAlpha")
-    var uiCornerEffectLevel: Int
-        get() = uiLayoutAlpha
-        set(value) {
-            uiLayoutAlpha = value
         }
 
     val uiCornerSearchFollow: Boolean

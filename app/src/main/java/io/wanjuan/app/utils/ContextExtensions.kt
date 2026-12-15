@@ -94,7 +94,6 @@ fun Context.startActivityForBook(
     startActivity(intent)
 }
 
-
 inline fun <reified T : Service> Context.startService(configIntent: Intent.() -> Unit = {}) {
     startService(Intent(this, T::class.java).apply(configIntent))
 }
@@ -237,7 +236,6 @@ private fun String.toPrefStringSet(): MutableSet<String>? {
 
 fun Context.removePref(key: String) =
     defaultSharedPreferences.edit { remove(key) }
-
 
 fun Context.getCompatColor(@ColorRes id: Int): Int = ContextCompat.getColor(this, id)
 
@@ -412,15 +410,11 @@ fun Context.openUrl(uri: Uri) {
     }
 }
 
-@SuppressLint("ObsoleteSdkInt")
 fun Context.openFileUri(uri: Uri, type: String? = null) {
     val intent = Intent()
     intent.action = Intent.ACTION_VIEW
     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-        //7.0版本以上
-        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    }
+    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     val uri = if (uri.isContentScheme()) uri
     else FileProvider.getUriForFile(this, AppConst.authority, File(uri.path!!))
     intent.setDataAndType(uri, type ?: IntentType.from(uri))

@@ -6,14 +6,12 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ResolveInfo
 import android.net.Uri
-import android.os.Build
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.Menu
 import android.view.View
 import android.view.ViewGroup
 import android.widget.PopupWindow
-import androidx.annotation.RequiresApi
 import androidx.appcompat.view.SupportMenuInflater
 import androidx.appcompat.view.menu.MenuBuilder
 import androidx.appcompat.view.menu.MenuItemImpl
@@ -77,16 +75,12 @@ class TextActionMenu(private val context: Context, private val callBack: CallBac
         isTouchable = true
         isOutsideTouchable = false
         isFocusable = false
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            elevation = 14f.dpToPx()
-        }
+        elevation = 14f.dpToPx()
 
         val myMenu = MenuBuilder(context)
         val otherMenu = MenuBuilder(context)
         SupportMenuInflater(context).inflate(R.menu.content_select_action, myMenu)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            onInitializeMenu(otherMenu)
-        }
+        onInitializeMenu(otherMenu)
         allMenuItems = myMenu.visibleItems + otherMenu.visibleItems
         binding.recyclerView.adapter = adapter
         binding.recyclerViewMore.adapter = adapter
@@ -246,32 +240,27 @@ class TextActionMenu(private val context: Context, private val callBack: CallBac
             }
 
             else -> item.intent?.let {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    kotlin.runCatching {
-                        it.putExtra(Intent.EXTRA_PROCESS_TEXT, callBack.selectedText)
-                        context.startActivity(it)
-                    }.onFailure { e ->
-                        AppLog.put("执行文本菜单操作出错\n$e", e, true)
-                    }
+                kotlin.runCatching {
+                    it.putExtra(Intent.EXTRA_PROCESS_TEXT, callBack.selectedText)
+                    context.startActivity(it)
+                }.onFailure { e ->
+                    AppLog.put("执行文本菜单操作出错\n$e", e, true)
                 }
             }
         }
     }
 
-    @RequiresApi(Build.VERSION_CODES.M)
     private fun createProcessTextIntent(): Intent {
         return Intent()
             .setAction(Intent.ACTION_PROCESS_TEXT)
             .setType("text/plain")
     }
 
-    @RequiresApi(Build.VERSION_CODES.M)
     private fun getSupportedActivities(): List<ResolveInfo> {
         return context.packageManager
             .queryIntentActivities(createProcessTextIntent(), 0)
     }
 
-    @RequiresApi(Build.VERSION_CODES.M)
     private fun createProcessTextIntentForResolveInfo(info: ResolveInfo): Intent {
         return createProcessTextIntent()
             .putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, false)
@@ -283,7 +272,6 @@ class TextActionMenu(private val context: Context, private val callBack: CallBac
      * so that your "PROCESS_TEXT" menu items appear after the
      * standard selection menu items like Cut, Copy, Paste.
      */
-    @RequiresApi(Build.VERSION_CODES.M)
     private fun onInitializeMenu(menu: Menu) {
         kotlin.runCatching {
             var menuItemOrder = 100

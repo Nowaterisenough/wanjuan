@@ -1,6 +1,5 @@
 package io.wanjuan.app.base
 
-import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.Configuration
 import android.os.Build
@@ -51,16 +50,6 @@ abstract class BaseActivity<VB : ViewBinding>(
     protected abstract val binding: VB
     private var lastThemeValuesChanged = 0L
 
-    val isInMultiWindow: Boolean
-        @SuppressLint("ObsoleteSdkInt")
-        get() {
-            return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                isInMultiWindowMode
-            } else {
-                false
-            }
-        }
-
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(AppContextWrapper.wrap(newBase))
     }
@@ -80,7 +69,6 @@ abstract class BaseActivity<VB : ViewBinding>(
         return super.onCreateView(parent, name, context, attrs)
     }
 
-    @SuppressLint("ObsoleteSdkInt")
     override fun onCreate(savedInstanceState: Bundle?) {
         window.decorView.disableAutoFill()
         initTheme()
@@ -91,10 +79,8 @@ abstract class BaseActivity<VB : ViewBinding>(
         applyRootBackgroundPolicy()
         upBackgroundImage()
         lastThemeValuesChanged = ThemeStore.valuesChanged(this)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            findViewById<TitleBar>(R.id.title_bar)
-                ?.onMultiWindowModeChanged(isInMultiWindowMode, fullScreen)
-        }
+        findViewById<TitleBar>(R.id.title_bar)
+            ?.onMultiWindowModeChanged(isInMultiWindowMode, fullScreen)
         onBackPressedDispatcher.addCallback(this) {
             finish()
         }
@@ -130,7 +116,7 @@ abstract class BaseActivity<VB : ViewBinding>(
         super.onConfigurationChanged(newConfig)
         applyPreferredRefreshRate()
         findViewById<TitleBar>(R.id.title_bar)
-            ?.onMultiWindowModeChanged(isInMultiWindow, fullScreen)
+            ?.onMultiWindowModeChanged(isInMultiWindowMode, fullScreen)
         setupSystemBar()
     }
 
@@ -228,12 +214,10 @@ abstract class BaseActivity<VB : ViewBinding>(
     }
 
     open fun setupSystemBar() {
-        if (fullScreen && !isInMultiWindow) {
+        if (fullScreen && !isInMultiWindowMode) {
             fullScreen()
         }
-        val isTransparentStatusBar = AppConfig.isTransparentStatusBar
-        val statusBarColor = ThemeStore.statusBarColor(this, isTransparentStatusBar)
-        setStatusBarColorAuto(statusBarColor, isTransparentStatusBar, fullScreen)
+        setStatusBarColorAuto(ThemeStore.statusBarColor(this), fullScreen)
         if (toolBarTheme == Theme.Dark) {
             setLightStatusBar(false)
         } else if (toolBarTheme == Theme.Light) {
@@ -242,25 +226,19 @@ abstract class BaseActivity<VB : ViewBinding>(
         upNavigationBarColor()
     }
 
-    @SuppressLint("ObsoleteSdkInt")
     open fun applyPreferredRefreshRate() {
         val layoutParams = window.attributes
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            val display = currentDisplay()
-            val targetMode = resolvePreferredDisplayMode(display)
-            layoutParams.preferredDisplayModeId = targetMode?.modeId ?: 0
-            layoutParams.preferredRefreshRate = when {
-                targetMode != null -> targetMode.refreshRate
-                AppConfig.useHighRefreshRate -> 0f
-                else -> 60f
-            }
-        } else {
-            layoutParams.preferredRefreshRate = if (AppConfig.useHighRefreshRate) 0f else 60f
+        val display = currentDisplay()
+        val targetMode = resolvePreferredDisplayMode(display)
+        layoutParams.preferredDisplayModeId = targetMode?.modeId ?: 0
+        layoutParams.preferredRefreshRate = when {
+            targetMode != null -> targetMode.refreshRate
+            AppConfig.useHighRefreshRate -> 0f
+            else -> 60f
         }
         window.attributes = layoutParams
     }
 
-    @SuppressLint("ObsoleteSdkInt")
     private fun currentDisplay(): Display? {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             display
@@ -269,7 +247,6 @@ abstract class BaseActivity<VB : ViewBinding>(
         }
     }
 
-    @RequiresApi(Build.VERSION_CODES.M)
     private fun resolvePreferredDisplayMode(display: Display?): Display.Mode? {
         display ?: return null
         val currentMode = display.mode

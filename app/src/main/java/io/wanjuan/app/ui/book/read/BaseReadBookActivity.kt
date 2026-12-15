@@ -190,7 +190,7 @@ abstract class BaseReadBookActivity :
                 ) {
                     ReadBookConfig.bgMeanColor
                 } else {
-                    ThemeStore.statusBarColor(this, AppConfig.isTransparentStatusBar)
+                    ThemeStore.statusBarColor(this)
                 }
             setLightStatusBar(ColorUtils.isColorLight(statusBarColor))
         }

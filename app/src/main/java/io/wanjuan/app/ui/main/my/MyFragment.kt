@@ -52,7 +52,6 @@ import io.wanjuan.app.ui.main.MainFragmentInterface
 import io.wanjuan.app.ui.replace.ReplaceRuleActivity
 import io.wanjuan.app.ui.rss.source.manage.RssSourceActivity
 import io.wanjuan.app.utils.LogUtils
-import io.wanjuan.app.utils.canvasrecorder.CanvasRecorderFactory
 import io.wanjuan.app.utils.dpToPx
 import io.wanjuan.app.utils.getPrefBoolean
 import io.wanjuan.app.utils.navigationBarHeight
@@ -362,11 +361,7 @@ class MyFragment() : BaseFragment(R.layout.fragment_my_config), MainFragmentInte
                         val title = collectPreferenceAttr(parser, "title").orEmpty()
                         val key = collectPreferenceAttr(parser, "key").orEmpty()
                         if (parser.name.endsWith("PreferenceCategory")) categoryKey = key
-                        val supported = when (key) {
-                            PreferKey.optimizeRender -> CanvasRecorderFactory.isSupport
-                            "launcherIcon" -> Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
-                            else -> true
-                        }
+                        val supported = key != "launcherIcon" || Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                         if (supported && title.isNotBlank() && key.isNotBlank() &&
                             !parser.name.endsWith("PreferenceCategory") && findPreference<Preference>(key) == null
                         ) {

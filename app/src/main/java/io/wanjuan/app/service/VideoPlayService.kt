@@ -185,12 +185,10 @@ class VideoPlayService : BaseService() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            if (!Settings.canDrawOverlays(this)) {
-                checkFloatPermission()
-                stopSelf()
-                return START_NOT_STICKY
-            }
+        if (!Settings.canDrawOverlays(this)) {
+            checkFloatPermission()
+            stopSelf()
+            return START_NOT_STICKY
         }
         if (intent == null) return START_NOT_STICKY
         intent.action?.let { action ->
@@ -547,7 +545,6 @@ class VideoPlayService : BaseService() {
         }
     }
 
-
     private fun setupPlayerView() {
         playerView.fullscreenB.setOnClickListener {
             toggleFullScreen()
@@ -613,7 +610,6 @@ class VideoPlayService : BaseService() {
         startActivity(fullscreenIntent)
         playerView.needDestroy = false
     }
-
 
     private fun upMediaMetadata() {
         val metadata = MediaMetadataCompat.Builder()

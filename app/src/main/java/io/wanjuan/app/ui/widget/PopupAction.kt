@@ -1,7 +1,6 @@
 package io.wanjuan.app.ui.widget
 
 import android.content.Context
-import android.os.Build
 import android.view.ViewGroup
 import android.widget.PopupWindow
 import io.wanjuan.app.base.adapter.ItemViewHolder
@@ -29,9 +28,7 @@ class PopupAction(private val context: Context) :
         isTouchable = true
         isOutsideTouchable = false
         isFocusable = true
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            elevation = 14f.dpToPx()
-        }
+        elevation = 14f.dpToPx()
 
         binding.recyclerView.adapter = adapter
     }

@@ -189,11 +189,7 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
             @Suppress("DEPRECATION")
             window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
         }
-        setStatusBarColorAuto(
-            ThemeStore.statusBarColor(this, AppConfig.isTransparentStatusBar),
-            AppConfig.isTransparentStatusBar,
-            fullScreen
-        )
+        setStatusBarColorAuto(ThemeStore.statusBarColor(this), fullScreen)
     }
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
