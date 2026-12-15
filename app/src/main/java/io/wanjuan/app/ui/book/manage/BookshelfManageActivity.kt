@@ -1,11 +1,11 @@
 package io.wanjuan.app.ui.book.manage
 
+import io.wanjuan.app.ui.book.confirmShelfRemoval
+import io.wanjuan.app.ui.book.confirmBookCacheClear
 import android.annotation.SuppressLint
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
-import android.widget.CheckBox
-import android.widget.LinearLayout
 import androidx.appcompat.app.AlertDialog
 import androidx.activity.viewModels
 import androidx.appcompat.widget.SearchView
@@ -24,9 +24,7 @@ import io.wanjuan.app.databinding.DialogEditTextBinding
 import io.wanjuan.app.help.DirectLinkUpload
 import io.wanjuan.app.help.book.contains
 import io.wanjuan.app.help.book.isNotShelf
-import io.wanjuan.app.help.book.isLocal
 import io.wanjuan.app.help.config.AppConfig
-import io.wanjuan.app.help.config.LocalConfig
 import io.wanjuan.app.lib.dialogs.alert
 import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.lib.theme.primaryTextColor
@@ -44,7 +42,6 @@ import io.wanjuan.app.ui.widget.recycler.ItemTouchCallback
 import io.wanjuan.app.ui.widget.recycler.VerticalDivider
 import io.wanjuan.app.utils.applyTint
 import io.wanjuan.app.utils.cnCompare
-import io.wanjuan.app.utils.dpToPx
 import io.wanjuan.app.utils.isAbsUrl
 import io.wanjuan.app.utils.sendToClip
 import io.wanjuan.app.utils.setEdgeEffectColor
@@ -323,7 +320,10 @@ class BookshelfManageActivity :
             R.id.menu_add_to_group -> selectGroup(addToGroupRequestCode, 0)
             R.id.menu_remove_to_group -> selectGroup(removeToGroupRequestCode, 0)
             R.id.menu_change_source -> showDialogFragment<SourcePickerDialog>()
-            R.id.menu_clear_cache -> viewModel.clearCache(adapter.selection)
+            R.id.menu_clear_cache -> {
+                val books = adapter.selection.toList()
+                confirmBookCacheClear(books) { viewModel.clearCache(books) }
+            }
             R.id.menu_check_selected_interval -> adapter.checkSelectedInterval()
         }
         return false
@@ -367,22 +367,8 @@ class BookshelfManageActivity :
     }
 
     private fun alertDelSelection() {
-        alert(titleResource = R.string.draw, messageResource = R.string.sure_del) {
-            val checkBox = CheckBox(this@BookshelfManageActivity).apply {
-                setText(R.string.delete_book_file)
-                isChecked = LocalConfig.deleteBookOriginal
-            }
-            val view = LinearLayout(this@BookshelfManageActivity).apply {
-                setPadding(16.dpToPx(), 0, 16.dpToPx(), 0)
-                addView(checkBox)
-            }
-            customView { view }
-            okButton {
-                LocalConfig.deleteBookOriginal = checkBox.isChecked
-                viewModel.deleteBook(adapter.selection, checkBox.isChecked)
-            }
-            noButton()
-        }
+        val books = adapter.selection.toList()
+        confirmShelfRemoval(books) { viewModel.deleteBook(books, it) }
     }
 
     override fun selectGroup(requestCode: Int, groupId: Long) {
@@ -433,26 +419,7 @@ class BookshelfManageActivity :
     }
 
     override fun deleteBook(book: Book) {
-        alert(titleResource = R.string.draw, messageResource = R.string.sure_del) {
-            var checkBox: CheckBox? = null
-            if (book.isLocal) {
-                checkBox = CheckBox(this@BookshelfManageActivity).apply {
-                    setText(R.string.delete_book_file)
-                    isChecked = LocalConfig.deleteBookOriginal
-                }
-                val view = LinearLayout(this@BookshelfManageActivity).apply {
-                    setPadding(16.dpToPx(), 0, 16.dpToPx(), 0)
-                    addView(checkBox)
-                }
-                customView { view }
-            }
-            okButton {
-                if (checkBox != null) {
-                    LocalConfig.deleteBookOriginal = checkBox.isChecked
-                }
-                viewModel.deleteBook(listOf(book), LocalConfig.deleteBookOriginal)
-            }
-        }
+        confirmShelfRemoval(listOf(book)) { viewModel.deleteBook(listOf(book), it) }
     }
 
     override fun openBook(book: Book) {

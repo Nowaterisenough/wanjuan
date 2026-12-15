@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shelf_remove_title">Remove from shelf</string>
+    <string name="shelf_remove_confirm">Remove %1$s from the shelf?</string>
+    <string name="shelf_local_files">Also permanently delete local files for %1$d books</string>
+    <string name="selected_books_label">%1$d selected books</string>
+    <string name="single_book_label">“%1$s”</string>
+    <string name="book_cache_confirm">Clear cached content for %1$s? Offline content may need to be downloaded again.</string>
+    <string name="refresh_after_clear">Clear from current chapter and refresh</string>
+    <string name="refresh_all_clear">Clear book cache and refresh</string>
+    <string name="refresh_clear_warning">Clear the cache for %1$s? Only nearby chapters will reload automatically.</string>
+    <string name="refresh_clear_range">chapter %1$d through the end (%2$d chapters)</string>
+</resources>

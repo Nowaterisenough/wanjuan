@@ -115,12 +115,6 @@ by appCtx.getSharedPreferences("local", Context.MODE_PRIVATE) {
             putBoolean("bookInfoDeleteAlert", value)
         }
 
-    var deleteBookOriginal: Boolean
-        get() = getBoolean("deleteBookOriginal")
-        set(value) {
-            putBoolean("deleteBookOriginal", value)
-        }
-
     var appCrash: Boolean
         get() = getBoolean("appCrash")
         set(value) {

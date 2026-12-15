@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shelf_remove_title">移出书架</string>
+    <string name="shelf_remove_confirm">确定将%1$s移出书架？</string>
+    <string name="shelf_local_files">同时永久删除 %1$d 本书的本地源文件</string>
+    <string name="selected_books_label">选中的 %1$d 本书</string>
+    <string name="single_book_label">《%1$s》</string>
+    <string name="book_cache_confirm">清除%1$s的缓存？离线内容可能需要重新下载。</string>
+    <string name="refresh_after_clear">清除本章及后续缓存并刷新</string>
+    <string name="refresh_all_clear">清除本书缓存并刷新</string>
+    <string name="refresh_clear_warning">确定清除%1$s的缓存？仅会自动加载当前位置附近的章节，其他离线章节需重新下载。</string>
+    <string name="refresh_clear_range">第 %1$d 章至书末，共 %2$d 章</string>
+</resources>

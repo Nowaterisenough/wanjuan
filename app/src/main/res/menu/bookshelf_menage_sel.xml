@@ -15,7 +15,7 @@
 
     <item
         android:id="@+id/menu_del_selection"
-        android:title="@string/delete" />
+        android:title="@string/shelf_remove_title" />
 
     <item
         android:id="@+id/menu_update_enable"

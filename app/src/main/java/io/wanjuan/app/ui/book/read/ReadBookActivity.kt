@@ -568,26 +568,9 @@ class ReadBookActivity : BaseReadBookActivity(),
                 }
             }
 
-            R.id.menu_refresh_after -> {
-                if (ReadBook.bookSource == null) {
-                    upContent()
-                } else {
-                    ReadBook.book?.let {
-                        ReadBook.clearTextChapter()
-                        binding.readView.upContent()
-                        viewModel.refreshContentAfter(it)
-                    }
-                }
-            }
-
-            R.id.menu_refresh_all -> {
-                if (ReadBook.bookSource == null) {
-                    upContent()
-                } else {
-                    ReadBook.book?.let {
-                        refreshContentAll(it)
-                    }
-                }
+            R.id.menu_refresh_after, R.id.menu_refresh_all -> {
+                if (ReadBook.bookSource == null) upContent()
+                else ReadBook.book?.let { confirmRefresh(it, item.itemId == R.id.menu_refresh_after) }
             }
 
             R.id.menu_download -> showDownloadDialog()
@@ -707,6 +690,25 @@ class ReadBookActivity : BaseReadBookActivity(),
             R.id.menu_help -> showHelp()
         }
         return super.onCompatOptionsItemSelected(item)
+    }
+
+    private fun confirmRefresh(book: Book, fromCurrent: Boolean) {
+        val start = ReadBook.durChapterIndex
+        val scope = if (fromCurrent) {
+            getString(R.string.refresh_clear_range, start + 1, (book.totalChapterNum - start).coerceAtLeast(1))
+        } else getString(R.string.single_book_label, book.name)
+        val title = if (fromCurrent) R.string.refresh_after_clear else R.string.refresh_all_clear
+        alert(getString(title), getString(R.string.refresh_clear_warning, scope)) {
+            okButton {
+                if (ReadBook.book !== book || ReadBook.durChapterIndex != start) return@okButton
+                if (fromCurrent) {
+                    ReadBook.clearTextChapter()
+                    binding.readView.upContent()
+                    viewModel.refreshContentAfter(book, start)
+                } else refreshContentAll(book)
+            }
+            cancelButton()
+        }
     }
 
     private fun refreshContentAll(book: Book) {

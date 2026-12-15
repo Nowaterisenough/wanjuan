@@ -1,6 +1,8 @@
 package io.wanjuan.app.ui.book.info
 
 import io.wanjuan.app.ui.book.IntroWebViewClient
+import io.wanjuan.app.ui.book.confirmShelfRemoval
+import io.wanjuan.app.ui.book.confirmBookCacheClear
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.graphics.Color
@@ -20,7 +22,6 @@ import android.view.MotionEvent
 import android.view.View
 import io.wanjuan.app.ui.widget.text.ScrollTextView
 import android.view.textclassifier.TextClassifier
-import android.widget.CheckBox
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ProgressBar
@@ -487,11 +488,14 @@ class BookInfoActivity :
                 }
             }
 
-            R.id.menu_clear_cache -> viewModel.getBook()?.let {
-                    SourceCallBack.callBackBtn(this, SourceCallBack.CLICK_CLEAR_CACHE, viewModel.bookSource, it, null) {
-                        viewModel.clearCache(it)
+            R.id.menu_clear_cache -> viewModel.getBook()?.let { book ->
+                confirmBookCacheClear(listOf(book)) {
+                    if (viewModel.getBook(false) !== book) return@confirmBookCacheClear
+                    SourceCallBack.callBackBtn(this, SourceCallBack.CLICK_CLEAR_CACHE, viewModel.bookSource, book, null) {
+                        viewModel.clearCache(book)
                     }
                 }
+            }
             R.id.menu_log -> showDialogFragment<AppLogDialog>()
             R.id.menu_split_long_chapter -> {
                 upLoading(true)
@@ -1173,7 +1177,7 @@ class BookInfoActivity :
 
     private fun upTvBookshelf() {
         if (viewModel.inBookshelf) {
-            binding.tvShelf.text = getString(R.string.remove_from_bookshelf)
+            binding.tvShelf.text = getString(R.string.shelf_remove_title)
         } else {
             binding.tvShelf.text = getString(R.string.add_to_bookshelf)
         }
@@ -1397,45 +1401,20 @@ class BookInfoActivity :
         }
     }
 
-    @SuppressLint("InflateParams")
     private fun deleteBook() {
-        viewModel.getBook()?.let { book ->
-            if (LocalConfig.bookInfoDeleteAlert) {
-                alert(
-                    titleResource = R.string.draw,
-                    messageResource = R.string.sure_del
-                ) {
-                    var checkBox: CheckBox? = null
-                    if (book.isLocal) {
-                        checkBox = CheckBox(this@BookInfoActivity).apply {
-                            setText(R.string.delete_book_file)
-                            isChecked = LocalConfig.deleteBookOriginal
-                        }
-                        val view = LinearLayout(this@BookInfoActivity).apply {
-                            setPadding(16.dpToPx(), 0, 16.dpToPx(), 0)
-                            addView(checkBox)
-                        }
-                        customView { view }
-                    }
-                    yesButton {
-                        if (checkBox != null) {
-                            LocalConfig.deleteBookOriginal = checkBox.isChecked
-                        }
-                        SourceCallBack.callBackBook(SourceCallBack.DEL_BOOK_SHELF, viewModel.bookSource, book) //确认后删除书架
-                        viewModel.delBook(LocalConfig.deleteBookOriginal) {
-                            setResult(RESULT_OK)
-                            finish()
-                        }
-                    }
-                    noButton()
-                }
-            } else {
-                SourceCallBack.callBackBook(SourceCallBack.DEL_BOOK_SHELF, viewModel.bookSource, book) //点按钮直接删除书架
-                viewModel.delBook(LocalConfig.deleteBookOriginal) {
-                    setResult(RESULT_OK)
-                    finish()
-                }
+        val book = viewModel.getBook() ?: return
+        fun remove(deleteOriginal: Boolean) {
+            if (viewModel.getBook(false) !== book || !viewModel.inBookshelf) return
+            SourceCallBack.callBackBook(SourceCallBack.DEL_BOOK_SHELF, viewModel.bookSource, book)
+            viewModel.delBook(deleteOriginal) {
+                setResult(RESULT_OK)
+                finish()
             }
+        }
+        if (LocalConfig.bookInfoDeleteAlert) {
+            confirmShelfRemoval(listOf(book), ::remove)
+        } else {
+            remove(false)
         }
     }
 

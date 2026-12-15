@@ -364,23 +364,23 @@ class ReadBookViewModel(application: Application) : BaseViewModel(application) {
         }
     }
 
-    fun refreshContentAfter(book: Book) {
+    fun refreshContentAfter(book: Book, start: Int) {
         execute {
             appDb.bookChapterDao.getChapterList(
                 book.bookUrl,
-                ReadBook.durChapterIndex,
+                start,
                 book.totalChapterNum
             ).forEach { chapter ->
                 BookHelp.delContent(book, chapter)
             }
-            ReadBook.loadContent(false)
+            if (ReadBook.book === book) ReadBook.loadContent(false)
         }
     }
 
     fun refreshContentAll(book: Book) {
         execute {
             BookHelp.clearCache(book)
-            ReadBook.loadContent(false)
+            if (ReadBook.book === book) ReadBook.loadContent(false)
         }
     }
 
