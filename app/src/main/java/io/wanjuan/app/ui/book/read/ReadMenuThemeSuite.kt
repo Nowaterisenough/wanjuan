@@ -1,5 +1,6 @@
 package io.wanjuan.app.ui.book.read
 
+import io.wanjuan.app.R
 import android.content.Context
 import android.graphics.Color
 import androidx.annotation.Keep
@@ -11,6 +12,14 @@ import io.wanjuan.app.utils.GSON
 import io.wanjuan.app.utils.getPrefString
 import io.wanjuan.app.utils.putPrefString
 import kotlin.math.abs
+
+internal enum class AppearanceReset(val title: Int, val message: Int) {
+    TEXT(R.string.reset_text_only, R.string.reset_text_note),
+    LAYOUT(R.string.reset_layout_only, R.string.reset_layout_note),
+    PAPER(R.string.reset_paper_only, R.string.reset_paper_note),
+    TURN(R.string.reset_turn_only, R.string.reset_turn_note),
+    THEME(R.string.reset_theme_all, R.string.reset_all_note)
+}
 
 @Keep
 data class ReadMenuThemeSuite(
@@ -108,8 +117,11 @@ data class ReadMenuThemeSuite(
                 pageAnimationSpeed == other.pageAnimationSpeed))
     }
 
-    fun applyToReader() {
-        if (includeBackground != false) {
+    fun applyToReader() = applySection(AppearanceReset.THEME)
+
+    internal fun applySection(section: AppearanceReset) {
+        val entire = section == AppearanceReset.THEME
+        if ((entire || section == AppearanceReset.PAPER) && includeBackground != false) {
             ReadBookConfig.durConfig.setCurBg(bgType, bgValue)
             ReadBookConfig.durConfig.setCurTextColor(textColor)
             ReadBookConfig.bgBrightness = bgBrightness
@@ -117,7 +129,7 @@ data class ReadMenuThemeSuite(
             ReadBookConfig.bgAlpha = bgAlpha
             ReadBookConfig.paperInkStrength = paperInkStrength
         }
-        if (includeTypography != false) {
+        if ((entire || section == AppearanceReset.TEXT) && includeTypography != false) {
             ReadBookConfig.textSize = textSize
             ReadBookConfig.textWeight = textWeight
             ReadBookConfig.textBold = textBold
@@ -125,6 +137,8 @@ data class ReadMenuThemeSuite(
             ReadBookConfig.systemTypeface = systemTypeface
             ReadBookConfig.letterSpacing = letterSpacing
             ReadBookConfig.lineSpacingExtra = lineSpacingExtra
+        }
+        if ((entire || section == AppearanceReset.LAYOUT) && includeTypography != false) {
             ReadBookConfig.paragraphSpacing = paragraphSpacing
             ReadBookConfig.paragraphIndent = resolvedParagraphIndent
             ReadBookConfig.paddingTop = paddingTop
@@ -148,10 +162,12 @@ data class ReadMenuThemeSuite(
             ReadBookConfig.footerPaddingRight = footerPaddingRight
             ReadBookConfig.showFooterLine = showFooterLine
         }
-        if (includeTurning != false) {
+        if ((entire || section == AppearanceReset.TURN) && includeTurning != false) {
             ReadBookConfig.pageAnim = pageAnim
-            ReadBook.book?.setPageAnim(null)
-            ReadBook.saveRead()
+            if (entire) {
+                ReadBook.book?.setPageAnim(null)
+                ReadBook.saveRead()
+            }
             ReadBookConfig.animationSpeed = pageAnimationSpeed
         }
         ReadBookConfig.save()

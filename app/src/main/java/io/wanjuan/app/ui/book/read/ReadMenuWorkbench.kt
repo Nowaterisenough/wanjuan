@@ -694,11 +694,20 @@ class ReadMenuWorkbench(
     }
 
     private fun resetCurrentSection() {
-        confirm("恢复默认？", "恢复当前分类的项目默认设置。其他分类保持当前配置。") {
-            val defaults = ReadMenuThemeSuite.fromPreset("默认", ReadMenuThemePreset.defaultPresets().first())
-            defaults.copy(includeTypography = page == Page.LAYOUT && appearanceTab != 2 || page == Page.THEME,
-                includeBackground = page == Page.BACKGROUND || page == Page.LAYOUT && appearanceTab == 2 || page == Page.THEME,
-                includeTurning = page == Page.TURN || page == Page.THEME).applyToReader()
+        val section = when (page) {
+            Page.LAYOUT -> when (appearanceTab) {
+                0 -> AppearanceReset.TEXT
+                1 -> AppearanceReset.LAYOUT
+                else -> AppearanceReset.PAPER
+            }
+            Page.BACKGROUND -> AppearanceReset.PAPER
+            Page.TURN -> AppearanceReset.TURN
+            Page.THEME -> AppearanceReset.THEME
+            else -> return
+        }
+        val scopeLabel = if (ReadBookConfig.hasBookAppearance) "仅本书" else "默认外观"
+        confirm(context.getString(section.title) + " · " + scopeLabel, context.getString(section.message)) {
+            ReadMenuThemeSuite.fromPreset("默认", ReadMenuThemePreset.defaultPresets().first()).applySection(section)
             changed(true)
         }
     }

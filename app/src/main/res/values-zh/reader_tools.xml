@@ -12,4 +12,14 @@
     <string name="mark_conflict">检测到摘录文件已在外部修改，已保留原文件并另存副本。</string>
     <string name="mark_auto_title">自动更新 Markdown 摘录</string>
     <string name="mark_auto_explain">将在所选目录的“万卷摘录”下按书自动更新。删除最后一条书签后，未手动修改的对应文件会被移除，外部编辑过的文件会保留。</string>
+    <string name="reset_text_only">恢复文字默认值</string>
+    <string name="reset_layout_only">恢复版式默认值</string>
+    <string name="reset_paper_only">恢复背景默认值</string>
+    <string name="reset_turn_only">恢复翻页默认值</string>
+    <string name="reset_theme_all">恢复整套默认主题</string>
+    <string name="reset_text_note">恢复字体、字号、字重、字距和行距。保留版式、背景和翻页设置。</string>
+    <string name="reset_layout_note">恢复缩进、段间距、边距、标题和页眉页脚。保留文字、背景、翻页和全局对齐。</string>
+    <string name="reset_paper_note">恢复背景、纸张效果和文字颜色。保留文字排版与翻页设置。</string>
+    <string name="reset_turn_note">恢复翻页动画和速度。保留本书单独指定的动画。</string>
+    <string name="reset_all_note">恢复文字、版式、背景和翻页，并清除本书单独指定的翻页动画。</string>
 </resources>

@@ -12,4 +12,14 @@
     <string name="mark_conflict">An excerpt was edited outside the app. Kept the original and saved a separate copy.</string>
     <string name="mark_auto_title">Automatically update Markdown excerpts</string>
     <string name="mark_auto_explain">Keep one file per book under 万卷摘录. Unmodified files follow bookmark changes and are removed with the last bookmark. External edits will be preserved.</string>
+    <string name="reset_text_only">Reset text</string>
+    <string name="reset_layout_only">Reset layout</string>
+    <string name="reset_paper_only">Reset background</string>
+    <string name="reset_turn_only">Reset page turns</string>
+    <string name="reset_theme_all">Reset entire theme</string>
+    <string name="reset_text_note">Reset font, size, weight and spacing. Page layout and colors stay unchanged.</string>
+    <string name="reset_layout_note">Reset indentation, paragraph spacing, margins, titles, headers and footers. Keep text and global alignment.</string>
+    <string name="reset_paper_note">Reset background and text colors. Keep typography, layout and page turns.</string>
+    <string name="reset_turn_note">Reset the page animation and speed. Keep this book’s individual override.</string>
+    <string name="reset_all_note">Reset text, layout, background and page turns, including the book’s animation override.</string>
 </resources>

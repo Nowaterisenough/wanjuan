@@ -270,6 +270,32 @@ class TestReaderParagraphIndent {
         awaitContent { ReadBook.durChapterPos > originalPosition }
     }
 
+    @Test fun resetAffectsOnlyTheChosenAppearanceTab() = withOpenBook { scenario ->
+        scenario.onActivity {
+            val preset = ReadMenuThemePreset.defaultPresets().first()
+            val defaults = ReadMenuThemeSuite.fromPreset("Default", preset)
+            ReadBookConfig.textSize = 25
+            ReadBookConfig.paddingLeft = 32
+            ReadBookConfig.paragraphSpacing = 17
+            defaults.applySection(AppearanceReset.TEXT)
+            assertEquals(preset.textSize, ReadBookConfig.textSize)
+            assertEquals(32, ReadBookConfig.paddingLeft)
+            assertEquals(17, ReadBookConfig.paragraphSpacing)
+            ReadBookConfig.textSize = 25
+            defaults.applySection(AppearanceReset.LAYOUT)
+            assertEquals(25, ReadBookConfig.textSize)
+            assertEquals(preset.paddingLeft, ReadBookConfig.paddingLeft)
+            assertEquals(preset.paragraphSpacing, ReadBookConfig.paragraphSpacing)
+            ReadBookConfig.paddingLeft = 32
+            defaults.applySection(AppearanceReset.PAPER)
+            assertEquals(32, ReadBookConfig.paddingLeft)
+            assertEquals(25, ReadBookConfig.textSize)
+            ReadBook.book!!.setPageAnim(1)
+            defaults.applySection(AppearanceReset.TURN)
+            assertEquals(1, ReadBook.book!!.readConfig?.pageAnim)
+        }
+    }
+
     private fun withOpenBook(paragraphCount: Int = 20, test: (ActivityScenario<ReadBookActivity>) -> Unit) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
