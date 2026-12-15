@@ -1,5 +1,6 @@
 package io.wanjuan.app.ui.video
 
+import io.wanjuan.app.ui.book.cache.showMediaCacheRange
 import io.wanjuan.app.ui.book.IntroWebViewClient
 import android.annotation.SuppressLint
 import android.content.Intent
@@ -36,7 +37,6 @@ import io.wanjuan.app.data.entities.BookChapter
 import io.wanjuan.app.data.entities.BookSource
 import io.wanjuan.app.data.entities.RssSource
 import io.wanjuan.app.databinding.ActivityVideoPlayerBinding
-import io.wanjuan.app.databinding.DialogDownloadChoiceBinding
 import io.wanjuan.app.help.GlideImageGetter
 import io.wanjuan.app.help.TextViewTagHandler
 import io.wanjuan.app.help.WebCacheManager
@@ -101,7 +101,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class VideoPlayerActivity : VMBaseActivity<ActivityVideoPlayerBinding, VideoPlayerViewModel>(),
-    SettingsDialog.CallBack,
     RssFavoritesDialog.Callback,
     ChangeBookSourceDialog.CallBack {
 
@@ -386,6 +385,7 @@ class VideoPlayerActivity : VMBaseActivity<ActivityVideoPlayerBinding, VideoPlay
             }
             binding.titleBar.title = book.name
             VideoPlay.book = book
+            invalidateOptionsMenu()
             VideoPlay.source = bookInfoViewModel.bookSource
             VideoPlay.inBookshelf = bookInfoViewModel.inBookshelf
             initView()
@@ -397,6 +397,7 @@ class VideoPlayerActivity : VMBaseActivity<ActivityVideoPlayerBinding, VideoPlay
             }
             preparedVideoStarted = true
             VideoPlay.book = book
+            invalidateOptionsMenu()
             VideoPlay.source = bookInfoViewModel.bookSource
             VideoPlay.inBookshelf = bookInfoViewModel.inBookshelf
             VideoPlay.toc = chapters
@@ -840,6 +841,7 @@ class VideoPlayerActivity : VMBaseActivity<ActivityVideoPlayerBinding, VideoPlay
             it.isVisible = (VideoPlay.source as? BookSource)?.customButton == true
         }
         starMenuItem = menu.findItem(R.id.menu_rss_star)
+        updateVideoMenu(menu)
         menu.findItem(R.id.menu_video_cache)?.icon?.setTintMutate(primaryTextColor)
         upStarMenu()
         return super.onPrepareOptionsMenu(menu)
@@ -861,8 +863,19 @@ class VideoPlayerActivity : VMBaseActivity<ActivityVideoPlayerBinding, VideoPlay
         }
     }
 
+    private fun updateVideoMenu(menu: Menu) {
+        val hasBook = VideoPlay.book != null
+        val source = VideoPlay.source
+        menu.findItem(R.id.menu_video_cache)?.isVisible = hasBook
+        menu.findItem(R.id.menu_view_toc)?.isVisible = hasBook
+        menu.findItem(R.id.menu_refresh_chapter)?.isVisible = hasBook && source is BookSource
+        menu.findItem(R.id.menu_refresh_chapter)?.isEnabled = VideoPlay.chapter != null
+        menu.findItem(R.id.menu_login)?.isVisible = !source?.loginUrl.isNullOrBlank()
+        menu.findItem(R.id.menu_edit_source)?.isVisible = source is BookSource || source is RssSource
+    }
+
     override fun onMenuOpened(featureId: Int, menu: Menu): Boolean {
-        menu.findItem(R.id.menu_login)?.isVisible = !VideoPlay.source?.loginUrl.isNullOrBlank()
+        updateVideoMenu(menu)
         return super.onMenuOpened(featureId, menu)
     }
 
@@ -886,7 +899,7 @@ class VideoPlayerActivity : VMBaseActivity<ActivityVideoPlayerBinding, VideoPlay
                 showDialogFragment(RssFavoritesDialog(it, VideoPlay.rssStar != null))
             }
             R.id.menu_float_window -> startFloatingWindow()
-            R.id.menu_config_settings -> showDialogFragment(SettingsDialog(this))
+            R.id.menu_config_settings -> showDialogFragment(SettingsDialog())
             R.id.menu_login -> VideoPlay.source?.let {s ->
                when (s) {
                     is BookSource -> {
@@ -924,7 +937,7 @@ class VideoPlayerActivity : VMBaseActivity<ActivityVideoPlayerBinding, VideoPlay
                 }
             }
             R.id.menu_video_cache -> VideoPlay.book?.let {
-                showVideoCacheRangeDialog(it)
+                showMediaCacheRange(it, VideoPlay.toc?.size ?: 0, cacheViewModel, video = true)
             }
             R.id.menu_view_toc -> {
                 VideoPlay.book?.bookUrl?.let {
@@ -961,46 +974,6 @@ class VideoPlayerActivity : VMBaseActivity<ActivityVideoPlayerBinding, VideoPlay
         return super.onCompatOptionsItemSelected(item)
     }
 
-    private fun showVideoCacheRangeDialog(book: Book) {
-        alert(titleResource = R.string.offline_cache) {
-            val total = book.totalChapterNum.takeIf { it > 0 } ?: VideoPlay.toc?.size ?: 0
-            val alertBinding = DialogDownloadChoiceBinding.inflate(layoutInflater).apply {
-                editStart.setText((book.durChapterIndex + 1).coerceAtLeast(1).toString())
-                editEnd.setText(total.coerceAtLeast(1).toString())
-            }
-            customView { alertBinding.root }
-            okButton {
-                lifecycleScope.launch {
-                    val start = alertBinding.editStart.text?.toString()?.toIntOrNull()
-                        ?.coerceAtLeast(1) ?: 1
-                    val end = alertBinding.editEnd.text?.toString()?.toIntOrNull()
-                        ?.coerceAtLeast(start) ?: total.coerceAtLeast(start)
-                    val chapters = withContext(IO) {
-                        appDb.bookChapterDao.getChapterList(book.bookUrl, start - 1, end - 1)
-                    }
-                    if (chapters.isEmpty()) {
-                        toastOnUi(R.string.chapter_list_empty)
-                        return@launch
-                    }
-                    kotlin.runCatching {
-                        book.removeType(BookType.text, BookType.audio, BookType.image)
-                        book.addType(BookType.video)
-                        cacheViewModel.cacheMediaChapters(book, chapters)
-                    }.onSuccess { count ->
-                        if (count > 0) {
-                            toastOnUi(getString(R.string.cache_manage_audio_cache_started, count))
-                        } else {
-                            toastOnUi(R.string.cache_manage_batch_empty)
-                        }
-                    }.onFailure {
-                        toastOnUi(getString(R.string.cache_manage_cache_failed, it.localizedMessage))
-                    }
-                }
-            }
-            cancelButton()
-        }
-    }
-
     private fun observeVideoCacheTasks() {
         lifecycleScope.launch {
             AudioCacheTaskManager.states.collectLatest { states ->
@@ -1019,6 +992,7 @@ class VideoPlayerActivity : VMBaseActivity<ActivityVideoPlayerBinding, VideoPlay
         }
         if (chapters.isEmpty()) return
         VideoPlay.toc = chapters
+        invalidateOptionsMenu()
         VideoPlay.volumes.clear()
         chapters.forEach { chapter ->
             if (chapter.isVolume) {

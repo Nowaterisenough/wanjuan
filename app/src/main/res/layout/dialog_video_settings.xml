@@ -14,7 +14,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:paddingBottom="16dp"
-            android:text="@string/config_settings"
+            android:text="@string/video_global"
             android:textSize="18sp" />
 
         <LinearLayout

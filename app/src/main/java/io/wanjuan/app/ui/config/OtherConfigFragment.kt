@@ -209,7 +209,7 @@ class OtherConfigFragment : SettingsPreferenceFragment(),
                 .show { AppConfig.ttsTimer = it }
             PreferKey.userAgent -> showUserAgentDialog()
             PreferKey.customHosts -> showCustomHostsDialog()
-            PreferKey.videoSetting -> showDialogFragment(SettingsDialog(requireActivity()))
+            PreferKey.videoSetting -> showDialogFragment(SettingsDialog())
             PreferKey.defaultBookTreeUri -> localBookTreeSelect.launch {
                 title = getString(R.string.select_book_folder)
                 mode = HandleFileContract.DIR_SYS

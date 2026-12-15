@@ -40,4 +40,6 @@
     <string name="rate_manual">手动语速</string>
     <string name="rate_default">默认语速</string>
     <string name="timer_disabled">关闭</string>
+    <string name="media_range_error">请输入有效的章节范围</string>
+    <string name="video_global">视频播放设置 · 全局</string>
 </resources>

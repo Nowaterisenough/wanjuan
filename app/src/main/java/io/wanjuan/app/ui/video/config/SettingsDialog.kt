@@ -1,7 +1,6 @@
 package io.wanjuan.app.ui.video.config
 
 import android.annotation.SuppressLint
-import android.content.Context
 import android.os.Bundle
 import android.view.View
 import io.wanjuan.app.R
@@ -11,7 +10,7 @@ import io.wanjuan.app.model.VideoPlay
 import io.wanjuan.app.ui.widget.number.NumberPickerDialog
 import io.wanjuan.app.utils.viewbindingdelegate.viewBinding
 
-class SettingsDialog(private val context: Context, private val callBack: CallBack? = null) :
+class SettingsDialog :
     BaseDialogFragment(R.layout.dialog_video_settings) {
     private val binding by viewBinding(DialogVideoSettingsBinding::bind)
 
@@ -25,6 +24,7 @@ class SettingsDialog(private val context: Context, private val callBack: CallBac
         binding.run {
             tvPressSpeed.text = (VideoPlay.longPressSpeed / 10.0f).toPressSpeedStr()
             cbAutoPlay.isChecked = VideoPlay.autoPlay
+            showFullScreenOption(VideoPlay.autoPlay)
             cbStartFull.isChecked = VideoPlay.startFull
             cbFullBottomProgress.isChecked = VideoPlay.fullBottomProgressBar
         }
@@ -35,7 +35,7 @@ class SettingsDialog(private val context: Context, private val callBack: CallBac
         binding.run {
             cbAutoPlay.setOnCheckedChangeListener { _, isChecked ->
                 VideoPlay.autoPlay = isChecked
-                ctStartFull.visibility = if (isChecked) View.VISIBLE else View.GONE
+                showFullScreenOption(isChecked)
             }
             cbStartFull.setOnCheckedChangeListener { _, isChecked ->
                 VideoPlay.startFull = isChecked
@@ -61,11 +61,11 @@ class SettingsDialog(private val context: Context, private val callBack: CallBac
         }
     }
 
-    private fun Float.toPressSpeedStr(): String {
-        return context.getString(R.string.press_speed_summary, this)
-    }
-    interface CallBack {
-//        fun upUi()
+    private fun showFullScreenOption(automatic: Boolean) {
+        binding.ctStartFull.visibility = if (automatic) View.VISIBLE else View.GONE
     }
 
+    private fun Float.toPressSpeedStr(): String {
+        return getString(R.string.press_speed_summary, this)
+    }
 }

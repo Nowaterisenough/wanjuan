@@ -40,4 +40,6 @@
     <string name="rate_manual">Manual</string>
     <string name="rate_default">Default rate</string>
     <string name="timer_disabled">Off</string>
+    <string name="media_range_error">Enter a valid chapter range</string>
+    <string name="video_global">Video settings · all videos</string>
 </resources>

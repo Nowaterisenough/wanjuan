@@ -277,14 +277,6 @@ class CacheManageViewModel(application: Application) : BaseViewModel(application
         return WebBook.getContentAwait(source, book, chapter, needSave = true)
     }
 
-    suspend fun cacheAudioChapters(
-        book: Book,
-        chapters: List<BookChapter>,
-        reloadOnFinished: Boolean = true
-    ): Int {
-        return cacheMediaChapters(book, chapters, reloadOnFinished)
-    }
-
     suspend fun cacheMediaChapters(
         book: Book,
         chapters: List<BookChapter>,

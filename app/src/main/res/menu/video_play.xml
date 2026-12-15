@@ -38,7 +38,7 @@
 
     <item
         android:id="@+id/menu_config_settings"
-        android:title="@string/config_settings"
+        android:title="@string/video_global"
         app:showAsAction="never" />
 
     <item

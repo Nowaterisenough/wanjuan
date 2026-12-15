@@ -1,5 +1,6 @@
 package io.wanjuan.app.ui.book.audio
 
+import io.wanjuan.app.ui.book.cache.showMediaCacheRange
 import android.annotation.SuppressLint
 import android.os.Bundle
 import android.view.Gravity
@@ -19,7 +20,6 @@ import io.wanjuan.app.data.entities.Book
 import io.wanjuan.app.data.entities.BookChapter
 import io.wanjuan.app.data.entities.BookSource
 import io.wanjuan.app.databinding.ActivityAudioPlayBinding
-import io.wanjuan.app.databinding.DialogDownloadChoiceBinding
 import io.wanjuan.app.help.book.isAudio
 import io.wanjuan.app.help.book.removeType
 import io.wanjuan.app.help.config.AppConfig
@@ -44,7 +44,6 @@ import io.wanjuan.app.utils.sendToClip
 import io.wanjuan.app.utils.showDialogFragment
 import io.wanjuan.app.utils.startActivity
 import io.wanjuan.app.utils.startActivityForBook
-import io.wanjuan.app.utils.toastOnUi
 import io.wanjuan.app.utils.toDurationTime
 import io.wanjuan.app.utils.viewbindingdelegate.viewBinding
 import io.wanjuan.app.utils.visible
@@ -223,7 +222,7 @@ class AudioPlayActivity :
     private fun initListener() {
         binding.ivCache?.setOnClickListener {
             AudioPlay.book?.let {
-                showAudioCacheRangeDialog(it)
+                showMediaCacheRange(it, AudioPlay.simulatedChapterSize, cacheViewModel, video = false)
             }
         }
         binding.fabPlayStop.setOnClickListener {
@@ -242,44 +241,6 @@ class AudioPlayActivity :
             AudioPlay.book?.let {
                 tocActivityResult.launch(it.bookUrl)
             }
-        }
-    }
-
-    private fun showAudioCacheRangeDialog(book: Book) {
-        alert(titleResource = R.string.offline_cache) {
-            val total = book.totalChapterNum.takeIf { it > 0 } ?: AudioPlay.simulatedChapterSize
-            val alertBinding = DialogDownloadChoiceBinding.inflate(layoutInflater).apply {
-                editStart.setText((book.durChapterIndex + 1).coerceAtLeast(1).toString())
-                editEnd.setText(total.coerceAtLeast(1).toString())
-            }
-            customView { alertBinding.root }
-            okButton {
-                lifecycleScope.launch {
-                    val start = alertBinding.editStart.text?.toString()?.toIntOrNull()
-                        ?.coerceAtLeast(1) ?: 1
-                    val end = alertBinding.editEnd.text?.toString()?.toIntOrNull()
-                        ?.coerceAtLeast(start) ?: total.coerceAtLeast(start)
-                    val chapters = withContext(IO) {
-                        appDb.bookChapterDao.getChapterList(book.bookUrl, start - 1, end - 1)
-                    }
-                    if (chapters.isEmpty()) {
-                        toastOnUi(R.string.chapter_list_empty)
-                        return@launch
-                    }
-                    kotlin.runCatching {
-                        cacheViewModel.cacheAudioChapters(book, chapters)
-                    }.onSuccess { count ->
-                        if (count > 0) {
-                            toastOnUi(getString(R.string.cache_manage_audio_cache_started, count))
-                        } else {
-                            toastOnUi(R.string.cache_manage_batch_empty)
-                        }
-                    }.onFailure {
-                        toastOnUi(getString(R.string.cache_manage_cache_failed, it.localizedMessage))
-                    }
-                }
-            }
-            cancelButton()
         }
     }
 

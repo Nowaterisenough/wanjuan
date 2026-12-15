@@ -5,6 +5,7 @@ import io.wanjuan.app.data.entities.Bookmark
 import io.wanjuan.app.service.PlaybackTiming
 import io.wanjuan.app.ui.book.bookmark.BookmarkExport
 import io.wanjuan.app.ui.book.bookmark.matchesBookmark
+import io.wanjuan.app.ui.book.cache.mediaChapterRange
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
@@ -59,5 +60,13 @@ class TestReaderBoundaries {
         assertEquals(0.5f, PlaybackTiming.speed(0f), 0f)
         assertEquals(3f, PlaybackTiming.speed(4f), 0f)
         assertEquals(1f, PlaybackTiming.speed(Float.NaN), 0f)
+    }
+
+    @Test fun mediaRangeUsesInclusiveOneBasedInput() {
+        assertEquals(0..9, mediaChapterRange("", "", 10))
+        assertEquals(2..2, mediaChapterRange("3","3",10))
+        assertNull(mediaChapterRange("5","1",10))
+        assertNull(mediaChapterRange("0","4",10))
+        assertNull(mediaChapterRange("1","11",10))
     }
 }
