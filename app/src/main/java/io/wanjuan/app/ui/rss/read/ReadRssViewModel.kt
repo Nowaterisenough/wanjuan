@@ -148,37 +148,12 @@ class ReadRssViewModel(application: Application) : BaseViewModel(application) {
         }
     }
 
-    fun favorite() {
-        execute {
-            rssStar?.let {
-                appDb.rssStarDao.delete(it.origin, it.link)
-                rssStar = null
-            } ?: rssArticle?.toStar()?.let {
-                appDb.rssStarDao.insert(it)
-                rssStar = it
-            }
-        }.onSuccess {
-            upStarMenuData.postValue(true)
-        }
-    }
-
-    fun addFavorite() {
-        execute {
-            rssStar ?: rssArticle?.toStar()?.let {
-                appDb.rssStarDao.insert(it)
-                rssStar = it
-            }
-        }.onSuccess {
-            upStarMenuData.postValue(true)
-        }
-    }
-
     fun updateFavorite() {
+        val saved = rssArticle?.toStar() ?: return
+        rssStar?.let { saved.starTime = it.starTime }
         execute {
-            rssArticle?.toStar()?.let {
-                appDb.rssStarDao.update(it)
-                rssStar = it
-            }
+            appDb.rssStarDao.insert(saved)
+            rssStar = saved
         }.onSuccess {
             upStarMenuData.postValue(true)
         }

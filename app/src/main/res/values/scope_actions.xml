@@ -10,6 +10,9 @@
     <string name="rss_history_clear">Clear %2$d history items from %1$s?</string>
     <string name="rss_history_problem">Unable to update history</string>
     <string name="rss_clear_articles">Clear this subscription’s article list</string>
+    <string name="rss_remove_favorite">Remove favorite</string>
+    <string name="rss_edit_favorite">Edit favorite</string>
+    <string name="rss_new_favorite">Add favorite</string>
     <string name="record_duration">Track reading time</string>
     <string name="record_recent_remove">Remove from recent books</string>
     <string name="record_rank_remove">Delete reading time for this book</string>

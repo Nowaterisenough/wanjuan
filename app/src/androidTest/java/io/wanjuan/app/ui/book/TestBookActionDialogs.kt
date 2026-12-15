@@ -8,6 +8,8 @@ import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.Espresso.onView
 import io.wanjuan.app.ui.book.changesource.confirmSourceChange
 import io.wanjuan.app.data.entities.SearchBook
+import io.wanjuan.app.data.entities.RssArticle
+import io.wanjuan.app.ui.rss.favorites.RssFavoritesDialog
 import io.wanjuan.app.ui.rss.article.ReadRecordDialog
 import android.view.View
 import io.wanjuan.app.R
@@ -91,6 +93,20 @@ class TestBookActionDialogs {
                 val toolbar = missing.requireView().findViewById<androidx.appcompat.widget.Toolbar>(R.id.tool_bar)
                 assertFalse(toolbar.menu.findItem(R.id.menu_clear).isEnabled)
                 assertFalse(toolbar.menu.findItem(R.id.menu_history_scope).isEnabled)
+            }
+        }
+    }
+
+    @Test fun newFavoriteAndExistingFavoriteHaveDifferentRemovalActions() {
+        ActivityScenario.launch(TxtTocRuleActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                for (saved in listOf(false, true)) {
+                    val editor = RssFavoritesDialog(RssArticle(title = "Example"), saved)
+                    editor.showNow(activity.supportFragmentManager, "favorite")
+                    assertEquals(if (saved) View.VISIBLE else View.GONE,
+                        editor.requireView().findViewById<View>(R.id.tv_footer_left).visibility)
+                    editor.dismissNow()
+                }
             }
         }
     }

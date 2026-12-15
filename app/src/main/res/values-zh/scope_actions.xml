@@ -10,6 +10,9 @@
     <string name="rss_history_clear">确定清空“%1$s”的 %2$d 条浏览历史？</string>
     <string name="rss_history_problem">更新浏览历史失败</string>
     <string name="rss_clear_articles">清空本源文章列表</string>
+    <string name="rss_remove_favorite">取消收藏</string>
+    <string name="rss_edit_favorite">编辑收藏</string>
+    <string name="rss_new_favorite">添加收藏</string>
     <string name="record_duration">统计阅读时长</string>
     <string name="record_recent_remove">从最近在读移除</string>
     <string name="record_rank_remove">删除该书时长统计</string>

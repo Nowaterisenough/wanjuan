@@ -25,24 +25,12 @@ class VideoPlayerViewModel(application: Application) : BaseViewModel(application
         }
     }
 
-    fun addFavorite(success: () -> Unit) {
-        execute {
-            VideoPlay.rssStar ?: VideoPlay.rssRecord?.toStar()?.let {
-                appDb.rssStarDao.insert(it)
-                VideoPlay.rssStar = it
-            }
-        }.onSuccess {
-            upStarMenuData.postValue(true)
-            success.invoke()
-        }
-    }
-
     fun updateFavorite(title: String?, group: String?) {
         execute {
             (VideoPlay.rssStar ?: VideoPlay.rssRecord?.toStar())?.let {
                 it.title = title ?: it.title
                 it.group = group ?: it.group
-                appDb.rssStarDao.update(it)
+                appDb.rssStarDao.insert(it)
                 VideoPlay.rssStar = it
             }
         }.onSuccess {

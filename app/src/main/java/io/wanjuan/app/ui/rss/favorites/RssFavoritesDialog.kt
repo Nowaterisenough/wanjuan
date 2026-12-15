@@ -14,15 +14,17 @@ import io.wanjuan.app.utils.viewbindingdelegate.viewBinding
 
 class RssFavoritesDialog() : BaseDialogFragment(R.layout.dialog_rss_favorite_config, true) {
 
-    constructor(rssArticle: RssArticle) : this() {
+    constructor(rssArticle: RssArticle, saved: Boolean) : this() {
         arguments = Bundle().apply {
+            putBoolean("saved", saved)
             putString("title", rssArticle.title)
             putString("group", rssArticle.group)
         }
     }
 
-    constructor(rssStar: RssStar) : this() {
+    constructor(rssStar: RssStar, saved: Boolean) : this() {
         arguments = Bundle().apply {
+            putBoolean("saved", saved)
             putString("title", rssStar.title)
             putString("group", rssStar.group)
         }
@@ -43,10 +45,13 @@ class RssFavoritesDialog() : BaseDialogFragment(R.layout.dialog_rss_favorite_con
         }
 
         var title = arguments.getString("title")
-        var group = arguments.getString("group")
+        val saved = arguments.getBoolean("saved")
         binding.run {
             editTitle.setText(title)
-            editGroup.setText(group)
+            editGroup.setText(arguments.getString("group"))
+            toolBar.setTitle(if (saved) R.string.rss_edit_favorite else R.string.rss_new_favorite)
+            tvFooterLeft.setText(R.string.rss_remove_favorite)
+            tvFooterLeft.visibility = if (saved) View.VISIBLE else View.GONE
             tvCancel.setOnClickListener {
                 dismiss()
             }
@@ -55,10 +60,7 @@ class RssFavoritesDialog() : BaseDialogFragment(R.layout.dialog_rss_favorite_con
                 if (editTitle.isNotBlank()) {
                     title = editTitle
                 }
-                val editGroup = editGroup.text.toString()
-                if (editGroup.isNotBlank()) {
-                    group = editGroup
-                }
+                val group = editGroup.text.toString().trim().ifBlank { RssStar().group }
                 callback?.updateFavorite(title, group)
                 dismiss()
             }

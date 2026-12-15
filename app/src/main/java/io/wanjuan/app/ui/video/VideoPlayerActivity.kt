@@ -882,8 +882,8 @@ class VideoPlayerActivity : VMBaseActivity<ActivityVideoPlayerBinding, VideoPlay
                     }
                 }
             }
-            R.id.menu_rss_star -> viewModel.addFavorite {
-                VideoPlay.rssStar?.let { showDialogFragment(RssFavoritesDialog(it)) }
+            R.id.menu_rss_star -> (VideoPlay.rssStar ?: VideoPlay.rssRecord?.toStar())?.let {
+                showDialogFragment(RssFavoritesDialog(it, VideoPlay.rssStar != null))
             }
             R.id.menu_float_window -> startFloatingWindow()
             R.id.menu_config_settings -> showDialogFragment(SettingsDialog(this))

@@ -256,9 +256,8 @@ class ReadRssActivity : VMBaseActivity<ActivityRssReadBinding, ReadRssViewModel>
             R.id.menu_rss_refresh -> refresh()
 
             R.id.menu_rss_star -> {
-                viewModel.addFavorite()
                 viewModel.rssArticle?.let {
-                    showDialogFragment(RssFavoritesDialog(it))
+                    showDialogFragment(RssFavoritesDialog(it, viewModel.rssStar != null))
                 }
             }
 
