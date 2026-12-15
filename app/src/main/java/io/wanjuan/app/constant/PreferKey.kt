@@ -14,6 +14,7 @@ object PreferKey {
     const val showUnread = "showUnread"
     const val showBooknameLayout = "showBooknameLayout"
     const val bookshelfMargin = "bookshelfMargin"
+    const val bookshelfListLayout = "bookshelfListLayout"
     const val bookshelfGridColumns = "bookshelfGridColumns"
     const val bookGroupStyle = "bookGroupStyle"
     const val bookshelfHiddenTags = "bookshelfHiddenTags"

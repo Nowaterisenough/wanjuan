@@ -270,18 +270,24 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
     var bookshelfLayout: Int
         get() = appCtx.getPrefInt(PreferKey.bookshelfLayout, 0)
         set(value) {
+            val previous = bookshelfLayout
             appCtx.putPrefInt(PreferKey.bookshelfLayout, value)
-            if (value >= 2) {
+            if (value in 0..1) {
+                appCtx.putPrefInt(PreferKey.bookshelfListLayout, value)
+            } else if (value >= 2) {
+                if (previous in 0..1) appCtx.putPrefInt(PreferKey.bookshelfListLayout, previous)
                 appCtx.putPrefInt(PreferKey.bookshelfGridColumns, value.coerceIn(2, 7))
             }
         }
 
-    var bookshelfGridColumns: Int
+    val bookshelfListLayout: Int
+        get() = appCtx.getPrefInt(PreferKey.bookshelfListLayout, 0).coerceIn(0, 1)
+
+    val bookshelfGridColumns: Int
         get() = appCtx.getPrefInt(
             PreferKey.bookshelfGridColumns,
             appCtx.getPrefInt(PreferKey.bookshelfLayout, 2).coerceAtLeast(2)
         ).coerceIn(2, 7)
-        set(value) = appCtx.putPrefInt(PreferKey.bookshelfGridColumns, value.coerceIn(2, 7))
 
     var saveTabPosition: Int
         get() = appCtx.getPrefInt(PreferKey.saveTabPosition, 0)

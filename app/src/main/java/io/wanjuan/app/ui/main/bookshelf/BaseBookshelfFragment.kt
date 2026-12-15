@@ -165,7 +165,6 @@ abstract class BaseBookshelfFragment(layoutId: Int) : VMBaseFragment<BookshelfVi
 
         fun setColumns(columns: Int) {
             val count = columns.coerceIn(GRID_COLUMNS_MIN, GRID_COLUMNS_MAX)
-            AppConfig.bookshelfGridColumns = count
             setLayout(count)
         }
 
@@ -180,8 +179,7 @@ abstract class BaseBookshelfFragment(layoutId: Int) : VMBaseFragment<BookshelfVi
         toggle.setOnClickListener {
             val currentLayout = AppConfig.bookshelfLayout
             if (currentLayout >= GRID_COLUMNS_MIN) {
-                AppConfig.bookshelfGridColumns = currentLayout
-                setLayout(0)
+                setLayout(AppConfig.bookshelfListLayout)
             } else {
                 setLayout(AppConfig.bookshelfGridColumns)
             }

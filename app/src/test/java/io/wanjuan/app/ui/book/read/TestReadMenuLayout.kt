@@ -455,7 +455,7 @@ class TestReadMenuLayout {
         val preferKey = repoFile("app/src/main/java/io/wanjuan/app/constant/PreferKey.kt").readText()
 
         assertTrue(preferKey.contains("const val bookshelfGridColumns = \"bookshelfGridColumns\""))
-        assertTrue(appConfig.contains("var bookshelfGridColumns: Int"))
+        assertTrue(appConfig.contains("val bookshelfGridColumns: Int"))
         assertTrue(
             appConfig.contains(
                 "get() = appCtx.getPrefInt(\n" +
@@ -464,16 +464,17 @@ class TestReadMenuLayout {
                     "        ).coerceIn(2, 7)"
             )
         )
-        assertTrue(appConfig.contains("set(value) = appCtx.putPrefInt(PreferKey.bookshelfGridColumns, value.coerceIn(2, 7))"))
 
         listOf(style1Fragment, style2Fragment).forEach { fragment ->
             assertTrue(fragment.contains("bindBookshelfLayoutToggle(binding.btnBookshelfLayoutToggle)"))
         }
         val base = repoFile("app/src/main/java/io/wanjuan/app/ui/main/bookshelf/BaseBookshelfFragment.kt").readText()
-        assertTrue(base.contains("AppConfig.bookshelfGridColumns = currentLayout"))
+        assertTrue(appConfig.contains("appCtx.putPrefInt(PreferKey.bookshelfListLayout, previous)"))
+        assertTrue(appConfig.contains("appCtx.putPrefInt(PreferKey.bookshelfGridColumns, value.coerceIn(2, 7))"))
+        assertTrue(base.contains("setLayout(AppConfig.bookshelfListLayout)"))
         assertTrue(base.contains("setLayout(AppConfig.bookshelfGridColumns)"))
         assertTrue(base.contains("initialColumns = AppConfig.bookshelfGridColumns"))
-        assertTrue(base.contains("AppConfig.bookshelfGridColumns = count"))
+        assertTrue(base.contains("setLayout(count)"))
         assertTrue(base.contains("AppConfig.bookshelfLayout = layout"))
         assertTrue(base.contains("AppConfig.bookshelfMargin = margin"))
     }
