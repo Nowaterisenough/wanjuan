@@ -13,6 +13,7 @@ import android.widget.ImageView
 import android.widget.TextView
 import androidx.appcompat.widget.AppCompatAutoCompleteTextView
 import io.wanjuan.app.R
+import io.wanjuan.app.lib.theme.WindowStyle
 import io.wanjuan.app.lib.theme.accentColor
 import io.wanjuan.app.utils.applyTint
 import io.wanjuan.app.utils.gone
@@ -28,7 +29,10 @@ class AutoCompleteTextView @JvmOverloads constructor(
     var delCallBack: ((value: String) -> Unit)? = null
 
     init {
-        applyTint(context.accentColor)
+        if (!isInEditMode) {
+            applyTint(context.accentColor)
+            if (id == R.id.edit_view) WindowStyle.field(this)
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             isLocalePreferredLineHeightForMinimumUsed = false
         }

@@ -1,12 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minHeight="56dp"
+    android:paddingBottom="6dp"
+    android:paddingTop="6dp"
+    android:paddingEnd="14dp"
+    android:paddingStart="14dp"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_gravity="center"
-    android:paddingHorizontal="16dp"
-    android:paddingVertical="8dp">
+    android:layout_gravity="center">
 
-    <io.wanjuan.app.lib.theme.view.ThemeRadioButton
+    <io.wanjuan.app.lib.theme.view.ThemeRadioButton style="@style/AppListLabel"
+        android:ellipsize="end"
+        android:maxLines="2"
         android:id="@+id/radio_button"
         android:layout_width="match_parent"
         android:layout_height="wrap_content" />

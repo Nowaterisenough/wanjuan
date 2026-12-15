@@ -10,7 +10,6 @@ import io.wanjuan.app.base.BaseDialogFragment
 import io.wanjuan.app.data.appDb
 import io.wanjuan.app.data.entities.Bookmark
 import io.wanjuan.app.databinding.DialogBookmarkBinding
-import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.utils.setLayout
 import io.wanjuan.app.utils.viewbindingdelegate.viewBinding
 import io.wanjuan.app.utils.visible
@@ -35,7 +34,6 @@ class BookmarkDialog() : BaseDialogFragment(R.layout.dialog_bookmark, true) {
     }
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        binding.toolBar.setBackgroundColor(primaryColor)
         val arguments = arguments ?: let {
             dismiss()
             return

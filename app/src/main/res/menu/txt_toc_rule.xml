@@ -6,7 +6,7 @@
     <item
         android:id="@+id/menu_add"
         android:title="@string/add"
-        android:icon="@drawable/ic_add"
+        android:icon="@drawable/ic_lucide_plus"
         app:showAsAction="always"
         tools:ignore="AlwaysShowAction" />
 

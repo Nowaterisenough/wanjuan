@@ -19,7 +19,6 @@ import io.wanjuan.app.databinding.ItemGroupManageBinding
 import io.wanjuan.app.lib.dialogs.alert
 import io.wanjuan.app.lib.theme.accentColor
 import io.wanjuan.app.lib.theme.backgroundColor
-import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.ui.widget.recycler.VerticalDivider
 import io.wanjuan.app.utils.applyTint
 import io.wanjuan.app.utils.requestInputMethod
@@ -62,7 +61,6 @@ abstract class RuleGroupManageDialog(private val showDoneButton: Boolean = false
     }
 
     private fun initView() = binding.run {
-        toolBar.setBackgroundColor(primaryColor)
         toolBar.title = getString(R.string.group_manage)
         toolBar.inflateMenu(R.menu.group_manage)
         toolBar.menu.applyTint(requireContext())
@@ -134,7 +132,6 @@ abstract class RuleGroupManageDialog(private val showDoneButton: Boolean = false
             payloads: MutableList<Any>
         ) {
             binding.run {
-                root.setBackgroundColor(context.backgroundColor)
                 tvGroup.text = item
             }
         }

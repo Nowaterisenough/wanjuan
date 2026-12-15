@@ -20,8 +20,6 @@ import io.wanjuan.app.data.entities.BookGroup
 import io.wanjuan.app.databinding.DialogBookGroupPickerBinding
 import io.wanjuan.app.databinding.ItemGroupSelectBinding
 import io.wanjuan.app.lib.theme.accentColor
-import io.wanjuan.app.lib.theme.backgroundColor
-import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.ui.widget.recycler.ItemTouchCallback
 import io.wanjuan.app.ui.widget.recycler.VerticalDivider
 import io.wanjuan.app.utils.applyTint
@@ -55,7 +53,6 @@ class GroupSelectDialog() : BaseDialogFragment(R.layout.dialog_book_group_picker
     }
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        binding.toolBar.setBackgroundColor(primaryColor)
         arguments?.let {
             groupId = it.getLong("groupId")
             requestCode = it.getInt("requestCode", -1)
@@ -119,7 +116,6 @@ class GroupSelectDialog() : BaseDialogFragment(R.layout.dialog_book_group_picker
             payloads: MutableList<Any>
         ) {
             binding.run {
-                root.setBackgroundColor(context.backgroundColor)
                 cbGroup.text = item.groupName
                 cbGroup.isChecked = (groupId and item.groupId) > 0
             }

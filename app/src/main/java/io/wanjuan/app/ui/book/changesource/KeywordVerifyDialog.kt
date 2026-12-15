@@ -1,5 +1,6 @@
 package io.wanjuan.app.ui.book.changesource
 
+import io.wanjuan.app.utils.applyTint
 import android.app.Dialog
 import android.os.Bundle
 import android.widget.Button
@@ -95,6 +96,7 @@ class KeywordVerifyDialog : DialogFragment() {
             .create()
 
         dialog.setOnShowListener {
+            dialog.applyTint()
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 startVerify(
                     sources = owner.verificationCandidates(),

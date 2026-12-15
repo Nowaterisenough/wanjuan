@@ -10,7 +10,6 @@ import io.wanjuan.app.R
 import io.wanjuan.app.base.BaseDialogFragment
 import io.wanjuan.app.databinding.DialogOpenUrlConfirmBinding
 import io.wanjuan.app.lib.dialogs.alert
-import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.utils.applyTint
 import io.wanjuan.app.utils.setLayout
 import io.wanjuan.app.utils.viewbindingdelegate.viewBinding
@@ -50,7 +49,6 @@ class OpenUrlConfirmDialog() : BaseDialogFragment(R.layout.dialog_open_url_confi
             dismiss()
             return
         }
-        binding.toolBar.setBackgroundColor(primaryColor)
         binding.toolBar.subtitle = viewModel.sourceName
         initView()
     }

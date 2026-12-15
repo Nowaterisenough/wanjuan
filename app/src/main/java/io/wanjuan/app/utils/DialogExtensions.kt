@@ -1,12 +1,7 @@
 package io.wanjuan.app.utils
 
-import android.app.Activity
 import android.app.Dialog
-import android.os.Build
 import android.view.Gravity
-import android.view.View
-import android.view.WindowInsets
-import android.view.WindowInsetsController
 import android.view.WindowManager
 import androidx.appcompat.app.AlertDialog
 import androidx.core.view.WindowCompat
@@ -14,28 +9,16 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
 import androidx.core.view.forEach
 import androidx.fragment.app.DialogFragment
-import io.wanjuan.app.lib.theme.Selector
-import io.wanjuan.app.lib.theme.ThemeStore
+import io.wanjuan.app.lib.theme.WindowStyle
 import io.wanjuan.app.lib.theme.accentColor
 import io.wanjuan.app.lib.theme.dialogSurfaceBackground
 import splitties.systemservices.windowManager
 
 fun AlertDialog.applyTint(): AlertDialog {
     window?.setBackgroundDrawable(context.dialogSurfaceBackground)
-    val colorStateList = Selector.colorBuild()
-        .setDefaultColor(ThemeStore.accentColor(context))
-        .setPressedColor(ColorUtils.darkenColor(ThemeStore.accentColor(context)))
-        .create()
-    if (getButton(AlertDialog.BUTTON_NEGATIVE) != null) {
-        getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(colorStateList)
-    }
-    if (getButton(AlertDialog.BUTTON_POSITIVE) != null) {
-        getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(colorStateList)
-    }
-    if (getButton(AlertDialog.BUTTON_NEUTRAL) != null) {
-        getButton(AlertDialog.BUTTON_NEUTRAL).setTextColor(colorStateList)
-    }
+    WindowStyle.alert(this)
     window?.decorView?.post {
+        WindowStyle.alert(this)
         listView?.forEach {
             it.applyTint(context.accentColor)
         }

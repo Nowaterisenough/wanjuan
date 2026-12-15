@@ -12,7 +12,6 @@ import io.wanjuan.app.base.BaseDialogFragment
 import io.wanjuan.app.databinding.DialogTextViewBinding
 import io.wanjuan.app.help.CacheManager
 import io.wanjuan.app.help.IntentData
-import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.ui.code.CodeEditActivity
 import io.wanjuan.app.utils.applyTint
 import io.wanjuan.app.utils.setHtml
@@ -64,7 +63,6 @@ class TextDialog() : BaseDialogFragment(R.layout.dialog_text_view) {
     }
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        binding.toolBar.setBackgroundColor(primaryColor)
         binding.toolBar.inflateMenu(R.menu.dialog_text)
         binding.toolBar.menu.applyTint(requireContext())
         arguments?.let {

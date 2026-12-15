@@ -21,8 +21,6 @@ import io.wanjuan.app.data.entities.BookGroup
 import io.wanjuan.app.databinding.DialogRecyclerViewBinding
 import io.wanjuan.app.databinding.ItemBookGroupManageBinding
 import io.wanjuan.app.lib.theme.accentColor
-import io.wanjuan.app.lib.theme.backgroundColor
-import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.ui.widget.recycler.ItemTouchCallback
 import io.wanjuan.app.ui.widget.recycler.VerticalDivider
 import io.wanjuan.app.utils.applyTint
@@ -53,7 +51,6 @@ class GroupManageDialog : BaseDialogFragment(R.layout.dialog_recycler_view),
     }
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        binding.toolBar.setBackgroundColor(primaryColor)
         binding.toolBar.setTitle(R.string.group_manage)
         initView()
         initData()
@@ -120,7 +117,6 @@ class GroupManageDialog : BaseDialogFragment(R.layout.dialog_recycler_view),
             payloads: MutableList<Any>
         ) {
             binding.run {
-                root.setBackgroundColor(context.backgroundColor)
                 tvGroup.text = item.getManageName(context)
                 swShow.isChecked = item.show
             }

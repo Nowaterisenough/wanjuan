@@ -29,7 +29,6 @@ import io.wanjuan.app.help.book.BookHelp
 import io.wanjuan.app.help.config.AppConfig
 import io.wanjuan.app.lib.dialogs.alert
 import io.wanjuan.app.lib.theme.elevation
-import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.ui.book.read.ReadBookActivity
 import io.wanjuan.app.ui.book.source.edit.BookSourceEditActivity
 import io.wanjuan.app.ui.widget.recycler.VerticalDivider
@@ -108,7 +107,6 @@ class ChangeChapterSourceDialog() : BaseDialogFragment(R.layout.dialog_chapter_c
     }
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        binding.toolBar.setBackgroundColor(primaryColor)
         viewModel.initData(arguments, callBack?.oldBook, activity is ReadBookActivity)
         showTitle()
         initMenu()

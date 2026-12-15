@@ -14,7 +14,6 @@ import io.wanjuan.app.base.adapter.RecyclerAdapter
 import io.wanjuan.app.constant.AppLog
 import io.wanjuan.app.databinding.DialogRecyclerViewBinding
 import io.wanjuan.app.databinding.ItemAppLogBinding
-import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.ui.widget.dialog.TextDialog
 import io.wanjuan.app.utils.LogUtils
 import io.wanjuan.app.utils.setLayout
@@ -38,7 +37,6 @@ class AppLogDialog : BaseDialogFragment(R.layout.dialog_recycler_view),
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
         binding.run {
-            toolBar.setBackgroundColor(primaryColor)
             toolBar.setTitle(R.string.log)
             toolBar.inflateMenu(R.menu.app_log)
             toolBar.setOnMenuItemClickListener(this@AppLogDialog)

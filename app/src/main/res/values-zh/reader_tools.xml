@@ -33,7 +33,7 @@
     <string name="search_once_label">单书源 · 仅本次</string>
     <string name="engine_book">仅本书</string>
     <string name="engine_default">设为默认</string>
-    <string name="engine_and_book">设为默认并应用到本书</string>
+    <string name="engine_and_book">应用并设为默认</string>
     <string name="engine_follow">本书跟随默认</string>
     <string name="engine_follows">本书已跟随默认</string>
     <string name="rate_follow">系统语速</string>
@@ -42,4 +42,5 @@
     <string name="timer_disabled">关闭</string>
     <string name="media_range_error">请输入有效的章节范围</string>
     <string name="video_global">视频播放设置 · 全局</string>
+    <string name="voice_system_tag">系统</string>
 </resources>

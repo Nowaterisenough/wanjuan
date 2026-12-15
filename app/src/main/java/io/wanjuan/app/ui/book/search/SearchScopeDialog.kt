@@ -1,5 +1,7 @@
 package io.wanjuan.app.ui.book.search
 
+import io.wanjuan.app.utils.getCompatColor
+import io.wanjuan.app.lib.theme.UiCorner
 import io.wanjuan.app.utils.toastOnUi
 import io.wanjuan.app.lib.dialogs.alert
 import android.annotation.SuppressLint
@@ -20,7 +22,6 @@ import io.wanjuan.app.databinding.DialogSearchScopeBinding
 import io.wanjuan.app.databinding.ItemCheckBoxBinding
 import io.wanjuan.app.databinding.ItemRadioButtonBinding
 import io.wanjuan.app.help.source.BookSourcePrioritySorter
-import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.utils.applyTint
 import io.wanjuan.app.utils.flowWithLifecycleAndDatabaseChange
 import io.wanjuan.app.utils.setLayout
@@ -54,7 +55,9 @@ class SearchScopeDialog : BaseDialogFragment(R.layout.dialog_search_scope) {
     }
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        binding.toolBar.setBackgroundColor(primaryColor)
+        binding.rgScope.background = UiCorner.opaqueRounded(
+            requireContext().getCompatColor(R.color.background_menu), UiCorner.scaledDp(12f)
+        )
         binding.recyclerView.adapter = adapter
         initMenu()
         initSearchView()

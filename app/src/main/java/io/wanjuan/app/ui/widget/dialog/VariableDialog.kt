@@ -11,7 +11,6 @@ import io.wanjuan.app.R
 import io.wanjuan.app.base.BaseDialogFragment
 import io.wanjuan.app.base.BaseViewModel
 import io.wanjuan.app.databinding.DialogVariableBinding
-import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.utils.applyTint
 import io.wanjuan.app.utils.setLayout
 import io.wanjuan.app.utils.viewbindingdelegate.viewBinding
@@ -37,7 +36,6 @@ class VariableDialog() : BaseDialogFragment(R.layout.dialog_variable, true),
     }
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        binding.toolBar.setBackgroundColor(primaryColor)
         arguments?.let {
             binding.toolBar.title = it.getString("title")
             viewModel.init(it) {

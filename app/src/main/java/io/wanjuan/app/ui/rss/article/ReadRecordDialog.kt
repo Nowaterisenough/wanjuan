@@ -22,7 +22,6 @@ import io.wanjuan.app.data.entities.RssReadRecord
 import io.wanjuan.app.databinding.DialogRecyclerViewBinding
 import io.wanjuan.app.databinding.ItemRssReadRecordBinding
 import io.wanjuan.app.lib.dialogs.alert
-import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.ui.rss.read.ReadRss
 import io.wanjuan.app.utils.setLayout
 import io.wanjuan.app.utils.viewbindingdelegate.viewBinding
@@ -52,7 +51,6 @@ class ReadRecordDialog() : BaseDialogFragment(R.layout.dialog_recycler_view),
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
         binding.run {
-            toolBar.setBackgroundColor(primaryColor)
             toolBar.setTitle(R.string.rss_article_history)
             toolBar.inflateMenu(R.menu.rss_read_record)
             toolBar.setOnMenuItemClickListener(this@ReadRecordDialog)

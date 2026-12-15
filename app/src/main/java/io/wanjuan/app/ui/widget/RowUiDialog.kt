@@ -1,5 +1,6 @@
 package io.wanjuan.app.ui.widget
 
+import io.wanjuan.app.lib.theme.dialogSurfaceBackground
 import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
@@ -11,11 +12,9 @@ import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import com.google.android.flexbox.FlexboxLayout
 import com.google.android.flexbox.FlexWrap
-import io.wanjuan.app.R
 import io.wanjuan.app.data.entities.rule.RowUi
 import io.wanjuan.app.lib.theme.applyUiBodyTypeface
 import io.wanjuan.app.lib.theme.applyUiTitleTypeface
-import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.lib.theme.primaryTextColor
 import io.wanjuan.app.utils.dpToPx
 
@@ -51,7 +50,7 @@ object RowUiDialog {
         }
         val root = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundResource(R.drawable.bg_book_info_intro_panel)
+            background = context.dialogSurfaceBackground
             clipToOutline = true
         }
         val titleView = TextView(context).apply {
@@ -61,13 +60,13 @@ object RowUiDialog {
             textSize = 18f
             gravity = Gravity.CENTER_VERTICAL
             setPadding(16.dpToPx(), 0, 16.dpToPx(), 0)
-            setBackgroundColor(context.primaryColor)
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
         }
         root.addView(
             titleView,
             LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                48.dpToPx()
+                56.dpToPx()
             )
         )
         var dialog: AlertDialog? = null

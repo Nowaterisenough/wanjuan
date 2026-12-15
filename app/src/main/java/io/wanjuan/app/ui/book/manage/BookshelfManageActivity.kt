@@ -338,7 +338,7 @@ class BookshelfManageActivity :
         field.setText(suggested.orEmpty())
         field.selectAll()
         val dialog = AlertDialog.Builder(this).setTitle(R.string.series_assign).setView(input.root)
-            .setPositiveButton(android.R.string.ok, null).setNegativeButton(android.R.string.cancel, null).show()
+            .setPositiveButton(android.R.string.ok, null).setNegativeButton(android.R.string.cancel, null).show().applyTint()
         lifecycleScope.launch {
             val names = withContext(IO) {
                 val all = appDb.bookDao.all.filterNot { it.isNotShelf }

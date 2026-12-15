@@ -22,7 +22,6 @@ import io.wanjuan.app.databinding.DialogLoginBinding
 import io.wanjuan.app.databinding.ItemSourceEditBinding
 import io.wanjuan.app.lib.dialogs.alert
 import io.wanjuan.app.lib.theme.applyUiToolbarTypeface
-import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.lib.theme.primaryTextColor
 import io.wanjuan.app.ui.about.AppLogDialog
 import io.wanjuan.app.ui.widget.RowUiForm
@@ -417,7 +416,6 @@ class SourceLoginDialog : BaseDialogFragment(R.layout.dialog_login, true),
             rowUis = loginUi(loginUiStr)
             buttonUi(source, rowUis)
         }
-        binding.toolBar.setBackgroundColor(requireContext().primaryColor)
         binding.toolBar.setTitleTextColor(primaryTextColor)
         binding.toolBar.title = getString(R.string.login_source, source.getTag())
         binding.toolBar.applyUiToolbarTypeface(requireContext())

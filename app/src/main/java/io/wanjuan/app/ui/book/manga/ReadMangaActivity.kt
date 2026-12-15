@@ -1,5 +1,6 @@
 package io.wanjuan.app.ui.book.manga
 
+import io.wanjuan.app.utils.applyTint
 import io.wanjuan.app.ui.book.read.bindSourceAction
 import android.annotation.SuppressLint
 import android.content.Intent
@@ -1811,7 +1812,7 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
                 dialog.dismiss()
                 val mode = modes[index]
                 if (mode == MangaAutoMode.OFF) applyAutoMode(mode) else chooseAutoSpeed(mode)
-            }.setNegativeButton(android.R.string.cancel, null).show()
+            }.setNegativeButton(android.R.string.cancel, null).show().applyTint()
     }
 
     private fun chooseAutoSpeed(mode: MangaAutoMode) {
@@ -1863,7 +1864,7 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
                     forEachMangaAdapter { enableGray(index == 1) }
                     mMenu?.let { upMenu(it) }
                 }
-            }.setNegativeButton(android.R.string.cancel, null).show()
+            }.setNegativeButton(android.R.string.cancel, null).show().applyTint()
     }
 
     @SuppressLint("StringFormatMatches")

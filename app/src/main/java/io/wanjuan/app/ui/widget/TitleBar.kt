@@ -1,5 +1,7 @@
 package io.wanjuan.app.ui.widget
 
+import io.wanjuan.app.lib.theme.backgroundColor
+import io.wanjuan.app.lib.theme.primaryTextColor
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -184,10 +186,22 @@ class TitleBar @JvmOverloads constructor(
                 }
             }
 
+            val standardPage = attachToActivity && displayHomeAsUp && !opaque &&
+                a.getInt(R.styleable.TitleBar_themeMode, 0) == 0
+            if (standardPage && !a.hasValue(R.styleable.TitleBar_titleTextAppearance)) {
+                toolbar.setTitleTextAppearance(context, R.style.PageToolbarTitle)
+                toolbar.setSubtitleTextAppearance(context, R.style.WindowToolbarSubtitle)
+                if (!a.hasValue(R.styleable.TitleBar_titleTextColor)) {
+                    toolbar.setTitleTextColor(context.primaryTextColor)
+                }
+            }
             if (AppConfig.isEInkMode) {
                 setBackgroundResource(R.drawable.bg_eink_border_bottom)
             } else if (!opaque && context.transparentNavBar) {
                 setBackgroundColor(Color.TRANSPARENT)
+            } else if (standardPage) {
+                setBackgroundColor(context.backgroundColor)
+                elevation = 0f
             } else {
                 setBackgroundColor(context.primaryColor)
                 elevation = context.elevation

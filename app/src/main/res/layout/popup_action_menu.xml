@@ -30,7 +30,7 @@
             android:background="@drawable/bg_popup_action_item"
             android:contentDescription="@string/more_menu"
             android:padding="8dp"
-            android:src="@drawable/ic_more_vert"
+            android:src="@drawable/ic_lucide_more_vertical"
             android:tint="@color/primaryText"
             android:visibility="gone" />
 

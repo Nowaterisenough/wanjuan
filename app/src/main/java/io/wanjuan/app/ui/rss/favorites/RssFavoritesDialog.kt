@@ -8,7 +8,6 @@ import io.wanjuan.app.base.BaseDialogFragment
 import io.wanjuan.app.data.entities.RssArticle
 import io.wanjuan.app.data.entities.RssStar
 import io.wanjuan.app.databinding.DialogRssFavoriteConfigBinding
-import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.utils.setLayout
 import io.wanjuan.app.utils.viewbindingdelegate.viewBinding
 
@@ -38,7 +37,6 @@ class RssFavoritesDialog() : BaseDialogFragment(R.layout.dialog_rss_favorite_con
     }
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        binding.toolBar.setBackgroundColor(primaryColor)
         val arguments = arguments ?: let {
             dismiss()
             return

@@ -15,7 +15,6 @@ import io.wanjuan.app.base.BaseDialogFragment
 import io.wanjuan.app.data.entities.HttpTTS
 import io.wanjuan.app.databinding.DialogHttpTtsEditBinding
 import io.wanjuan.app.lib.dialogs.alert
-import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.ui.about.AppLogDialog
 import io.wanjuan.app.ui.code.CodeEditActivity
 import io.wanjuan.app.ui.login.SourceLoginActivity
@@ -51,7 +50,6 @@ class HttpTtsEditDialog() : BaseDialogFragment(R.layout.dialog_http_tts_edit, tr
     }
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        binding.toolBar.setBackgroundColor(primaryColor)
         binding.tvUrl.run {
             addWanjuanPattern()
             addJsonPattern()

@@ -1,5 +1,6 @@
 package io.wanjuan.app.ui.main.bookshelf
 
+import io.wanjuan.app.utils.applyTint
 import android.content.Context
 import android.graphics.Color
 import android.graphics.Rect
@@ -195,5 +196,5 @@ internal fun Context.showSeries(series: BookSeries, select: (Book) -> Unit) {
         listOf(book.name, book.author).filter(String::isNotBlank).joinToString("  ·  ")
     }.toTypedArray()
     AlertDialog.Builder(this).setTitle(series.key.title).setItems(names) { _, index -> select(series.books[index]) }
-        .setNegativeButton(android.R.string.cancel, null).show()
+        .setNegativeButton(android.R.string.cancel, null).show().applyTint()
 }

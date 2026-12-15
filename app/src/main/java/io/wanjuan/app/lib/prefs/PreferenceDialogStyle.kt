@@ -7,6 +7,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.core.view.forEach
 import io.wanjuan.app.R
 import io.wanjuan.app.help.config.AppConfig
+import io.wanjuan.app.lib.theme.WindowStyle
 import io.wanjuan.app.lib.theme.accentColor
 import io.wanjuan.app.lib.theme.dialogSurfaceBackground
 import io.wanjuan.app.utils.applyTint
@@ -17,9 +18,7 @@ internal fun Dialog.applyPreferenceStyle(): Dialog {
     if (this is AlertDialog) {
         val accent = context.accentColor
         window?.decorView?.post {
-            getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(accent)
-            getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(accent)
-            getButton(AlertDialog.BUTTON_NEUTRAL)?.setTextColor(accent)
+            WindowStyle.alert(this)
             listView?.forEach { it.applyTint(accent) }
         }
     }

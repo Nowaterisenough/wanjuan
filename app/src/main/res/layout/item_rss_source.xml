@@ -1,21 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minHeight="56dp"
+    android:paddingBottom="6dp"
+    android:paddingTop="6dp"
+    android:paddingEnd="8dp"
+    android:paddingStart="14dp"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="?android:attr/selectableItemBackground"
     android:gravity="center_vertical"
-    android:orientation="horizontal"
-    android:padding="16dp">
+    android:orientation="horizontal">
 
-    <io.wanjuan.app.lib.theme.view.ThemeCheckBox
+    <io.wanjuan.app.lib.theme.view.ThemeCheckBox style="@style/AppListLabel"
         android:id="@+id/cb_source"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_gravity="center"
         android:layout_weight="1"
-        android:singleLine="true"
-        android:textColor="@color/primaryText" />
+        android:singleLine="true" />
 
     <io.wanjuan.app.lib.theme.view.ThemeSwitch
         android:id="@+id/swt_enabled"
@@ -26,26 +29,16 @@
         android:layout_marginRight="6dp"
         tools:ignore="RtlSymmetry" />
 
-    <androidx.appcompat.widget.AppCompatImageView
+    <androidx.appcompat.widget.AppCompatImageView style="@style/AppListAction"
         android:id="@+id/iv_edit"
-        android:layout_width="36dp"
-        android:layout_height="36dp"
         android:layout_gravity="center"
-        android:background="?android:attr/selectableItemBackgroundBorderless"
         android:contentDescription="@string/edit"
-        android:padding="6dp"
-        android:src="@drawable/ic_edit"
-        android:tint="@color/primaryText" />
+        android:src="@drawable/ic_lucide_pencil" />
 
-    <androidx.appcompat.widget.AppCompatImageView
+    <androidx.appcompat.widget.AppCompatImageView style="@style/AppListAction"
         android:id="@+id/iv_menu_more"
-        android:layout_width="36dp"
-        android:layout_height="36dp"
-        android:background="@drawable/bg_more_icon_button_clear"
         android:contentDescription="@string/more_menu"
-        android:padding="6dp"
-        android:src="@drawable/ic_more_vert"
-        android:tint="@color/primaryText"
+        android:src="@drawable/ic_lucide_more_vertical"
         tools:ignore="RtlHardcoded" />
 
 </LinearLayout>

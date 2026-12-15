@@ -17,7 +17,6 @@ import io.wanjuan.app.base.adapter.ItemViewHolder
 import io.wanjuan.app.base.adapter.RecyclerAdapter
 import io.wanjuan.app.databinding.DialogRecyclerViewBinding
 import io.wanjuan.app.databinding.Item1lineTextBinding
-import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.ui.widget.dialog.TextDialog
 import io.wanjuan.app.utils.FileDoc
 import io.wanjuan.app.utils.FileUtils
@@ -45,7 +44,6 @@ class CrashLogsDialog : BaseDialogFragment(R.layout.dialog_recycler_view),
     }
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        binding.toolBar.setBackgroundColor(primaryColor)
         binding.toolBar.setTitle(R.string.crash_log)
         binding.toolBar.inflateMenu(R.menu.crash_log)
         binding.toolBar.setOnMenuItemClickListener(this)

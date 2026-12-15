@@ -25,7 +25,6 @@ import io.wanjuan.app.help.config.AppConfig
 import io.wanjuan.app.lib.dialogs.alert
 import io.wanjuan.app.lib.theme.getPrimaryDisabledTextColor
 import io.wanjuan.app.lib.theme.getPrimaryTextColor
-import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.ui.file.HandleFileContract.Companion.FILE
 import io.wanjuan.app.ui.file.utils.FilePickerIcon
 import io.wanjuan.app.ui.widget.recycler.VerticalDivider
@@ -83,7 +82,6 @@ class FilePickerDialog : BaseDialogFragment(R.layout.dialog_file_chooser),
     }
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        binding.toolBar.setBackgroundColor(primaryColor)
         view.setBackgroundResource(R.color.background_card)
         initMenu()
         initContentView()

@@ -5,7 +5,7 @@
 
     <item
         android:id="@+id/menu_add_replace_rule"
-        android:icon="@drawable/ic_add"
+        android:icon="@drawable/ic_lucide_plus"
         android:title="@string/add_replace_rule"
         app:showAsAction="never" />
 

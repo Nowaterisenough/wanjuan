@@ -19,7 +19,7 @@
     <color name="background">#F7F7FA</color>
     <color name="background_card">#FFFFFFFF</color>
     <color name="background_menu">#F1F2F6</color>
-    <color name="dialog_surface">#FFFFFFFF</color>
+    <color name="dialog_surface">@color/background_card</color>
     <color name="book_info_frost">#DDF1F2F6</color>
     <color name="background_prefs">#EFFFFFFF</color>
     <color name="glass_bar">#A8D9E6F7</color>
@@ -125,4 +125,6 @@
     <color name="ate_navigation_drawer_selected_dark">#202020</color>
 
     <color name="book_ant_10">#141414</color>
+    <color name="action_remove">#BD3544</color>
+    <color name="ui_hairline">#140F172A</color>
 </resources>

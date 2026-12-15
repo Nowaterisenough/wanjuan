@@ -19,7 +19,6 @@ import io.wanjuan.app.lib.dialogs.SelectItem
 import io.wanjuan.app.lib.dialogs.alert
 import io.wanjuan.app.lib.permission.Permissions
 import io.wanjuan.app.lib.permission.PermissionsCompat
-import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.ui.file.HandleFileContract
 import io.wanjuan.app.utils.FileDoc
 import io.wanjuan.app.utils.FileUtils
@@ -77,7 +76,6 @@ class FontSelectDialog : BaseDialogFragment(R.layout.dialog_font_select),
     }
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        binding.toolBar.setBackgroundColor(primaryColor)
         binding.toolBar.setTitle(R.string.select_font)
         binding.toolBar.inflateMenu(R.menu.font_select)
         binding.toolBar.menu.applyTint(requireContext())

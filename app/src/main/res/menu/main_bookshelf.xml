@@ -7,13 +7,13 @@
     <group android:id="@+id/settings_add_books">
         <item
             android:id="@+id/menu_add_local"
-            android:icon="@drawable/ic_add"
+            android:icon="@drawable/ic_lucide_plus"
             android:title="@string/book_local"
             app:showAsAction="never" />
 
         <item
             android:id="@+id/menu_remote"
-            android:icon="@drawable/ic_add"
+            android:icon="@drawable/ic_lucide_plus"
             android:title="@string/add_remote_book"
             app:showAsAction="never" />
 

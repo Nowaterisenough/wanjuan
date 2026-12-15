@@ -24,8 +24,6 @@ import io.wanjuan.app.databinding.DialogRecyclerViewBinding
 import io.wanjuan.app.databinding.Item1lineTextAndDelBinding
 import io.wanjuan.app.help.config.AppConfig
 import io.wanjuan.app.lib.dialogs.alert
-import io.wanjuan.app.lib.theme.backgroundColor
-import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.ui.widget.number.NumberPickerDialog
 import io.wanjuan.app.ui.widget.recycler.ItemTouchCallback
 import io.wanjuan.app.ui.widget.recycler.VerticalDivider
@@ -62,7 +60,6 @@ class KeyboardAssistsConfig(private val callBack: CallBack) : BaseDialogFragment
 
     private fun initView() {
         binding.toolBar.run {
-            setBackgroundColor(primaryColor)
             setTitle(R.string.assists_key_config)
             subtitle = AppConfig.showBoardLine.toLineStr(context)
             setOnClickListener {
@@ -160,7 +157,6 @@ class KeyboardAssistsConfig(private val callBack: CallBack) : BaseDialogFragment
             item: KeyboardAssist,
             payloads: MutableList<Any>
         ) {
-            binding.root.setBackgroundColor(context.backgroundColor)
             binding.textView.text = item.key
         }
 

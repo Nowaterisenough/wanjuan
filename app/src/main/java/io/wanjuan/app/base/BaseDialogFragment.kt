@@ -17,15 +17,16 @@ import io.wanjuan.app.R
 import io.wanjuan.app.constant.AppLog
 import io.wanjuan.app.help.config.AppConfig
 import io.wanjuan.app.help.coroutine.Coroutine
+import io.wanjuan.app.lib.theme.WindowStyle
 import io.wanjuan.app.lib.theme.dialogSurfaceBackground
 import io.wanjuan.app.utils.dpToPx
 import io.wanjuan.app.utils.setBackgroundKeepPadding
+import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlin.coroutines.CoroutineContext
 
 abstract class BaseDialogFragment(
-    @LayoutRes layoutID: Int,
+    @LayoutRes private val layoutID: Int,
     private val adaptationSoftKeyboard: Boolean = false
 ) : DialogFragment(layoutID) {
 
@@ -72,12 +73,16 @@ abstract class BaseDialogFragment(
         view.clipToOutline = true
         view.findViewById<View>(R.id.vw_bg)?.clipToOutline = true
         if (adaptationSoftKeyboard) {
-            view.findViewById<View>(R.id.vw_bg)?.setOnClickListener(null)
+            view.findViewById<View>(R.id.vw_bg)?.apply {
+                setOnClickListener(null)
+                if (!AppConfig.isEInkMode) background = requireContext().dialogSurfaceBackground
+            }
             view.setOnClickListener { dismiss() }
         } else if (!AppConfig.isEInkMode) {
             view.background = requireContext().dialogSurfaceBackground
         }
         onFragmentCreated(view, savedInstanceState)
+        WindowStyle.dialog(view, layoutID)
         observeLiveBus()
     }
 

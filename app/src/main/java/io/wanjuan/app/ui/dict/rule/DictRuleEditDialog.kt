@@ -18,7 +18,6 @@ import io.wanjuan.app.data.appDb
 import io.wanjuan.app.data.entities.DictRule
 import io.wanjuan.app.databinding.DialogDictRuleEditBinding
 import io.wanjuan.app.lib.dialogs.alert
-import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.ui.code.CodeEditActivity
 import io.wanjuan.app.ui.widget.code.addJsPattern
 import io.wanjuan.app.ui.widget.code.addJsonPattern
@@ -45,7 +44,6 @@ class DictRuleEditDialog() : BaseDialogFragment(R.layout.dialog_dict_rule_edit, 
     }
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        binding.toolBar.setBackgroundColor(primaryColor)
         binding.toolBar.inflateMenu(R.menu.dict_rule_edit)
         binding.toolBar.menu.applyTint(requireContext())
         binding.toolBar.setOnMenuItemClickListener(this)

@@ -13,7 +13,6 @@ import io.wanjuan.app.data.entities.Server
 import io.wanjuan.app.data.entities.rule.RowUi
 import io.wanjuan.app.databinding.DialogWebdavServerBinding
 import io.wanjuan.app.databinding.ItemSourceEditBinding
-import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.utils.GSON
 import io.wanjuan.app.utils.applyTint
 import io.wanjuan.app.utils.setLayout
@@ -44,7 +43,6 @@ class ServerConfigDialog() : BaseDialogFragment(R.layout.dialog_webdav_server, t
     }
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        binding.toolBar.setBackgroundColor(primaryColor)
         binding.toolBar.inflateMenu(R.menu.server_config)
         binding.toolBar.menu.applyTint(requireContext())
         binding.toolBar.setOnMenuItemClickListener(this)

@@ -1,7 +1,6 @@
 package io.wanjuan.app.ui.widget
 
 import android.content.Context
-import android.graphics.Color
 import android.graphics.PorterDuff
 import android.util.AttributeSet
 import android.view.LayoutInflater
@@ -15,14 +14,14 @@ import androidx.annotation.StringRes
 import io.wanjuan.app.R
 import io.wanjuan.app.databinding.ViewSelectActionBarBinding
 import io.wanjuan.app.lib.theme.TintHelper
+import io.wanjuan.app.lib.theme.WindowStyle
 import io.wanjuan.app.lib.theme.accentColor
-import io.wanjuan.app.lib.theme.bottomBackground
 import io.wanjuan.app.lib.theme.elevation
 import io.wanjuan.app.lib.theme.getPrimaryTextColor
 import io.wanjuan.app.lib.theme.getSecondaryDisabledTextColor
-import io.wanjuan.app.lib.theme.transparentNavBar
 import io.wanjuan.app.utils.ColorUtils
 import io.wanjuan.app.utils.applyNavigationBarPadding
+import io.wanjuan.app.utils.getCompatColor
 import io.wanjuan.app.utils.visible
 
 
@@ -32,7 +31,7 @@ class SelectActionBar @JvmOverloads constructor(
     attrs: AttributeSet? = null
 ) : FrameLayout(context, attrs) {
 
-    private val bgIsLight = ColorUtils.isColorLight(context.bottomBackground)
+    private val bgIsLight = ColorUtils.isColorLight(context.getCompatColor(R.color.background_card))
     private val primaryTextColor = context.getPrimaryTextColor(bgIsLight)
     private val disabledColor = context.getSecondaryDisabledTextColor(bgIsLight)
 
@@ -45,13 +44,10 @@ class SelectActionBar @JvmOverloads constructor(
 
     init {
         if (!isInEditMode) {
-            val transparentNavBar = context.transparentNavBar
-            if (transparentNavBar) {
-                setBackgroundColor(Color.TRANSPARENT)
-            } else {
-                setBackgroundColor(context.bottomBackground)
-                elevation = context.elevation
-            }
+            setBackgroundColor(context.getCompatColor(R.color.background_card))
+            elevation = 0f
+            WindowStyle.action(binding.btnRevertSelection, WindowStyle.Action.SECONDARY)
+            WindowStyle.action(binding.btnSelectActionMain, WindowStyle.Action.PRIMARY)
             binding.cbSelectedAll.setTextColor(primaryTextColor)
             TintHelper.setTint(binding.cbSelectedAll, context.accentColor, !bgIsLight)
             binding.ivMenuMore.setColorFilter(disabledColor, PorterDuff.Mode.SRC_IN)

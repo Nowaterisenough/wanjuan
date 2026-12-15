@@ -19,7 +19,6 @@ import io.wanjuan.app.databinding.DialogRecyclerViewBinding
 import io.wanjuan.app.databinding.Item1lineTextAndCloseBinding
 import io.wanjuan.app.help.config.AppConfig
 import io.wanjuan.app.lib.dialogs.alert
-import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.model.ReadBook
 import io.wanjuan.app.ui.replace.edit.ReplaceEditActivity
 import io.wanjuan.app.utils.setLayout
@@ -51,7 +50,6 @@ class EffectiveReplacesDialog : BaseDialogFragment(R.layout.dialog_recycler_view
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
         binding.run {
-            toolBar.setBackgroundColor(primaryColor)
             toolBar.setTitle(R.string.effective_replaces)
             recyclerView.layoutManager = LinearLayoutManager(requireContext())
             recyclerView.adapter = adapter

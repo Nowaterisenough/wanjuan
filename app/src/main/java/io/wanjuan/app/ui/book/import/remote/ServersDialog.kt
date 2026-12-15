@@ -22,8 +22,6 @@ import io.wanjuan.app.databinding.DialogRecyclerViewBinding
 import io.wanjuan.app.databinding.ItemServerSelectBinding
 import io.wanjuan.app.help.config.AppConfig
 import io.wanjuan.app.lib.dialogs.alert
-import io.wanjuan.app.lib.theme.backgroundColor
-import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.ui.widget.recycler.VerticalDivider
 import io.wanjuan.app.utils.applyTint
 import io.wanjuan.app.utils.setLayout
@@ -54,7 +52,6 @@ class ServersDialog : BaseDialogFragment(R.layout.dialog_recycler_view),
 
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        binding.toolBar.setBackgroundColor(primaryColor)
         binding.toolBar.setTitle(R.string.server_config)
         initView()
         initData()
@@ -148,7 +145,6 @@ class ServersDialog : BaseDialogFragment(R.layout.dialog_recycler_view),
             payloads: MutableList<Any>
         ) {
             if (payloads.isEmpty()) {
-                binding.root.setBackgroundColor(context.backgroundColor)
                 binding.rbServer.text = item.name
                 binding.rbServer.isChecked = item.id == selectServerId
             } else {

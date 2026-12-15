@@ -11,7 +11,6 @@ import io.wanjuan.app.databinding.DialogDirectLinkUploadConfigBinding
 import io.wanjuan.app.help.DirectLinkUpload
 import io.wanjuan.app.lib.dialogs.alert
 import io.wanjuan.app.lib.dialogs.selector
-import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.utils.GSON
 import io.wanjuan.app.utils.applyTint
 import io.wanjuan.app.utils.fromJsonObject
@@ -34,7 +33,6 @@ class DirectLinkUploadConfig : BaseDialogFragment(R.layout.dialog_direct_link_up
     }
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        binding.toolBar.setBackgroundColor(primaryColor)
         binding.toolBar.inflateMenu(R.menu.direct_link_upload_config)
         binding.toolBar.menu.applyTint(requireContext())
         binding.toolBar.setOnMenuItemClickListener(this)

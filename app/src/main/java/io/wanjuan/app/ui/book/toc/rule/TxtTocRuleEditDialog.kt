@@ -16,7 +16,6 @@ import io.wanjuan.app.data.entities.TxtTocRule
 import io.wanjuan.app.databinding.DialogTocRegexEditBinding
 import io.wanjuan.app.exception.NoStackTraceException
 import io.wanjuan.app.lib.dialogs.alert
-import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.ui.widget.code.addJsPattern
 import io.wanjuan.app.ui.widget.code.addJsonPattern
 import io.wanjuan.app.utils.*
@@ -46,7 +45,6 @@ class TxtTocRuleEditDialog() : BaseDialogFragment(R.layout.dialog_toc_regex_edit
     }
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        binding.toolBar.setBackgroundColor(primaryColor)
         initMenu()
         viewModel.initData(arguments?.getLong("id")) {
             upRuleView(it)

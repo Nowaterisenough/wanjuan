@@ -9,12 +9,11 @@
         android:layout_height="wrap_content"
         android:orientation="vertical">
 
-        <io.wanjuan.app.ui.widget.text.AccentTextView
+        <TextView style="@style/WindowSectionTitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:paddingBottom="16dp"
-            android:text="@string/config_settings"
-            android:textSize="18sp" />
+            android:text="@string/config_settings" />
 
         <TextView
             android:id="@+id/tv_font_size"

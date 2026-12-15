@@ -12,7 +12,6 @@ import androidx.recyclerview.widget.GridLayoutManager
 import io.wanjuan.app.R
 import io.wanjuan.app.base.BaseDialogFragment
 import io.wanjuan.app.databinding.DialogChangeCoverBinding
-import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.utils.applyTint
 import io.wanjuan.app.utils.setLayout
 import io.wanjuan.app.utils.viewbindingdelegate.viewBinding
@@ -49,7 +48,6 @@ class ChangeCoverDialog() : BaseDialogFragment(R.layout.dialog_change_cover),
     }
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        binding.toolBar.setBackgroundColor(primaryColor)
         binding.toolBar.setTitle(R.string.change_cover_source)
         viewModel.initData(arguments)
         initMenu()

@@ -35,6 +35,7 @@
         app:tint="@color/md_blue_A200" />
 
     <TextView
+        android:textSize="15sp"
         android:id="@+id/tv_origin"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
@@ -85,7 +86,7 @@
         app:layout_constraintRight_toLeftOf="@+id/iv_checked"
         app:layout_constraintTop_toBottomOf="@+id/tv_last" />
 
-    <TextView
+    <TextView style="@style/AppCaption"
         android:id="@+id/tv_respond_time"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
@@ -93,7 +94,6 @@
         android:layout_marginBottom="10dp"
         android:singleLine="false"
         tools:text="respond time"
-        android:textColor="@color/secondaryText"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintLeft_toLeftOf="parent"
         app:layout_constraintRight_toLeftOf="@+id/iv_checked"

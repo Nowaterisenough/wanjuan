@@ -4,7 +4,7 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:elevation="2dp"
+    android:elevation="0dp"
     android:gravity="center_vertical"
     android:orientation="horizontal"
     android:paddingLeft="16dp"
@@ -15,43 +15,43 @@
 
     <io.wanjuan.app.lib.theme.view.ThemeCheckBox
         android:id="@+id/cb_selected_all"
+        android:textSize="14sp"
+        android:minHeight="44dp"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
         android:padding="5dp"
         android:text="@string/select_all" />
 
-    <io.wanjuan.app.ui.widget.text.AccentStrokeTextView
+    <androidx.appcompat.widget.AppCompatTextView
         android:id="@+id/btn_revert_selection"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_margin="5dp"
+        android:layout_margin="2dp"
         android:gravity="center"
-        android:minWidth="72dp"
+        android:minWidth="58dp"
         android:padding="5dp"
-        android:text="@string/revert_selection"
-        app:isBottomBackground="true" />
+        android:text="@string/revert_selection" />
 
-    <io.wanjuan.app.ui.widget.text.AccentStrokeTextView
+    <androidx.appcompat.widget.AppCompatTextView
         android:id="@+id/btn_select_action_main"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_margin="5dp"
+        android:layout_margin="2dp"
         android:gravity="center"
-        android:minWidth="72dp"
+        android:minWidth="58dp"
         android:padding="5dp"
         android:text="@string/app_name"
-        android:visibility="gone"
-        app:isBottomBackground="true" />
+        android:visibility="gone" />
 
     <androidx.appcompat.widget.AppCompatImageView
         android:id="@+id/iv_menu_more"
-        android:layout_width="36dp"
-        android:layout_height="36dp"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
         android:background="@drawable/bg_more_icon_button_clear"
         android:contentDescription="@string/more_menu"
-        android:padding="6dp"
-        android:src="@drawable/ic_more_vert"
+        android:padding="12dp"
+        android:src="@drawable/ic_lucide_more_vertical"
         android:tint="@color/primaryText"
         android:tooltipText="@string/more_menu"
         android:visibility="gone"

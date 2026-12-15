@@ -1,7 +1,7 @@
 package io.wanjuan.app.ui.book.source.manage
 
+import io.wanjuan.app.utils.getCompatColor
 import android.content.Context
-import android.graphics.Color
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
@@ -196,13 +196,13 @@ class BookSourceAdapter(
             }
 
             source.enabledExplore -> {
-                iv.setColorFilter(Color.GREEN)
+                iv.setColorFilter(context.getCompatColor(R.color.success))
                 iv.visible()
                 iv.contentDescription = context.getString(R.string.tag_explore_enabled)
             }
 
             else -> {
-                iv.setColorFilter(Color.RED)
+                iv.setColorFilter(context.getCompatColor(R.color.action_remove))
                 iv.visible()
                 iv.contentDescription = context.getString(R.string.tag_explore_disabled)
             }

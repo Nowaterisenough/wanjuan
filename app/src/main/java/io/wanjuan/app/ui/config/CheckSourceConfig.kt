@@ -7,7 +7,6 @@ import io.wanjuan.app.R
 import io.wanjuan.app.base.BaseDialogFragment
 import io.wanjuan.app.constant.PreferKey
 import io.wanjuan.app.databinding.DialogCheckSourceConfigBinding
-import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.model.CheckSource
 import io.wanjuan.app.utils.putPrefString
 import io.wanjuan.app.utils.setLayout
@@ -28,7 +27,6 @@ class CheckSourceConfig : BaseDialogFragment(R.layout.dialog_check_source_config
     }
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        binding.toolBar.setBackgroundColor(primaryColor)
         binding.run {
             fun disableInfoSection() {
                 checkInfo.isChecked = false

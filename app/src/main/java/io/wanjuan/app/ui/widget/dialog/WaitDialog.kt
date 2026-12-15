@@ -1,5 +1,6 @@
 package io.wanjuan.app.ui.widget.dialog
 
+import io.wanjuan.app.lib.theme.dialogSurfaceBackground
 import android.app.Dialog
 import android.content.Context
 import io.wanjuan.app.databinding.DialogWaitBinding
@@ -13,6 +14,7 @@ class WaitDialog(context: Context) : Dialog(context) {
     init {
         setCanceledOnTouchOutside(false)
         setContentView(binding.root)
+        window?.setBackgroundDrawable(context.dialogSurfaceBackground)
     }
 
     fun setText(text: String): WaitDialog {

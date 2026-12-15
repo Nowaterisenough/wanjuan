@@ -7,7 +7,6 @@ import io.wanjuan.app.R
 import io.wanjuan.app.base.BaseDialogFragment
 import io.wanjuan.app.databinding.DialogCodeViewBinding
 import io.wanjuan.app.help.IntentData
-import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.ui.widget.code.addJsPattern
 import io.wanjuan.app.ui.widget.code.addJsonPattern
 import io.wanjuan.app.ui.widget.code.addWanjuanPattern
@@ -34,7 +33,6 @@ class CodeDialog() : BaseDialogFragment(R.layout.dialog_code_view) {
     }
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        binding.toolBar.setBackgroundColor(primaryColor)
         if (arguments?.getBoolean("disableEdit") == true) {
             binding.toolBar.title = "code view"
             binding.codeView.disableEdit()

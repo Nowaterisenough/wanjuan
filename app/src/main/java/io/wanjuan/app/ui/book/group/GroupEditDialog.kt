@@ -10,7 +10,6 @@ import io.wanjuan.app.data.entities.BookGroup
 import io.wanjuan.app.databinding.DialogBookGroupEditBinding
 import io.wanjuan.app.lib.dialogs.alert
 import io.wanjuan.app.lib.dialogs.selector
-import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.ui.file.HandleFileContract
 import io.wanjuan.app.utils.FileUtils
 import io.wanjuan.app.utils.MD5Utils
@@ -72,7 +71,6 @@ class GroupEditDialog() : BaseDialogFragment(R.layout.dialog_book_group_edit) {
     }
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        binding.toolBar.setBackgroundColor(primaryColor)
         @Suppress("DEPRECATION")
         bookGroup = arguments?.getParcelable("group")
         bookGroup?.let {

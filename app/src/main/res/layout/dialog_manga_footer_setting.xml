@@ -9,11 +9,10 @@
         android:layout_height="wrap_content"
         android:orientation="vertical">
 
-        <io.wanjuan.app.ui.widget.text.AccentTextView
+        <TextView style="@style/WindowSectionTitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="@string/manga_footer_config"
-            android:textSize="18sp" />
+            android:text="@string/manga_footer_config" />
 
         <TextView
             android:layout_width="wrap_content"

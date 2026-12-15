@@ -12,7 +12,6 @@ import io.wanjuan.app.base.BaseDialogFragment
 import io.wanjuan.app.base.adapter.RecyclerAdapter
 import io.wanjuan.app.databinding.DialogRecyclerViewBinding
 import io.wanjuan.app.databinding.ItemSourceImportBinding
-import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.utils.setLayout
 import io.wanjuan.app.utils.viewbindingdelegate.viewBinding
 
@@ -43,7 +42,6 @@ abstract class ImportPreviewDialog<T>(@StringRes private val titleRes: Int) :
             return
         }
         binding.toolBar.setTitle(titleRes)
-        binding.toolBar.setBackgroundColor(primaryColor)
         initMenu()
         binding.recyclerView.layoutManager = LinearLayoutManager(requireContext())
         binding.recyclerView.adapter = adapter

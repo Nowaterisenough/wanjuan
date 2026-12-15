@@ -30,7 +30,9 @@
             android:layout_height="wrap_content"
             android:paddingLeft="16dp"
             android:paddingRight="16dp"
-            android:textColor="@color/primaryText" />
+            android:paddingBottom="6dp"
+            android:textSize="14sp"
+            android:textColor="@color/secondaryText" />
 
         <androidx.core.widget.NestedScrollView
             android:layout_width="match_parent"
@@ -47,7 +49,7 @@
                 <io.wanjuan.app.ui.widget.text.TextInputLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:paddingTop="3dp">
+                    android:paddingTop="6dp">
 
                     <io.wanjuan.app.lib.theme.view.ThemeEditText
                         android:id="@+id/edit_book_text"
@@ -61,7 +63,7 @@
                 <io.wanjuan.app.ui.widget.text.TextInputLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:paddingTop="3dp">
+                    android:paddingTop="6dp">
 
                     <io.wanjuan.app.lib.theme.view.ThemeEditText
                         android:id="@+id/edit_content"
@@ -85,6 +87,9 @@
             app:justifyContent="space_between">
 
             <io.wanjuan.app.ui.widget.text.AccentTextView
+                android:layout_marginEnd="6dp"
+                android:layout_marginTop="8dp"
+                android:layout_marginBottom="10dp"
                 android:id="@+id/tv_footer_left"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -99,6 +104,9 @@
                 android:orientation="horizontal">
 
                 <io.wanjuan.app.ui.widget.text.AccentTextView
+                    android:layout_marginEnd="6dp"
+                    android:layout_marginTop="8dp"
+                    android:layout_marginBottom="10dp"
                     android:id="@+id/tv_cancel"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -107,6 +115,9 @@
                     tools:ignore="RtlHardcoded" />
 
                 <io.wanjuan.app.ui.widget.text.AccentTextView
+                    android:layout_marginEnd="6dp"
+                    android:layout_marginTop="8dp"
+                    android:layout_marginBottom="10dp"
                     android:id="@+id/tv_ok"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"

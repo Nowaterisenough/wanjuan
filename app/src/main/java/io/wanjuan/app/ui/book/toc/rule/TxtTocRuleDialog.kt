@@ -14,8 +14,6 @@ import io.wanjuan.app.data.appDb
 import io.wanjuan.app.data.entities.TxtTocRule
 import io.wanjuan.app.databinding.DialogTocRegexBinding
 import io.wanjuan.app.databinding.ItemTocRegexBinding
-import io.wanjuan.app.lib.theme.backgroundColor
-import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.model.localBook.TextFile
 import io.wanjuan.app.ui.widget.recycler.VerticalDivider
 import io.wanjuan.app.utils.startActivity
@@ -48,7 +46,6 @@ class TxtTocRuleDialog() : BaseDialogFragment(R.layout.dialog_toc_regex) {
     }
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        binding.toolBar.setBackgroundColor(primaryColor)
         savedInstanceState?.let {
             if (it.containsKey("selectedId")) selectedId = it.getLong("selectedId")
         }
@@ -120,7 +117,6 @@ class TxtTocRuleDialog() : BaseDialogFragment(R.layout.dialog_toc_regex) {
             item: TxtTocRule,
             payloads: MutableList<Any>
         ) {
-            binding.root.setBackgroundColor(context.backgroundColor)
             binding.rbRegexName.text = item.name
             binding.titleExample.text = item.example
             binding.rbRegexName.isChecked = item.id == selectedId

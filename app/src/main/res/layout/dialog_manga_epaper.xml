@@ -10,12 +10,11 @@
         android:layout_height="wrap_content"
         android:orientation="vertical">
 
-        <io.wanjuan.app.ui.widget.text.AccentTextView
+        <TextView style="@style/WindowSectionTitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:paddingBottom="8dp"
-            android:text="@string/manga_epaper_stting"
-            android:textSize="18sp" />
+            android:text="@string/manga_epaper_stting" />
 
         <io.wanjuan.app.ui.widget.DetailSeekBar
             android:id="@+id/dsb_epaper"
@@ -34,7 +33,7 @@
             <io.wanjuan.app.ui.widget.text.AccentTextView
                 android:id="@+id/tv_cancel"
                 android:layout_width="wrap_content"
-                android:layout_height="40dp"
+                android:layout_height="wrap_content"
                 android:gravity="center"
                 android:minWidth="64dp"
                 android:paddingStart="12dp"
@@ -44,7 +43,7 @@
             <io.wanjuan.app.ui.widget.text.AccentTextView
                 android:id="@+id/tv_ok"
                 android:layout_width="wrap_content"
-                android:layout_height="40dp"
+                android:layout_height="wrap_content"
                 android:gravity="center"
                 android:minWidth="64dp"
                 android:paddingStart="12dp"

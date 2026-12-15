@@ -74,7 +74,7 @@
             android:layout_height="24dp"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/plus"
-            android:src="@drawable/ic_add"
+            android:src="@drawable/ic_lucide_plus"
             android:tint="@color/primaryText" />
 
         <TextView

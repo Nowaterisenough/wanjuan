@@ -21,7 +21,6 @@ import io.wanjuan.app.help.glide.ImageLoader
 import io.wanjuan.app.help.glide.OkHttpModelLoader
 import io.wanjuan.app.help.source.SourceVerificationHelp
 import io.wanjuan.app.lib.dialogs.alert
-import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.model.ImageProvider
 import io.wanjuan.app.ui.widget.dialog.PhotoDialog
 import io.wanjuan.app.utils.applyTint
@@ -66,7 +65,6 @@ class VerificationCodeDialog() : BaseDialogFragment(R.layout.dialog_verification
         initMenu()
         val arguments = arguments ?: return@run
         viewModel.initData(arguments)
-        toolBar.setBackgroundColor(primaryColor)
         toolBar.subtitle = arguments.getString("sourceName")
         sourceOrigin = arguments.getString("sourceOrigin")
         val imageUrl = arguments.getString("imageUrl") ?: return@run

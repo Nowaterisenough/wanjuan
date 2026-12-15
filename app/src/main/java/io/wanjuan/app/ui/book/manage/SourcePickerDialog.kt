@@ -22,7 +22,6 @@ import io.wanjuan.app.databinding.DialogSourcePickerBinding
 import io.wanjuan.app.databinding.Item1lineTextBinding
 import io.wanjuan.app.help.config.AppConfig
 import io.wanjuan.app.help.source.BookSourcePrioritySorter
-import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.lib.theme.primaryTextColor
 import io.wanjuan.app.ui.widget.number.NumberPickerDialog
 import io.wanjuan.app.utils.applyTint
@@ -67,7 +66,6 @@ class SourcePickerDialog : BaseDialogFragment(R.layout.dialog_source_picker),
     }
 
     private fun initView() {
-        binding.toolBar.setBackgroundColor(primaryColor)
         binding.toolBar.title = "选择书源"
         binding.recyclerView.layoutManager = LinearLayoutManager(requireContext())
         binding.recyclerView.adapter = adapter

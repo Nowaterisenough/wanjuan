@@ -1,84 +1,39 @@
 package io.wanjuan.app.lib.theme.view
 
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.drawable.StateListDrawable
 import android.util.AttributeSet
 import androidx.appcompat.widget.AppCompatRadioButton
 import androidx.appcompat.widget.TooltipCompat
+import androidx.core.graphics.ColorUtils
 import io.wanjuan.app.R
-import io.wanjuan.app.lib.theme.Selector
 import io.wanjuan.app.lib.theme.UiCorner
-import io.wanjuan.app.lib.theme.accentColor
-import io.wanjuan.app.lib.theme.bottomBackground
-import io.wanjuan.app.lib.theme.getPrimaryTextColor
-import io.wanjuan.app.utils.ColorUtils
+import io.wanjuan.app.lib.theme.WindowStyle
+import io.wanjuan.app.lib.theme.uiTypeface
 import io.wanjuan.app.utils.dpToPx
 import io.wanjuan.app.utils.getCompatColor
 
-class ThemeRadioNoButton(context: Context, attrs: AttributeSet) :
-    AppCompatRadioButton(context, attrs) {
-
-    private val isBottomBackground: Boolean
-
+class ThemeRadioNoButton(context: Context, attrs: AttributeSet) : AppCompatRadioButton(context, attrs) {
     init {
-        val typedArray = context.obtainStyledAttributes(attrs, R.styleable.ThemeRadioNoButton)
-        isBottomBackground =
-            typedArray.getBoolean(R.styleable.ThemeRadioNoButton_isBottomBackground, false)
-        typedArray.recycle()
-        initTheme()
-        TooltipCompat.setTooltipText(this, text)
-    }
-
-    private fun initTheme() {
-        when {
-            isInEditMode -> Unit
-            isBottomBackground -> {
-                val accentColor = context.accentColor
-                val isLight = ColorUtils.isColorLight(context.bottomBackground)
-                val textColor = context.getPrimaryTextColor(isLight)
-                val checkedTextColor = if (ColorUtils.isColorLight(accentColor)) {
-                    Color.BLACK
-                } else {
-                    Color.WHITE
-                }
-                background = Selector.shapeBuild()
-                    .setCornerRadius(UiCorner.scaledDp(2f).toInt())
-                    .setStrokeWidth(2.dpToPx())
-                    .setCheckedBgColor(accentColor)
-                    .setCheckedStrokeColor(accentColor)
-                    .setDefaultStrokeColor(textColor)
-                    .create()
-                setTextColor(
-                    Selector.colorBuild()
-                        .setDefaultColor(textColor)
-                        .setCheckedColor(checkedTextColor)
-                        .create()
-                )
+        if (!isInEditMode) {
+            val accent = WindowStyle.accent(context)
+            val checked = intArrayOf(android.R.attr.state_checked)
+            val radius = UiCorner.actionRadius(context)
+            val pressed = UiCorner.opaqueRounded(ColorUtils.setAlphaComponent(accent, 26), radius)
+            background = StateListDrawable().apply {
+                addState(intArrayOf(android.R.attr.state_pressed), pressed)
+                addState(checked, UiCorner.opaqueRounded(context.getCompatColor(R.color.background_card), radius))
+                addState(intArrayOf(), UiCorner.opaqueRounded(Color.TRANSPARENT, radius))
             }
-            else -> {
-                val accentColor = context.accentColor
-                val defaultTextColor = context.getCompatColor(R.color.primaryText)
-                val checkedTextColor = if (ColorUtils.isColorLight(accentColor)) {
-                    Color.BLACK
-                } else {
-                    Color.WHITE
-                }
-                background = Selector.shapeBuild()
-                    .setCornerRadius(UiCorner.scaledDp(2f).toInt())
-                    .setStrokeWidth(2.dpToPx())
-                    .setCheckedBgColor(accentColor)
-                    .setCheckedStrokeColor(accentColor)
-                    .setDefaultStrokeColor(defaultTextColor)
-                    .create()
-                setTextColor(
-                    Selector.colorBuild()
-                        .setDefaultColor(defaultTextColor)
-                        .setCheckedColor(checkedTextColor)
-                        .create()
-                )
-            }
+            setTextColor(ColorStateList(arrayOf(checked, intArrayOf()), intArrayOf(
+                accent, context.getCompatColor(R.color.secondaryText)
+            )))
+            typeface = context.uiTypeface()
+            minimumHeight = 40.dpToPx()
+            textSize = 14f
+            TooltipCompat.setTooltipText(this, text)
         }
-
     }
-
 }

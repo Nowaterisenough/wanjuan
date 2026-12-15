@@ -148,7 +148,7 @@ val Context.filletBackground: GradientDrawable
 
 val Context.dialogSurfaceBackground: GradientDrawable
     get() {
-        return UiCorner.opaqueRounded(ContextCompat.getColor(this, R.color.dialog_surface), UiCorner.panelRadius(this))
+        return UiCorner.opaqueRounded(ContextCompat.getColor(this, R.color.dialog_surface), UiCorner.scaledDp(16f))
     }
 
 fun Context.filletTopBackground(@ColorInt color: Int): GradientDrawable {

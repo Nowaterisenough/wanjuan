@@ -1,5 +1,7 @@
 package io.wanjuan.app.ui.book.read.config
 
+import io.wanjuan.app.utils.getCompatColor
+import io.wanjuan.app.lib.theme.UiCorner
 import android.view.Gravity
 import io.wanjuan.app.ui.widget.text.AccentTextView
 import io.wanjuan.app.utils.dpToPx
@@ -97,7 +99,7 @@ class SpeakEngineDialog() : BaseDialogFragment(R.layout.dialog_recycler_view),
 
     override fun onStart() {
         super.onStart()
-        setLayout(ViewGroup.LayoutParams.MATCH_PARENT, 0.9f)
+        setLayout(0.94f, 0.82f)
     }
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
@@ -108,7 +110,6 @@ class SpeakEngineDialog() : BaseDialogFragment(R.layout.dialog_recycler_view),
     }
 
     private fun initView() = binding.run {
-        toolBar.setBackgroundColor(primaryColor)
         toolBar.setTitle(R.string.speak_engine)
         recyclerView.setEdgeEffectColor(primaryColor)
         recyclerView.layoutManager = LinearLayoutManager(requireContext())
@@ -163,6 +164,13 @@ class SpeakEngineDialog() : BaseDialogFragment(R.layout.dialog_recycler_view),
                 minHeight = 48.dpToPx()
                 gravity = Gravity.CENTER
                 isEnabled = !follows
+                if (follows) setTextColor(context.getCompatColor(R.color.secondaryText))
+                background = UiCorner.actionSelector(context.getCompatColor(R.color.background_menu),
+                    context.getCompatColor(R.color.divider), UiCorner.actionRadius(context))
+                layoutParams = android.widget.LinearLayout.LayoutParams(-1, -2).apply {
+                    setMargins(16.dpToPx(), 2.dpToPx(), 16.dpToPx(), 10.dpToPx())
+                }
+                textSize = 14f
                 setOnClickListener { applyVoice(setDefault = false, follow = true) }
             }, 1)
         }

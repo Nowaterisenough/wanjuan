@@ -264,7 +264,7 @@
                         android:layout_width="17dp"
                         android:layout_height="17dp"
                         android:contentDescription="@string/edit_source"
-                        android:src="@drawable/ic_edit"
+                        android:src="@drawable/ic_lucide_pencil"
                         app:tint="@color/tv_text_summary" />
 
                     <TextView

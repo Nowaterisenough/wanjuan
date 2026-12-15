@@ -10,12 +10,11 @@
         android:layout_height="wrap_content"
         android:orientation="vertical">
 
-        <io.wanjuan.app.ui.widget.text.AccentTextView
+        <TextView style="@style/WindowSectionTitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:paddingBottom="8dp"
-            android:text="@string/skip_book_credits"
-            android:textSize="18sp" />
+            android:text="@string/skip_book_credits" />
 
         <io.wanjuan.app.ui.widget.DetailSeekBar
             android:id="@+id/open_credits"

@@ -20,7 +20,6 @@ import io.wanjuan.app.help.book.ContentProcessor
 import io.wanjuan.app.help.book.isLocal
 import io.wanjuan.app.help.coroutine.Coroutine
 import io.wanjuan.app.lib.dialogs.alert
-import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.model.ReadBook
 import io.wanjuan.app.model.webBook.WebBook
 import io.wanjuan.app.utils.applyTint
@@ -45,7 +44,6 @@ class ContentEditDialog : BaseDialogFragment(R.layout.dialog_content_edit) {
     }
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        binding.toolBar.setBackgroundColor(primaryColor)
         binding.toolBar.title = ReadBook.curTextChapter?.title
         initMenu()
         binding.toolBar.setOnClickListener {

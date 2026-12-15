@@ -19,7 +19,6 @@ import io.wanjuan.app.help.book.isImage
 import io.wanjuan.app.help.book.isVideo
 import io.wanjuan.app.lib.dialogs.alert
 import io.wanjuan.app.lib.theme.accentColor
-import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.lib.theme.primaryTextColor
 import io.wanjuan.app.utils.applyTint
 import io.wanjuan.app.utils.gone
@@ -62,7 +61,6 @@ class CacheChapterDialog :
     }
 
     private fun initView() = binding.run {
-        toolBar.setBackgroundColor(primaryColor)
         toolBar.title = getString(R.string.cache_manage_chapters)
         recyclerView.layoutManager = LinearLayoutManager(requireContext())
         recyclerView.adapter = adapter

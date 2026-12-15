@@ -7,7 +7,6 @@ import io.wanjuan.app.R
 import io.wanjuan.app.base.BaseDialogFragment
 import io.wanjuan.app.databinding.DialogUpdateBinding
 import io.wanjuan.app.help.update.AppUpdate
-import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.model.Download
 import io.wanjuan.app.utils.setLayout
 import io.wanjuan.app.utils.toastOnUi
@@ -36,7 +35,6 @@ class UpdateDialog() : BaseDialogFragment(R.layout.dialog_update) {
     }
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        binding.toolBar.setBackgroundColor(primaryColor)
         binding.toolBar.title = arguments?.getString("newVersion")
         val updateBody = arguments?.getString("updateBody")
         if (updateBody == null) {

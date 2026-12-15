@@ -5,15 +5,12 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content">
 
-    <TextView
+    <TextView style="@style/WindowSectionTitle"
         android:id="@+id/tv_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:padding="18dp"
         android:text="@string/add_to_bookshelf"
-        android:textColor="@color/primaryText"
-        android:textSize="16sp"
-        android:textStyle="bold"
         app:layout_constraintTop_toTopOf="parent" />
 
     <androidx.constraintlayout.widget.ConstraintLayout
@@ -91,6 +88,9 @@
 
     <io.wanjuan.app.ui.widget.text.AccentTextView
         android:id="@+id/tv_ok"
+        android:layout_marginTop="8dp"
+        android:layout_marginBottom="12dp"
+        android:layout_marginEnd="12dp"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:padding="16dp"
@@ -102,6 +102,9 @@
 
     <TextView
         android:id="@+id/tv_cancel"
+        android:layout_marginTop="8dp"
+        android:layout_marginBottom="12dp"
+        android:layout_marginEnd="12dp"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:padding="16dp"
@@ -113,6 +116,9 @@
 
     <io.wanjuan.app.ui.widget.text.AccentTextView
         android:id="@+id/tv_read"
+        android:layout_marginTop="8dp"
+        android:layout_marginBottom="12dp"
+        android:layout_marginEnd="12dp"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:padding="16dp"
