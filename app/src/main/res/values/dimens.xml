@@ -13,7 +13,6 @@
     <dimen name="fast_scroll_min_thumb_height">24dp</dimen>
 
     <dimen name="line_height">0.8dp</dimen>
-    <dimen name="shadow_height">10dp</dimen>
 
     <dimen name="bookshelf_grid_title_spacing">6dp</dimen>
     <dimen name="bookshelf_grid_title_size">12sp</dimen>
@@ -130,9 +129,6 @@
     <dimen name="manga_control_bar_radius">24dp</dimen>
     <dimen name="manga_control_bar_stroke_width">1dp</dimen>
     <dimen name="manga_control_bar_padding_horizontal">8dp</dimen>
-    <dimen name="manga_control_button_min_width">72dp</dimen>
-    <dimen name="manga_control_button_padding_horizontal">12dp</dimen>
-    <dimen name="manga_control_button_text_size">13sp</dimen>
     <dimen name="manga_control_seek_height">28dp</dimen>
     <dimen name="manga_control_seek_margin_horizontal">8dp</dimen>
 </resources>

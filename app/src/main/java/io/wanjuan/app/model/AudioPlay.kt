@@ -45,11 +45,8 @@ object AudioPlay : CoroutineScope by MainScope() {
     /**
      * 播放模式枚举
      */
-    enum class PlayMode(val iconRes: Int) {
-        LIST_END_STOP(R.drawable.ic_play_mode_list_end_stop),
-        SINGLE_LOOP(R.drawable.ic_play_mode_single_loop),
-        RANDOM(R.drawable.ic_play_mode_random),
-        LIST_LOOP(R.drawable.ic_play_mode_list_loop);
+    enum class PlayMode {
+        LIST_END_STOP, SINGLE_LOOP, RANDOM, LIST_LOOP;
 
         fun next(): PlayMode {
             return when (this) {

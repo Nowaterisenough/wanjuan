@@ -2,65 +2,22 @@ package io.wanjuan.app.lib.prefs
 
 import android.app.Dialog
 import android.os.Bundle
-import android.view.Gravity
-import android.view.WindowManager
-import androidx.appcompat.app.AlertDialog
+import androidx.core.os.bundleOf
 import androidx.preference.EditTextPreferenceDialogFragmentCompat
-import androidx.preference.PreferenceDialogFragmentCompat
-import io.wanjuan.app.R
-import io.wanjuan.app.help.config.AppConfig
-import io.wanjuan.app.lib.theme.accentColor
-import io.wanjuan.app.lib.theme.dialogSurfaceBackground
-import io.wanjuan.app.utils.dpToPx
 
 class EditTextPreferenceDialog : EditTextPreferenceDialogFragmentCompat() {
 
     companion object {
-
-        fun newInstance(key: String): EditTextPreferenceDialog {
-            val fragment = EditTextPreferenceDialog()
-            val b = Bundle(1)
-            b.putString(PreferenceDialogFragmentCompat.ARG_KEY, key)
-            fragment.arguments = b
-            return fragment
+        fun newInstance(key: String) = EditTextPreferenceDialog().apply {
+            arguments = bundleOf(ARG_KEY to key)
         }
-
     }
 
-    override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
-        val dialog = super.onCreateDialog(savedInstanceState)
-        dialog.window?.setBackgroundDrawable(requireContext().dialogSurfaceBackground)
-        dialog.window?.decorView?.post {
-            (dialog as AlertDialog).run {
-                getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(accentColor)
-                getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(accentColor)
-                getButton(AlertDialog.BUTTON_NEUTRAL)?.setTextColor(accentColor)
-            }
-        }
-        return dialog
-    }
+    override fun onCreateDialog(savedInstanceState: Bundle?): Dialog =
+        super.onCreateDialog(savedInstanceState).applyPreferenceStyle()
 
     override fun onStart() {
         super.onStart()
-        if (AppConfig.isEInkMode) {
-            dialog?.window?.let {
-                it.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-                val attr = it.attributes
-                attr.dimAmount = 0.0f
-                attr.windowAnimations = 0
-                it.attributes = attr
-                it.setBackgroundDrawableResource(R.color.transparent)
-                when (attr.gravity) {
-                    Gravity.TOP -> it.decorView.setBackgroundResource(R.drawable.bg_eink_border_bottom)
-                    Gravity.BOTTOM -> it.decorView.setBackgroundResource(R.drawable.bg_eink_border_top)
-                    else -> {
-                        val padding = 2.dpToPx();
-                        it.decorView.setPadding(padding, padding, padding, padding)
-                        it.decorView.setBackgroundResource(R.drawable.bg_eink_border_dialog)
-                    }
-                }
-            }
-        }
+        dialog?.applyEInkStyle()
     }
-
 }
