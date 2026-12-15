@@ -1,6 +1,5 @@
 package io.wanjuan.app.ui.file
 
-import android.annotation.SuppressLint
 import android.content.DialogInterface
 import android.content.Intent
 import android.net.Uri
@@ -22,7 +21,6 @@ import io.wanjuan.app.base.adapter.RecyclerAdapter
 import io.wanjuan.app.databinding.DialogEditTextBinding
 import io.wanjuan.app.databinding.DialogFileChooserBinding
 import io.wanjuan.app.databinding.ItemFilePickerBinding
-import io.wanjuan.app.databinding.ItemPathPickerBinding
 import io.wanjuan.app.help.config.AppConfig
 import io.wanjuan.app.lib.dialogs.alert
 import io.wanjuan.app.lib.theme.getPrimaryDisabledTextColor
@@ -70,7 +68,13 @@ class FilePickerDialog : BaseDialogFragment(R.layout.dialog_file_chooser),
     private val binding by viewBinding(DialogFileChooserBinding::bind)
     private val viewModel by viewModels<FilePickerViewModel>()
     private val dirParent = ".."
-    private val pathAdapter by lazy { PathAdapter() }
+    private val pathAdapter by lazy {
+        DirectoryPathAdapter(requireContext()) { depth ->
+            viewModel.subDocs = viewModel.subDocs.take(depth).toMutableList()
+            viewModel.upFiles(viewModel.lastDir)
+            viewModel.subDocs
+        }
+    }
     private val fileAdapter by lazy { FileAdapter() }
 
     override fun onStart() {
@@ -159,51 +163,6 @@ class FilePickerDialog : BaseDialogFragment(R.layout.dialog_file_chooser),
     override fun onDismiss(dialog: DialogInterface) {
         super.onDismiss(dialog)
         activity?.finish()
-    }
-
-    @SuppressLint("SetTextI18n")
-    inner class PathAdapter :
-        RecyclerAdapter<File, ItemPathPickerBinding>(requireContext()) {
-
-        private val arrowIcon = ConvertUtils.toDrawable(FilePickerIcon.getArrow())
-
-        init {
-            addHeaderView {
-                ItemPathPickerBinding.inflate(inflater, it, false).apply {
-                    textView.text = "root"
-                    imageView.setImageDrawable(arrowIcon)
-                    root.setOnClickListener {
-                        viewModel.subDocs.clear()
-                        setItems(viewModel.subDocs)
-                        viewModel.upFiles(viewModel.rootDoc)
-                    }
-                }
-            }
-        }
-
-        override fun getViewBinding(parent: ViewGroup): ItemPathPickerBinding {
-            return ItemPathPickerBinding.inflate(inflater, parent, false).apply {
-                imageView.setImageDrawable(arrowIcon)
-            }
-        }
-
-        override fun registerListener(holder: ItemViewHolder, binding: ItemPathPickerBinding) {
-            binding.root.setOnClickListener {
-                viewModel.subDocs = viewModel.subDocs.subList(0, holder.layoutPosition)
-                setItems(viewModel.subDocs)
-                viewModel.upFiles(viewModel.subDocs.lastOrNull())
-            }
-        }
-
-        override fun convert(
-            holder: ItemViewHolder,
-            binding: ItemPathPickerBinding,
-            item: File,
-            payloads: MutableList<Any>
-        ) {
-            binding.textView.text = item.name
-        }
-
     }
 
     inner class FileAdapter : RecyclerAdapter<File, ItemFilePickerBinding>(requireContext()) {
