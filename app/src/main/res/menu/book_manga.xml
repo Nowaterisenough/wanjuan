@@ -58,17 +58,8 @@
         app:showAsAction="never" />
 
     <item
-        android:id="@+id/menu_enable_auto_page"
-        android:checkable="true"
-        android:checked="false"
-        android:title="@string/enable_auto_page_scroll"
-        app:showAsAction="never" />
-
-    <item
-        android:id="@+id/menu_enable_auto_scroll"
-        android:checkable="true"
-        android:checked="false"
-        android:title="@string/enable_auto_scroll"
+        android:id="@+id/menu_manga_read_mode"
+        android:title="@string/manga_read_mode"
         app:showAsAction="never" />
 
     <item
@@ -110,10 +101,8 @@
         app:showAsAction="never" />
 
     <item
-        android:id="@+id/menu_epaper_manga"
-        android:checkable="true"
-        android:checked="false"
-        android:title="@string/manga_epaper"
+        android:id="@+id/menu_manga_color_mode"
+        android:title="@string/manga_color_mode"
         app:showAsAction="never" />
 
     <item
@@ -121,12 +110,5 @@
         android:title="@string/manga_epaper_stting"
         android:visible="false"
         app:showAsAction="never" />
-
-    <item
-        android:id="@+id/menu_gray_manga"
-        android:checkable="true"
-        android:checked="false"
-        android:title="@string/enable_manga_gray"
-        app:showAsAction="never"/>
 
 </menu>

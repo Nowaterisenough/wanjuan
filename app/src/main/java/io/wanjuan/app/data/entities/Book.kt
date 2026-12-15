@@ -479,7 +479,8 @@ data class Book(
         var mangaAutoPageSpeed: Int? = null,
         var mangaPageAnim: Int? = null,
         var mangaDoubleColumn: Boolean? = null,
-        var readerAppearance: String? = null
+        var readerAppearance: String? = null,
+        var mangaScrollSpeed: Int? = null
     ) : Parcelable
 
     class Converters {

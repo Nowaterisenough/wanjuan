@@ -17,4 +17,17 @@
     <string name="search_original_text">搜索替换前的原文</string>
     <string name="expression_invalid">正则表达式无效</string>
     <string name="reader_search_failed">搜索失败，请重试</string>
+    <string name="manga_read_mode">自动阅读</string>
+    <string name="manga_tap_mode">按页翻动</string>
+    <string name="manga_continuous_mode">连续滚动</string>
+    <string name="manga_off_mode">关闭</string>
+    <string name="manga_read_mode_value">自动阅读 · %1$s</string>
+    <string name="manga_page_delay">每页停留秒数</string>
+    <string name="manga_page_delay_value">翻页间隔 · %1$d 秒</string>
+    <string name="manga_scroll_rate">滚动速度</string>
+    <string name="manga_scroll_rate_value">滚动速度 · %1$d</string>
+    <string name="manga_color_mode">显示模式</string>
+    <string name="manga_color_normal">原色</string>
+    <string name="manga_color_grey">灰度</string>
+    <string name="manga_color_mode_value">显示模式 · %1$s</string>
 </resources>

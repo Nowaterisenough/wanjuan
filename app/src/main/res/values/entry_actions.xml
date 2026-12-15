@@ -17,4 +17,17 @@
     <string name="search_original_text">Search before replacements</string>
     <string name="expression_invalid">Invalid regular expression</string>
     <string name="reader_search_failed">Search failed. Try again.</string>
+    <string name="manga_read_mode">Auto reading</string>
+    <string name="manga_tap_mode">Page by page</string>
+    <string name="manga_continuous_mode">Continuous scrolling</string>
+    <string name="manga_off_mode">Off</string>
+    <string name="manga_read_mode_value">Auto reading · %1$s</string>
+    <string name="manga_page_delay">Seconds per page</string>
+    <string name="manga_page_delay_value">Page interval · %1$d s</string>
+    <string name="manga_scroll_rate">Scroll speed</string>
+    <string name="manga_scroll_rate_value">Scroll speed · %1$d</string>
+    <string name="manga_color_mode">Display mode</string>
+    <string name="manga_color_normal">Original</string>
+    <string name="manga_color_grey">Grayscale</string>
+    <string name="manga_color_mode_value">Display mode · %1$s</string>
 </resources>
