@@ -605,7 +605,7 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
             button.imageTintList = null
             sideNavigationTextMap()[itemId]?.apply {
                 text = title
-                setTextColor(if (button.isSelected) WindowStyle.accent(context) else ContextCompat.getColor(context, R.color.primaryText))
+                setTextColor(if (button.isSelected) WindowStyle.selectionContent(context) else ContextCompat.getColor(context, R.color.primaryText))
             }
             sideNavigationRowMap()[itemId]?.background = sideNavigationSelection(button.isSelected, 4, 5)
         }
@@ -638,7 +638,7 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
             textSize = 15f
             setTextColor(
                 if (selected) {
-                    WindowStyle.accent(this@MainActivity)
+                    WindowStyle.selectionContent(this@MainActivity)
                 } else {
                     ContextCompat.getColor(this@MainActivity, R.color.secondaryText)
                 }
@@ -1051,7 +1051,7 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
         if (!AppConfig.isEInkMode) {
             val surface = ContextCompat.getColor(this@MainActivity, R.color.background_card)
             val ink = ContextCompat.getColor(this@MainActivity, R.color.primaryText)
-            val active = WindowStyle.accent(this@MainActivity)
+            val active = WindowStyle.selectionContent(this@MainActivity)
             val normal = androidx.core.graphics.ColorUtils.blendARGB(surface, ink, .72f)
             val colors = ColorStateList(
                 arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf(android.R.attr.state_selected), intArrayOf()),

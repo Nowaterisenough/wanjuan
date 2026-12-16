@@ -2,6 +2,7 @@ package io.wanjuan.app.ui.source
 
 import io.wanjuan.app.data.entities.ReplaceRule
 import android.content.Context
+import android.graphics.Color
 import android.os.Bundle
 import android.util.AttributeSet
 import android.view.Gravity
@@ -15,10 +16,11 @@ import io.wanjuan.app.constant.AppPattern
 import io.wanjuan.app.data.entities.BookSourcePart
 import io.wanjuan.app.data.entities.RssSource
 import io.wanjuan.app.lib.theme.UiCorner
-import io.wanjuan.app.lib.theme.accentColor
+import io.wanjuan.app.lib.theme.WindowStyle
 import io.wanjuan.app.lib.theme.primaryTextColor
 import io.wanjuan.app.ui.widget.ModernActionPopup
 import io.wanjuan.app.utils.dpToPx
+import io.wanjuan.app.utils.getCompatColor
 
 internal enum class SourceStatus(@StringRes val label: Int) {
     ALL(R.string.settings_reset_filter),
@@ -72,10 +74,6 @@ class SourceFilterBar(context: Context, attrs: AttributeSet?) : LinearLayout(con
         it.isSingleLine = true
         it.ellipsize = android.text.TextUtils.TruncateAt.END
         it.setPadding(6.dpToPx(), 0, 6.dpToPx(), 0)
-        it.background = UiCorner.actionSelector(
-            android.graphics.Color.TRANSPARENT, io.wanjuan.app.utils.ColorUtils.adjustAlpha(context.accentColor, .12f),
-            UiCorner.actionRadius(context)
-        )
         addView(it, LayoutParams(0, 48.dpToPx(), weight))
     }
 
@@ -143,10 +141,24 @@ class SourceFilterBar(context: Context, attrs: AttributeSet?) : LinearLayout(con
     private fun render() {
         statusButton.text = context.getString(selection.status.label) + " ▾"
         groupButton.text = (selection.group ?: context.getString(R.string.settings_reset_group)) + " ▾"
-        statusButton.setTextColor(if (selection.status == SourceStatus.ALL) context.primaryTextColor else context.accentColor)
-        groupButton.setTextColor(if (selection.group == null) context.primaryTextColor else context.accentColor)
+        statusButton.styleFilter(selection.status != SourceStatus.ALL)
+        groupButton.styleFilter(selection.group != null)
         addButton.text = "＋ " + context.getString(R.string.settings_import_source)
-        addButton.setTextColor(context.accentColor)
+        addButton.styleFilter(false)
+        addButton.setTextColor(WindowStyle.accent(context))
+    }
+
+    private fun TextView.styleFilter(active: Boolean) {
+        isSelected = active
+        val radius = UiCorner.actionRadius(context)
+        if (active) {
+            val fill = WindowStyle.selectionFill(context)
+            background = WindowStyle.filledBackground(fill, radius)
+            setTextColor(WindowStyle.onFill(fill))
+        } else {
+            background = UiCorner.actionSelector(Color.TRANSPARENT, context.getCompatColor(R.color.background_menu), radius)
+            setTextColor(context.primaryTextColor)
+        }
     }
 
     override fun onDetachedFromWindow() {

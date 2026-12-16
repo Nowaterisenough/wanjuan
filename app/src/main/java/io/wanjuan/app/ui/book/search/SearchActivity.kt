@@ -44,6 +44,7 @@ import io.wanjuan.app.lib.dialogs.alert
 import io.wanjuan.app.lib.dialogs.selector
 import io.wanjuan.app.lib.theme.Selector
 import io.wanjuan.app.lib.theme.UiCorner
+import io.wanjuan.app.lib.theme.WindowStyle
 import io.wanjuan.app.lib.theme.accentColor
 import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.lib.theme.primaryTextColor
@@ -215,7 +216,7 @@ class SearchActivity : VMBaseActivity<ActivityBookSearchBinding, SearchViewModel
         )
         binding.tvSearchSourceStatusExpand.background = UiCorner.actionSelector(
             Color.TRANSPARENT,
-            ColorUtils.adjustAlpha(accentColor, 0.16f),
+            ContextCompat.getColor(this, R.color.background_menu),
             UiCorner.searchRadius(12f)
         )
         binding.tvSearchSourceStatusTitle.setTextColor(primaryTextColor)
@@ -531,13 +532,7 @@ class SearchActivity : VMBaseActivity<ActivityBookSearchBinding, SearchViewModel
     }
 
     private fun createSearchSourceStatusChip(status: SearchSourceStatus, overflowCount: Int? = null): TextView {
-        val chipColor = if (overflowCount != null) {
-            accentColor
-        } else {
-            searchSourceStatusColor(status.state)
-        }
-        val defaultAlpha = if (status.state == SearchSourceState.PENDING && overflowCount == null) 0.07f else 0.16f
-        val pressedAlpha = if (status.state == SearchSourceState.PENDING && overflowCount == null) 0.11f else 0.24f
+        val actionable = overflowCount != null || status.state == SearchSourceState.FOUND
         return TextView(this).apply {
             tag = overflowCount ?: status
             text = if (overflowCount != null) "+$overflowCount" else status.sourceName
@@ -552,13 +547,22 @@ class SearchActivity : VMBaseActivity<ActivityBookSearchBinding, SearchViewModel
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
             setPadding(10.dpToPx(), 0, 10.dpToPx(), 0)
-            setTextColor(chipColor)
             textSize = 13f
-            background = UiCorner.actionSelector(
-                ColorUtils.adjustAlpha(chipColor, defaultAlpha),
-                ColorUtils.adjustAlpha(chipColor, pressedAlpha),
-                UiCorner.searchRadius(8f)
-            )
+            val radius = UiCorner.searchRadius(8f)
+            if (actionable) {
+                val fill = WindowStyle.selectionFill(context)
+                setTextColor(WindowStyle.onFill(fill))
+                background = WindowStyle.filledBackground(fill, radius)
+            } else {
+                val chipColor = searchSourceStatusColor(status.state)
+                val pending = status.state == SearchSourceState.PENDING
+                setTextColor(chipColor)
+                background = UiCorner.actionSelector(
+                    ColorUtils.adjustAlpha(chipColor, if (pending) 0.07f else 0.16f),
+                    ColorUtils.adjustAlpha(chipColor, if (pending) 0.11f else 0.24f),
+                    radius
+                )
+            }
             layoutParams = FlexboxLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 30.dpToPx()

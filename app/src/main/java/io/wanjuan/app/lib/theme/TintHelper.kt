@@ -345,11 +345,8 @@ object TintHelper {
         compatSwitch: Boolean,
         useDarker: Boolean
     ): Drawable? {
-        var tint1 = tint
-        if (useDarker) {
-            tint1 = ColorUtils.shiftColor(tint1, 1.1f)
-        }
-        tint1 = ColorUtils.adjustAlpha(tint1, if (compatSwitch && !thumb) 0.5f else 1.0f)
+        val fill = ColorUtils.stripAlpha(tint)
+        val checked = if (thumb) WindowStyle.onFill(fill) else fill
         val disabled: Int
         var normal: Int
         if (thumb) {
@@ -388,7 +385,7 @@ object TintHelper {
                 intArrayOf(android.R.attr.state_enabled, android.R.attr.state_activated),
                 intArrayOf(android.R.attr.state_enabled, android.R.attr.state_checked)
             ),
-            intArrayOf(disabled, normal, tint1, tint1)
+            intArrayOf(disabled, normal, checked, checked)
         )
         return createTintedDrawable(from, sl)
     }

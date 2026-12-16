@@ -20,7 +20,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.DrawableCompat
 import io.wanjuan.app.R
 import io.wanjuan.app.constant.PreferKey
-import io.wanjuan.app.lib.theme.ThemeStore
+import io.wanjuan.app.lib.theme.WindowStyle
 import io.wanjuan.app.lib.theme.bottomBackground
 import io.wanjuan.app.lib.theme.getSecondaryTextColor
 import io.wanjuan.app.utils.ColorUtils
@@ -368,7 +368,7 @@ object NavigationBarIconConfig {
 
     private fun createMenuDrawable(context: Context, entry: Entry, item: NavItem): Drawable {
         val defaultColor = defaultIconColor(context)
-        val selectedColor = ThemeStore.accentColor(context)
+        val selectedColor = WindowStyle.selectionContent(context)
         val normal = loadDrawable(context, iconPath(entry, item.key, STATE_NORMAL))
             ?: defaultDrawable(context, item.defaultIconRes, defaultColor)
         val selected = loadDrawable(context, iconPath(entry, item.key, STATE_NORMAL))

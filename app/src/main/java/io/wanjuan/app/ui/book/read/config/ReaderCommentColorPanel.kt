@@ -182,7 +182,7 @@ class ReaderCommentColorPanel(
             if (action == EditorInfo.IME_ACTION_DONE) { applyInput(); true } else false
         }
         custom.addView(input, LayoutParams(0, dp(Ui.CONTROL_NORMAL), 1f))
-        custom.addView(label(context.getString(R.string.add), color = colors.accentTextColor).apply {
+        custom.addView(label(context.getString(R.string.add), color = colors.selectedTextColor).apply {
             gravity = Gravity.CENTER
             isFocusable = true
             background = Ui.rounded(context, colors.panelStrong)
@@ -197,11 +197,12 @@ class ReaderCommentColorPanel(
         }, LayoutParams(dp(56), dp(Ui.CONTROL_NORMAL)).apply { marginStart = dp(Ui.GAP) })
         block(custom, Ui.CONTROL_NORMAL)
 
-        block(label(context.getString(R.string.theme_color_follow_source), color = colors.accentTextColor).apply {
+        block(label(context.getString(R.string.theme_color_follow_source)).apply {
             gravity = Gravity.CENTER
             isSelected = value == null
             isFocusable = true
-            background = Ui.rounded(context, colors.panelStrong, stroke = if (value == null) colors.accentColor else Color.TRANSPARENT)
+            setTextColor(if (isSelected) colors.selectedTextColor else colors.textColor)
+            background = Ui.rounded(context, if (isSelected) colors.panelStrong else colors.panel)
             setOnClickListener { save(null) }
         }, Ui.CONTROL_NORMAL)
         block(label(context.getString(R.string.theme_comment_indicator_description), Ui.TEXT_CAPTION, colors.secondaryTextColor).apply {

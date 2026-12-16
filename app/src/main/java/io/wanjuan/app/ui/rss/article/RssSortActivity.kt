@@ -5,9 +5,6 @@ package io.wanjuan.app.ui.rss.article
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
-import android.graphics.drawable.Drawable
-import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.StateListDrawable
 import android.os.Bundle
 import android.view.Gravity
 import android.view.Menu
@@ -29,10 +26,12 @@ import io.wanjuan.app.R
 import io.wanjuan.app.base.VMBaseActivity
 import io.wanjuan.app.databinding.ActivityRssArtivlesBinding
 import io.wanjuan.app.help.source.sortUrls
-import io.wanjuan.app.lib.theme.accentColor
+import io.wanjuan.app.lib.theme.UiCorner
+import io.wanjuan.app.lib.theme.WindowStyle
 import io.wanjuan.app.ui.login.SourceLoginActivity
 import io.wanjuan.app.ui.rss.source.edit.RssSourceEditActivity
 import io.wanjuan.app.ui.widget.dialog.VariableDialog
+import io.wanjuan.app.ui.widget.segmentSelection
 import io.wanjuan.app.utils.*
 import io.wanjuan.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers
@@ -126,10 +125,8 @@ class RssSortActivity : VMBaseActivity<ActivityRssArtivlesBinding, RssSortViewMo
             text = title
             gravity = Gravity.CENTER
             textSize = 14f
-            background = createTabBackground(accentColor, context)
             setPadding(12.dpToPx(), 6.dpToPx(), 12.dpToPx(), 6.dpToPx())
             tag = position
-            setTextColor(context.getCompatColor( R.color.primaryText))
             // 宽度自适应内容
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -138,31 +135,8 @@ class RssSortActivity : VMBaseActivity<ActivityRssArtivlesBinding, RssSortViewMo
                 marginEnd = 6.dpToPx()
             }
             setOnClickListener {
-                setTextColor(context.getCompatColor(R.color.secondaryText)) //点击变色
                 binding.viewPager.currentItem = position
-                updateTabSelection(position)
             }
-        }
-    }
-
-    private fun createTabBackground(accentColor: Int, context: Context): Drawable {
-        val radius = 16f.dpToPx()
-        val strokeWidth = 1f.dpToPx()
-
-        val selectedDrawable = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = radius
-            setStroke(strokeWidth.toInt(), accentColor)
-        }
-
-        val defaultDrawable = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = radius
-        }
-
-        return StateListDrawable().apply {
-            addState(intArrayOf(android.R.attr.state_selected), selectedDrawable)
-            addState(intArrayOf(), defaultDrawable)
         }
     }
 
@@ -170,11 +144,10 @@ class RssSortActivity : VMBaseActivity<ActivityRssArtivlesBinding, RssSortViewMo
     private fun updateTabSelection(position: Int) {
         if (!isDestroyed && !isFinishing) {
             tabRows.forEachIndexed { rowIndex, row ->
-                for (i in 0 until row.childCount) {
-                    val tabIndex = rowIndex * maxTagsPerRow + i
-                    val tabView = row.getChildAt(i) as? TextView
-                    tabView?.isSelected = tabIndex == position
-                }
+                val index = position - rowIndex * maxTagsPerRow
+                val fill = WindowStyle.selectionFill(this)
+                row.segmentSelection.bind(row, index.takeIf { it in 0 until row.childCount } ?: -1,
+                    null, UiCorner.opaqueRounded(fill, 16f.dpToPx()), WindowStyle.onFill(fill), getCompatColor(R.color.primaryText))
             }
             // 确保选中标签在视图内
             ensureTabVisible(position)

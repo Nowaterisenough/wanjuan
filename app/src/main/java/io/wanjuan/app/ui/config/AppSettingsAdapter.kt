@@ -14,7 +14,6 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.PreferenceViewHolder
 import androidx.recyclerview.widget.GridLayoutManager
 import io.wanjuan.app.R
-import io.wanjuan.app.help.config.AppConfig
 import io.wanjuan.app.lib.prefs.Preference as AppPreference
 import io.wanjuan.app.lib.prefs.PreferenceItemStyle
 import io.wanjuan.app.lib.prefs.SwitchPreference
@@ -27,9 +26,8 @@ import io.wanjuan.app.lib.theme.secondaryTextColor
 internal class AppSettingsAdapter(screen: PreferenceScreen, private val home: Boolean = false) : PreferenceGroupAdapter(screen.apply { prepareSettingsLayout() }) {
     private val context = screen.context
     private val ink = context.primaryTextColor
-    private val accent = WindowStyle.accent(context)
     private val iconTint = ColorUtils.setAlphaComponent(ink, 184)
-    private val shortcutSurface = ColorUtils.setAlphaComponent(accent, if (AppConfig.isNightTheme) 46 else 24)
+    private val shortcutSurface = WindowStyle.selectionFill(context)
 
     fun spans(columns: Int) = object : GridLayoutManager.SpanSizeLookup() {
         override fun getSpanSize(position: Int): Int =
@@ -44,7 +42,7 @@ internal class AppSettingsAdapter(screen: PreferenceScreen, private val home: Bo
         when (option.layoutResource) {
             R.layout.item_settings_shortcut -> {
                 val icon = holder.findViewById(android.R.id.icon) as ImageView
-                icon.setColorFilter(accent)
+                icon.setColorFilter(WindowStyle.onFill(shortcutSurface))
                 icon.background = UiCorner.opaqueRounded(shortcutSurface, UiCorner.scaledDp(13f))
             }
             R.layout.item_settings_option -> bindOption(holder, option)
@@ -85,11 +83,8 @@ internal class AppSettingsAdapter(screen: PreferenceScreen, private val home: Bo
         holder.findViewById(R.id.option_arrow)?.isVisible =
             option.isSelectable && option !is SwitchPreference && option.key != "exit"
         (holder.findViewById(R.id.text_view) as? TextView)?.apply {
-            background = null
             maxWidth = resources.displayMetrics.widthPixels / 3
             textSize = 13f
-            setTextColor(context.secondaryTextColor)
-            setPadding(0, 0, 0, 0)
         }
     }
 }

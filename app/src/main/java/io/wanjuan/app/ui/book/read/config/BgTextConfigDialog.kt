@@ -166,7 +166,7 @@ class BgTextConfigDialog : BaseDialogFragment(R.layout.dialog_read_bg_text) {
                 override fun getView(position: Int, convertView: View?, parent: ViewGroup): View =
                     super.getView(position, convertView, parent).apply {
                         if (this is android.widget.TextView) {
-                            setTextColor(primaryTextColor)
+                            setTextColor(palette.selectedTextColor)
                             minHeight = ReaderUiStyle.dp(context, ReaderUiStyle.CONTROL_NORMAL)
                             val inset = ReaderUiStyle.dp(context, ReaderUiStyle.GAP)
                             setPadding(inset, 0, inset, 0)

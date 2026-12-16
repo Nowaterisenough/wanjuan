@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.view.KeyEvent
 import android.view.View
 import android.widget.EditText
+import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.click
@@ -21,6 +22,7 @@ import io.wanjuan.app.constant.PreferKey
 import io.wanjuan.app.ui.book.read.config.PageKeyDialog
 import io.wanjuan.app.ui.book.toc.rule.TxtTocRuleActivity
 import io.wanjuan.app.ui.widget.SourceSelectDialog
+import io.wanjuan.app.ui.widget.text.AccentBgTextView
 import io.wanjuan.app.utils.getPrefString
 import java.io.File
 import org.junit.Assert.*
@@ -78,7 +80,13 @@ class TestReaderInteractions {
                 ) { selected = it }
             }
             val search = onView(withId(androidx.appcompat.R.id.search_src_text)).inRoot(isDialog())
-            onView(withText("示例书源 36")).inRoot(isDialog()).check(matches(isDisplayed()))
+            for (label in listOf("示例书源 36", "分组 36")) {
+                onView(withText(label)).inRoot(isDialog()).check(matches(isDisplayed()))
+                    .check { view, _ ->
+                        val reference = AccentBgTextView(view.context)
+                        assertEquals(reference.currentTextColor, (view as TextView).currentTextColor)
+                    }
+            }
             screenshot("source-list")
             search.perform(replaceText("nonexistent"), closeSoftKeyboard())
             onView(withText(R.string.pick_empty)).inRoot(isDialog()).check(matches(isDisplayed()))

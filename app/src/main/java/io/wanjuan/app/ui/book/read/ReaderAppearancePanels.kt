@@ -183,21 +183,26 @@ internal fun ReadMenuWorkbench.buildFonts(body: LinearLayout) {
         val selected = ReadBookConfig.textFont == path && (path.isNotBlank() || ReadBookConfig.systemTypeface == 0)
         val line = row().apply {
             setPadding(dp(11), dp(6), dp(6), dp(6))
+            isSelected = selected
             background = rounded(if (selected) palette.selected else palette.well, Ui.RADIUS_CONTROL, if (selected) accent else Color.TRANSPARENT)
         }
+        val descriptionColor = if (selected) palette.selectedText else palette.secondary
         val sample = column().apply { setOnClickListener { selectReaderFont(path) } }
-        val title = text(name, Ui.TEXT_BODY).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+        val title = text(name, Ui.TEXT_BODY, if (selected) palette.selectedText else palette.text).apply {
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }
         sample.addView(title, LayoutParams(-1, dp(24)))
-        sample.addView(text(detail, Ui.TEXT_CAPTION, palette.secondary), LayoutParams(-1, dp(20)))
+        sample.addView(text(detail, Ui.TEXT_CAPTION, descriptionColor), LayoutParams(-1, dp(20)))
         line.addView(sample, LayoutParams(0, -2, 1f))
         if (managingFonts && path.isNotBlank()) {
-            line.addView(text("移出", Ui.TEXT_CAPTION, palette.secondary).apply { gravity = Gravity.CENTER; setOnClickListener {
+            line.addView(text("移出", Ui.TEXT_CAPTION, descriptionColor).apply { gravity = Gravity.CENTER; setOnClickListener {
                 confirm("移出字体列表？", if (selected) "当前阅读将恢复系统默认字体；其他书籍及已存主题仍可使用这个字体。" else "其他书籍及已存主题仍可使用这个字体，可以通过恢复列表再次显示。") {
                     ReaderFontLibrary.hide(context, path)
                     if (selected) selectReaderFont("") else refresh()
                 }
             } }, LayoutParams(dp(Ui.CONTROL_NORMAL), dp(Ui.CONTROL_NORMAL)))
-        } else line.addView(icon(R.drawable.ic_lucide_check, "选择$name", palette.accentText) { selectReaderFont(path) }.apply {
+        } else line.addView(icon(R.drawable.ic_lucide_check, "选择$name", palette.selectedText) { selectReaderFont(path) }.apply {
             imageAlpha = if (selected) 255 else 0
         }, LayoutParams(dp(Ui.CONTROL_NORMAL), dp(Ui.CONTROL_NORMAL)))
         body.addView(line, LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
@@ -247,6 +252,7 @@ internal fun ReadMenuWorkbench.buildTurning(body: LinearLayout) {
             val selected = selectedMode == mode
             val card = column().apply {
                 gravity = Gravity.CENTER
+                isSelected = selected
                 background = rounded(if (selected) palette.selected else palette.well, Ui.RADIUS_CONTROL, if (selected) accent else palette.line)
                 setOnClickListener {
                     if (editBookTurn) {
@@ -263,7 +269,7 @@ internal fun ReadMenuWorkbench.buildTurning(body: LinearLayout) {
                 background = PageAnimPreviewDrawable(palette.surface, palette.secondary,
                     palette.text, accent, mode, selected, dp(1).toFloat(), dp(1).toFloat())
             }, LayoutParams(dp(Ui.CONTROL_LARGE), dp(30)).apply { topMargin = dp(4) })
-            card.addView(text(if (selected) "$name ✓" else name, Ui.TEXT_CAPTION, if (selected) palette.accentText else palette.text).apply { gravity = Gravity.CENTER }, LayoutParams(-1, dp(25)))
+            card.addView(previewLabel(name, selected), LayoutParams(-1, dp(25)))
             line.addView(card, LayoutParams(0, dp(58), 1f).apply { marginEnd = dp(8) })
         }
         body.addView(line, LayoutParams(-1, -2).apply { topMargin = dp(4) })

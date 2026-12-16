@@ -4,22 +4,18 @@ import android.app.Dialog
 import android.view.Gravity
 import android.view.WindowManager
 import androidx.appcompat.app.AlertDialog
-import androidx.core.view.forEach
 import io.wanjuan.app.R
 import io.wanjuan.app.help.config.AppConfig
 import io.wanjuan.app.lib.theme.WindowStyle
-import io.wanjuan.app.lib.theme.accentColor
 import io.wanjuan.app.lib.theme.dialogSurfaceBackground
-import io.wanjuan.app.utils.applyTint
 import io.wanjuan.app.utils.dpToPx
 
 internal fun Dialog.applyPreferenceStyle(): Dialog {
     window?.setBackgroundDrawable(context.dialogSurfaceBackground)
     if (this is AlertDialog) {
-        val accent = context.accentColor
         window?.decorView?.post {
             WindowStyle.alert(this)
-            listView?.forEach { it.applyTint(accent) }
+            WindowStyle.choiceRows(this)
         }
     }
     return this

@@ -1,6 +1,7 @@
 package io.wanjuan.app.ui.book.read
 
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.view.Gravity
@@ -168,12 +169,14 @@ internal class TouchAreaEditor(context: Context) : LinearLayout(context) {
             minHeight = height.dpToPx()
             setPadding(6.dpToPx(), 6.dpToPx(), 6.dpToPx(), 6.dpToPx())
             typeface = Typeface.create(context.uiTypeface(), if (active) Typeface.BOLD else Typeface.NORMAL)
-            setTextColor(if (active) palette.accentTextColor else palette.textColor)
+            val activated = intArrayOf(android.R.attr.state_activated)
+            val normalText = if (active) palette.selectedTextColor else palette.textColor
+            setTextColor(ColorStateList(arrayOf(activated, intArrayOf()), intArrayOf(palette.selectedTextColor, normalText)))
             val radius = UiCorner.actionRadius(context)
             background = android.graphics.drawable.StateListDrawable().apply {
-                addState(intArrayOf(android.R.attr.state_activated), UiCorner.opaqueRoundedStroke(
-                    palette.panelStrong, radius, 2.dpToPx(), palette.accentTextColor))
-                addState(intArrayOf(android.R.attr.state_pressed), UiCorner.opaqueRounded(palette.stroke, radius))
+                addState(activated, UiCorner.opaqueRoundedStroke(
+                    palette.panelStrong, radius, 2.dpToPx(), palette.textColor))
+                if (!active) addState(intArrayOf(android.R.attr.state_pressed), UiCorner.opaqueRounded(palette.stroke, radius))
                 val fill = when {
                     active -> palette.panelStrong
                     plain -> Color.TRANSPARENT

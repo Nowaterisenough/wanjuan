@@ -124,15 +124,13 @@ internal fun ReadMenuWorkbench.buildAloudDetails(body: LinearLayout) {
 }
 
 internal fun ReadMenuWorkbench.buildAuto(body: LinearLayout) {
-    val modeRow = row()
-    listOf(context.getString(R.string.auto_read_mode_timed) to ReadBookConfig.AUTO_READ_MODE_TIMED,
-        context.getString(R.string.auto_read_mode_scroll) to ReadBookConfig.AUTO_READ_MODE_SCROLL).forEach { (name, mode) ->
-        modeRow.addView(text(name, Ui.TEXT_BODY, if (ReadBookConfig.autoReadMode == mode) palette.accentText else palette.secondary).apply {
-            gravity = Gravity.CENTER; background = rounded(if (ReadBookConfig.autoReadMode == mode) palette.selected else palette.well)
-            setOnClickListener { ReadBookConfig.autoReadMode = mode; callbacks.updateAutoPageConfig(false); refresh() }
-        }, LayoutParams(0, dp(Ui.CONTROL_NORMAL), 1f).apply { marginEnd = dp(8) })
-    }
-    body.addView(modeRow)
+    val modes = listOf(ReadBookConfig.AUTO_READ_MODE_TIMED, ReadBookConfig.AUTO_READ_MODE_SCROLL)
+    val labels = listOf(context.getString(R.string.auto_read_mode_timed), context.getString(R.string.auto_read_mode_scroll))
+    body.addView(choiceBar(labels, modes.indexOf(ReadBookConfig.autoReadMode)) {
+        ReadBookConfig.autoReadMode = modes[it]
+        callbacks.updateAutoPageConfig(false)
+        refresh()
+    })
     section(body, if (ReadBookConfig.autoReadMode == ReadBookConfig.AUTO_READ_MODE_TIMED) "翻页间隔" else "滚动一屏用时")
     val speedLabel = if (ReadBookConfig.autoReadMode == ReadBookConfig.AUTO_READ_MODE_TIMED)
         R.string.auto_page_interval else R.string.auto_page_speed

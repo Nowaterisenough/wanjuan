@@ -27,6 +27,7 @@ object ReaderSheetStyle {
     ) {
         val accentTextColor: Int
             get() = accentColor
+        val selectedTextColor: Int = WindowStyle.onFill(panelStrong)
     }
 
     fun resolve(context: Context, baseColor: Int = context.bottomBackground): Palette {

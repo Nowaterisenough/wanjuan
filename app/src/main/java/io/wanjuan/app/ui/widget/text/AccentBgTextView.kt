@@ -1,14 +1,11 @@
 package io.wanjuan.app.ui.widget.text
 
 import android.content.Context
-import android.graphics.Color
 import android.util.AttributeSet
 import androidx.appcompat.widget.AppCompatTextView
 import io.wanjuan.app.R
-import io.wanjuan.app.lib.theme.Selector
-import io.wanjuan.app.lib.theme.ThemeStore
 import io.wanjuan.app.lib.theme.UiCorner
-import io.wanjuan.app.utils.ColorUtils
+import io.wanjuan.app.lib.theme.WindowStyle
 import io.wanjuan.app.utils.dpToPx
 import io.wanjuan.app.utils.getCompatColor
 
@@ -36,19 +33,9 @@ class AccentBgTextView @JvmOverloads constructor(
         val accentColor = if (isInEditMode) {
             context.getCompatColor(R.color.accent)
         } else {
-            ThemeStore.accentColor(context)
+            WindowStyle.selectionFill(context)
         }
-        background = Selector.shapeBuild()
-            .setCornerRadius(radius)
-            .setDefaultBgColor(accentColor)
-            .setPressedBgColor(ColorUtils.darkenColor(accentColor))
-            .create()
-        setTextColor(
-            if (ColorUtils.isColorLight(accentColor)) {
-                Color.BLACK
-            } else {
-                Color.WHITE
-            }
-        )
+        background = WindowStyle.filledBackground(accentColor, radius.toFloat())
+        setTextColor(WindowStyle.onFill(accentColor))
     }
 }

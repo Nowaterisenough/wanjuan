@@ -118,7 +118,7 @@ class ReaderChapterListPanel(
                 isFocusable = true
             }
             val title = label("")
-            val detail = label("正在阅读", Ui.TEXT_CAPTION)
+            val detail = label("正在阅读", Ui.TEXT_CAPTION).apply { setTextColor(colors.selectedTextColor) }
             root.addView(title)
             root.addView(detail, LayoutParams(-1, -2).apply { topMargin = dp(4) })
             return ChapterHolder(root, title, detail)
@@ -128,7 +128,7 @@ class ReaderChapterListPanel(
             val chapter = displayed[position]
             val selected = chapter.index == currentChapter
             holder.title.text = "${chapter.index + 1}  ${chapter.title}"
-            holder.title.setTextColor(if (selected) colors.accentTextColor else colors.textColor)
+            holder.title.setTextColor(if (selected) colors.selectedTextColor else colors.textColor)
             holder.detail.isVisible = selected
             holder.root.background = if (selected) Ui.rounded(context, colors.panelStrong) else null
             holder.root.setOnClickListener { if (!chapter.isVolume) select(chapter) }

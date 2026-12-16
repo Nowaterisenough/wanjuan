@@ -6,11 +6,13 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import android.widget.ImageView
-import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
 import io.wanjuan.app.R
 import io.wanjuan.app.data.entities.BookChapter
-import io.wanjuan.app.lib.theme.ThemeStore.Companion.accentColor
+import io.wanjuan.app.lib.theme.UiCorner
+import io.wanjuan.app.lib.theme.WindowStyle
+import io.wanjuan.app.lib.theme.accentColor
+import io.wanjuan.app.lib.theme.primaryTextColor
 import io.wanjuan.app.utils.gone
 import io.wanjuan.app.utils.visible
 
@@ -69,13 +71,13 @@ class ChapterAdapter(
         fun bind(chapter: BookChapter, isSelected: Boolean) {
             tvChapterName.text = chapter.title
             tvChapterName.textSize = if (isVolume) 12f else if (isSelected) 14.5f else 13.5f
-            if (isSelected) {
-                tvChapterName.setTextColor(accentColor)
-            } else {
-                tvChapterName.setTextColor(ContextCompat.getColor(itemView.context,R.color.primaryText))
-            }
+            val context = itemView.context
+            val fill = WindowStyle.selectionFill(context)
+            itemView.isSelected = isSelected
+            itemView.background = if (isSelected) WindowStyle.filledBackground(fill, UiCorner.actionRadius(context)) else null
+            tvChapterName.setTextColor(if (isSelected) WindowStyle.onFill(fill) else context.primaryTextColor)
             if (!isVolume && isCached(chapter)) {
-                ivCacheStatus?.setColorFilter(accentColor)
+                ivCacheStatus?.setColorFilter(if (isSelected) WindowStyle.onFill(fill) else context.accentColor)
                 ivCacheStatus?.visible()
             } else {
                 ivCacheStatus?.gone()

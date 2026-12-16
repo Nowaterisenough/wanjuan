@@ -23,6 +23,7 @@ import io.wanjuan.app.constant.PreferKey
 import io.wanjuan.app.databinding.PopupActionMenuBinding
 import io.wanjuan.app.help.config.AppConfig
 import io.wanjuan.app.lib.theme.UiCorner
+import io.wanjuan.app.lib.theme.WindowStyle
 import io.wanjuan.app.lib.theme.uiTypeface
 import io.wanjuan.app.ui.book.read.config.ReaderSheetStyle
 import io.wanjuan.app.ui.book.read.config.ReaderUiStyle
@@ -87,13 +88,13 @@ class TextActionMenu(private val context: Context, private val callBack: CallBac
                 textSize = 14f
                 typeface = context.uiTypeface()
                 gravity = Gravity.CENTER
-                setTextColor(if (accent) palette.accentTextColor else palette.textColor)
+                setTextColor(if (accent) palette.selectedTextColor else palette.textColor)
                 setPadding(9.dpToPx(), 4.dpToPx(), 9.dpToPx(), 4.dpToPx())
                 minWidth = 44.dpToPx()
                 minHeight = 42.dpToPx()
                 isFocusable = true
-                background = UiCorner.actionSelector(if (accent) palette.panelStrong else Color.TRANSPARENT,
-                    palette.panel, radius)
+                background = if (accent) WindowStyle.filledBackground(palette.panelStrong, radius)
+                    else UiCorner.actionSelector(Color.TRANSPARENT, palette.panel, radius)
                 setOnClickListener { click() }
             }
             binding.actions.addView(button, FlexboxLayout.LayoutParams(-2, -2))

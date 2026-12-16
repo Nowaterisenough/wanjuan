@@ -18,9 +18,8 @@ import androidx.annotation.MenuRes
 import androidx.core.content.ContextCompat
 import io.wanjuan.app.R
 import io.wanjuan.app.lib.theme.UiCorner
-import io.wanjuan.app.lib.theme.accentColor
+import io.wanjuan.app.lib.theme.WindowStyle
 import io.wanjuan.app.lib.theme.secondaryTextColor
-import io.wanjuan.app.utils.ColorUtils
 import io.wanjuan.app.utils.dpToPx
 
 object ModernActionPopup {
@@ -131,22 +130,22 @@ object ModernActionPopup {
         textColor: Int,
         dismiss: () -> Unit
     ): TextView {
-        val selectedHoverColor = ColorUtils.adjustAlpha(context.accentColor, 0.18f)
+        val radius = UiCorner.actionRadius(context)
         return TextView(context).apply {
             text = action.title
             gravity = Gravity.CENTER_VERTICAL
             minWidth = 132.dpToPx()
             minHeight = 42.dpToPx()
             isSelected = action.checked
-            setTextColor(textColor)
+            setTextColor(if (action.checked) WindowStyle.selectionContent(context) else textColor)
             textSize = 14f
             includeFontPadding = false
             setPadding(16.dpToPx(), 0, 16.dpToPx(), 0)
-            background = UiCorner.actionSelector(
-                if (action.checked) selectedHoverColor else Color.TRANSPARENT,
-                if (action.checked) selectedHoverColor else ContextCompat.getColor(context, R.color.background_menu),
-                UiCorner.actionRadius(context)
-            )
+            background = if (action.checked) {
+                WindowStyle.filledBackground(WindowStyle.selectionFill(context), radius)
+            } else {
+                UiCorner.actionSelector(Color.TRANSPARENT, ContextCompat.getColor(context, R.color.background_menu), radius)
+            }
             setOnClickListener {
                 dismiss()
                 action.invoke()

@@ -29,7 +29,7 @@ class ThemeRadioNoButton(context: Context, attrs: AttributeSet?) : AppCompatRadi
                 addState(intArrayOf(), UiCorner.opaqueRounded(Color.TRANSPARENT, radius))
             }
             setTextColor(ColorStateList(arrayOf(checked, intArrayOf()), intArrayOf(
-                accent, context.getCompatColor(R.color.secondaryText)
+                WindowStyle.selectionContent(context), context.getCompatColor(R.color.secondaryText)
             )))
             typeface = context.uiTypeface()
             minimumHeight = 40.dpToPx()
@@ -53,7 +53,7 @@ class ThemeRadioNoButton(context: Context, attrs: AttributeSet?) : AppCompatRadi
         group.segmentSelection.bind(
             group, group.indexOfChild(this), null,
             UiCorner.opaqueRounded(WindowStyle.selectionFill(context), UiCorner.actionRadius(context)),
-            WindowStyle.accent(context), context.getCompatColor(R.color.secondaryText), animate
+            WindowStyle.selectionContent(context), context.getCompatColor(R.color.secondaryText), animate
         )
     }
 }

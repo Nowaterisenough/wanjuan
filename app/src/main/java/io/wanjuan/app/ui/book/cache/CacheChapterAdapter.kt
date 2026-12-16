@@ -9,7 +9,9 @@ import io.wanjuan.app.base.adapter.DiffRecyclerAdapter
 import io.wanjuan.app.base.adapter.ItemViewHolder
 import io.wanjuan.app.databinding.ItemCacheChapterBinding
 import io.wanjuan.app.lib.theme.WindowStyle
+import io.wanjuan.app.lib.theme.accentColor
 import io.wanjuan.app.lib.theme.primaryTextColor
+import io.wanjuan.app.utils.applyTint
 
 class CacheChapterAdapter(
     context: Context,
@@ -59,7 +61,9 @@ class CacheChapterAdapter(
         val selected = item.key in selectedKeys
         cbSelect.isChecked = selected
         root.isSelected = selected
-        tvTitle.setTextColor(if (selected) WindowStyle.accent(context) else context.primaryTextColor)
+        val onSelection = WindowStyle.selectionContent(context)
+        tvTitle.setTextColor(if (selected) onSelection else context.primaryTextColor)
+        cbSelect.applyTint(if (selected) onSelection else context.accentColor)
         root.setBackgroundColor(if (selected) WindowStyle.selectionFill(context) else android.graphics.Color.TRANSPARENT)
     }
 

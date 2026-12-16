@@ -22,13 +22,11 @@ import androidx.recyclerview.widget.RecyclerView
 import io.wanjuan.app.R
 import io.wanjuan.app.lib.theme.UiCorner
 import io.wanjuan.app.lib.theme.WindowStyle
-import io.wanjuan.app.lib.theme.accentColor
 import io.wanjuan.app.lib.theme.applyUiBodyTypeface
 import io.wanjuan.app.lib.theme.applyUiLabelStyle
 import io.wanjuan.app.lib.theme.applyUiSectionTitleStyle
 import io.wanjuan.app.lib.theme.dialogSurfaceBackground
 import io.wanjuan.app.lib.theme.primaryTextColor
-import io.wanjuan.app.utils.ColorUtils
 import io.wanjuan.app.utils.dpToPx
 import io.wanjuan.app.utils.getCompatColor
 import io.wanjuan.app.utils.setLayout
@@ -215,12 +213,11 @@ object SourceSelectDialog {
     }
 
     private class SourceOptionView(context: Context) : LinearLayout(context) {
-        private val accentColor = context.accentColor
+        private val selectedTextColor = WindowStyle.selectionContent(context)
         private val normalTextColor = context.primaryTextColor
-        private val selectedBackground = UiCorner.actionSelector(
-            ColorUtils.adjustAlpha(accentColor, 0.16f),
-            ColorUtils.adjustAlpha(accentColor, 0.24f),
-            UiCorner.actionRadius(context)
+        private val secondaryTextColor = context.getCompatColor(R.color.secondaryText)
+        private val selectedBackground = WindowStyle.filledBackground(
+            WindowStyle.selectionFill(context), UiCorner.actionRadius(context)
         )
         private val normalBackground = UiCorner.actionSelector(
             Color.TRANSPARENT,
@@ -229,13 +226,10 @@ object SourceSelectDialog {
         )
 
         val name = TextView(context).apply { applyUiLabelStyle(context); textSize = 15f }
-        val description = TextView(context).apply {
-            setTextColor(context.getCompatColor(R.color.secondaryText))
-            textSize = 13f
-        }
+        val description = TextView(context).apply { textSize = 13f }
         private val check = ImageView(context).apply {
             setImageResource(R.drawable.ic_lucide_check)
-            imageTintList = ColorStateList.valueOf(WindowStyle.accent(context))
+            imageTintList = ColorStateList.valueOf(selectedTextColor)
         }
 
         init {
@@ -254,7 +248,8 @@ object SourceSelectDialog {
 
         fun bindSelection(selected: Boolean) {
             isSelected = selected
-            name.setTextColor(if (selected) WindowStyle.accent(context) else normalTextColor)
+            name.setTextColor(if (selected) selectedTextColor else normalTextColor)
+            description.setTextColor(if (selected) selectedTextColor else secondaryTextColor)
             check.isVisible = selected
             background = if (selected) selectedBackground else normalBackground
         }

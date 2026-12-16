@@ -7,10 +7,8 @@ import androidx.appcompat.app.AlertDialog
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-import androidx.core.view.forEach
 import androidx.fragment.app.DialogFragment
 import io.wanjuan.app.lib.theme.WindowStyle
-import io.wanjuan.app.lib.theme.accentColor
 import io.wanjuan.app.lib.theme.dialogSurfaceBackground
 import splitties.systemservices.windowManager
 
@@ -19,9 +17,7 @@ fun AlertDialog.applyTint(): AlertDialog {
     WindowStyle.alert(this)
     window?.decorView?.post {
         WindowStyle.alert(this)
-        listView?.forEach {
-            it.applyTint(context.accentColor)
-        }
+        WindowStyle.choiceRows(this)
         applyMaxWidthIfFloating()
     }
     return this

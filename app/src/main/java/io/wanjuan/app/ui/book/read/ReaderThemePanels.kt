@@ -20,16 +20,19 @@ import io.wanjuan.app.ui.book.read.config.ReaderUiStyle as Ui
 import io.wanjuan.app.utils.GSON
 import io.wanjuan.app.utils.toastOnUi
 
+internal fun ReadMenuWorkbench.previewLabel(name: String, selected: Boolean) =
+    text(if (selected) "$name ✓" else name, Ui.TEXT_CAPTION,
+        if (selected) palette.selectedText else palette.text).apply {
+        gravity = Gravity.CENTER
+        maxLines = 1
+    }
+
 internal fun ReadMenuWorkbench.buildBackground(body: LinearLayout) {
     commentColorRow(body)
-    val categories = row()
-    listOf("纯色", "纸张", "图片").forEachIndexed { index, title ->
-        categories.addView(text(title, Ui.TEXT_BODY, if (backgroundCategory == index) palette.accentText else palette.secondary).apply {
-            gravity = Gravity.CENTER; if (backgroundCategory == index) background = rounded(palette.selected, Ui.RADIUS_CONTROL)
-            setOnClickListener { backgroundCategory = index; refresh() }
-        }, LayoutParams(0, dp(Ui.CONTROL_NORMAL), 1f))
-    }
-    body.addView(categories)
+    body.addView(choiceBar(listOf("纯色", "纸张", "图片"), backgroundCategory) {
+        backgroundCategory = it
+        refresh()
+    })
     val colors = if (AppConfig.isNightTheme) listOf("墨蓝" to "#131C29", "石墨" to "#282D35", "暖灰" to "#332D27", "深绿" to "#20332B", "纯黑" to "#000000")
         else listOf("纸白" to "#F5F1E7", "暖纸" to "#EEE5D0", "青绿" to "#DCE5D4", "雾蓝" to "#DCE5E8", "纯白" to "#FFFFFF")
     val assets = if (backgroundCategory == 1) ReaderBackgrounds.paper else ReaderBackgrounds.pictures
@@ -38,7 +41,11 @@ internal fun ReadMenuWorkbench.buildBackground(body: LinearLayout) {
         val line = row()
         items.forEach { (name, type, value) ->
             val selected = ReadBookConfig.durConfig.curBgType() == type && ReadBookConfig.durConfig.curBgStr().equals(value, true)
-            val card = column().apply { setOnClickListener { ReadBookConfig.durConfig.setCurBg(type, value); changed(true) } }
+            val card = column().apply {
+                isSelected = selected
+                if (selected) background = rounded(palette.selected, 9)
+                setOnClickListener { ReadBookConfig.durConfig.setCurBg(type, value); changed(true) }
+            }
             val preview = ImageView(context).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
                 background = rounded(if (type == 0) Color.parseColor(value) else palette.well, 9, if (selected) accent else palette.line)
@@ -48,7 +55,7 @@ internal fun ReadMenuWorkbench.buildBackground(body: LinearLayout) {
                 if (AppConfig.isNightTheme && type == 1) alpha = .65f
             }
             card.addView(preview, LayoutParams(-1, dp(Ui.CONTROL_NORMAL)))
-            card.addView(text(if (selected) "$name ✓" else name, Ui.TEXT_CAPTION, if (selected) palette.accentText else palette.secondary).apply { gravity = Gravity.CENTER; maxLines = 1 }, LayoutParams(-1, dp(23)))
+            card.addView(previewLabel(name, selected), LayoutParams(-1, dp(23)))
             line.addView(card, LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
         }
         repeat(3 - items.size) { line.addView(View(context), LayoutParams(0, 1, 1f)) }
@@ -80,7 +87,8 @@ internal fun ReadMenuWorkbench.buildThemes(body: LinearLayout) {
     presets.forEach { (name, bg, ink) ->
         val selected = ReadBookConfig.durConfig.curBgType() == 0 && ReadBookConfig.durConfig.curBgStr().equals(bg, true)
         val card = column().apply {
-            background = rounded(palette.well, Ui.RADIUS_CONTROL, if (selected) accent else palette.line)
+            isSelected = selected
+            background = rounded(if (selected) palette.selected else palette.well, Ui.RADIUS_CONTROL, if (selected) accent else palette.line)
             clipToOutline = true
             setOnClickListener {
                 ReadBookConfig.durConfig.setCurBg(0, bg); ReadBookConfig.durConfig.setCurTextColor(Color.parseColor(ink))
@@ -91,7 +99,7 @@ internal fun ReadMenuWorkbench.buildThemes(body: LinearLayout) {
         card.addView(text("春夜\n夜色微凉\n星光落在书页", Ui.TEXT_CAPTION, Color.parseColor(ink)).apply {
             setBackgroundColor(Color.parseColor(bg)); setPadding(dp(9), dp(8), dp(9), dp(8)); setLineSpacing(dp(5).toFloat(), 1f)
         }, LayoutParams(-1, dp(64)))
-        card.addView(text(if (selected) "$name ✓" else name, Ui.TEXT_CAPTION, if (selected) palette.accentText else palette.text).apply { gravity = Gravity.CENTER }, LayoutParams(-1, dp(24)))
+        card.addView(previewLabel(name, selected), LayoutParams(-1, dp(24)))
         cards.addView(card, LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
     }
     body.addView(cards)
@@ -113,8 +121,15 @@ internal fun ReadMenuWorkbench.buildThemeLibrary(body: LinearLayout) {
 
 internal fun ReadMenuWorkbench.buildScope(body: LinearLayout) {
     note(body, "为本书单独保存字体、间距、背景和翻页方式；设为默认时，其他书籍已有的独立外观会保留。")
-    button(body, "${if (ReadBookConfig.hasBookAppearance) "✓ " else ""}仅对本书生效") { ReadBookConfig.useBookAppearance(); changed(true) }
-    button(body, "${if (!ReadBookConfig.hasBookAppearance) "✓ " else ""}设为默认阅读外观") { ReadBookConfig.useDefaultAppearance(promoteCurrent = true); changed(true) }
+    val bookOnly = ReadBookConfig.hasBookAppearance
+    button(body, if (bookOnly) "✓ 仅对本书生效" else "仅对本书生效", filled = bookOnly) {
+        ReadBookConfig.useBookAppearance()
+        changed(true)
+    }
+    button(body, if (bookOnly) "设为默认阅读外观" else "✓ 设为默认阅读外观", filled = !bookOnly) {
+        ReadBookConfig.useDefaultAppearance(promoteCurrent = true)
+        changed(true)
+    }
     addDivider(body)
     actionRow(body, "本书恢复为默认外观") {
         confirm("恢复默认外观？", "只清除本书的独立外观，保留全局默认配置。") { ReadBookConfig.useDefaultAppearance(); changed(true) }

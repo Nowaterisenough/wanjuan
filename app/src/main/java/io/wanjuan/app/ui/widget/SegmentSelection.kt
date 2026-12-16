@@ -15,7 +15,6 @@ import io.wanjuan.app.R
 import io.wanjuan.app.help.config.AppConfig
 import io.wanjuan.app.lib.theme.UiCorner
 import io.wanjuan.app.lib.theme.WindowStyle
-import io.wanjuan.app.lib.theme.accentColor
 import io.wanjuan.app.lib.theme.primaryTextColor
 import io.wanjuan.app.utils.getCompatColor
 import kotlin.math.roundToInt
@@ -137,13 +136,12 @@ internal val ViewGroup.segmentSelection: SegmentSelection
 internal fun ViewGroup.selectTab(
     selected: Int,
     track: Drawable = UiCorner.opaqueRounded(context.getCompatColor(R.color.background_menu), UiCorner.panelRadius(context)),
-    fill: Int = WindowStyle.selectionFill(context),
-    activeColor: Int = context.accentColor,
     inactiveColor: Int = context.primaryTextColor
 ) {
     for (index in 0 until childCount) {
         (getChildAt(index) as? TextView)?.background = null
     }
+    val fill = WindowStyle.selectionFill(context)
     segmentSelection.bind(this, selected, track, UiCorner.opaqueRounded(fill, UiCorner.actionRadius(context)),
-        activeColor, inactiveColor)
+        WindowStyle.onFill(fill), inactiveColor)
 }

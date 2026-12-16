@@ -82,7 +82,7 @@ abstract class ReaderPreferenceFragment : PreferenceFragment() {
                 }
                 (holder.findViewById(R.id.text_view) as? TextView)?.apply {
                     textSize = ReaderUiStyle.TEXT_BODY.toFloat()
-                    setTextColor(colors.accentTextColor)
+                    setTextColor(colors.selectedTextColor)
                     minHeight = dp(ReaderUiStyle.CONTROL_COMPACT)
                     maxWidth = dp(160)
                     background = ReaderUiStyle.rounded(context, colors.panelStrong)

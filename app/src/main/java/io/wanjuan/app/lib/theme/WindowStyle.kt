@@ -7,6 +7,8 @@ import android.graphics.Typeface
 import android.graphics.drawable.StateListDrawable
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
+import android.widget.CheckedTextView
 import android.widget.EditText
 import android.widget.TextView
 import androidx.annotation.LayoutRes
@@ -15,9 +17,12 @@ import androidx.appcompat.content.res.AppCompatResources
 import androidx.appcompat.widget.AppCompatEditText
 import androidx.appcompat.widget.Toolbar
 import androidx.core.graphics.ColorUtils
+import androidx.core.view.forEach
+import androidx.core.widget.TextViewCompat
 import io.wanjuan.app.R
 import io.wanjuan.app.help.config.AppConfig
 import io.wanjuan.app.ui.widget.TitleBar
+import io.wanjuan.app.utils.ColorUtils as AppColorUtils
 import io.wanjuan.app.utils.applyTopBarIconMetrics
 import io.wanjuan.app.utils.dpToPx
 import io.wanjuan.app.utils.getCompatColor
@@ -29,21 +34,28 @@ internal object WindowStyle {
     fun accent(context: Context): Int =
         if (AppConfig.isEInkMode) context.primaryTextColor else context.accentColor
 
-    fun selectionFill(context: Context): Int {
-        val surface = context.getCompatColor(R.color.background_card)
-        if (AppConfig.isEInkMode) return surface
-        return ColorUtils.blendARGB(surface, context.accentColor, if (AppConfig.isNightTheme) .24f else .12f)
-    }
+    fun selectionFill(context: Context): Int = if (AppConfig.isEInkMode) {
+        context.getCompatColor(R.color.background_menu)
+    } else AppColorUtils.stripAlpha(context.accentColor)
 
-    private fun actionText(context: Context): Int {
+    fun onFill(fill: Int): Int = if (AppColorUtils.isColorLight(fill)) Color.BLACK else Color.WHITE
+
+    fun selectionContent(context: Context): Int = onFill(selectionFill(context))
+
+    fun filledBackground(fill: Int, radius: Float): StateListDrawable = Selector.shapeBuild()
+        .setCornerRadius(radius.toInt())
+        .setDefaultBgColor(fill)
+        .setPressedBgColor(AppColorUtils.darkenColor(fill))
+        .setDisabledBgColor(ColorUtils.setAlphaComponent(fill, 95))
+        .create()
+
+    private fun linkText(context: Context): Int {
         val surface = context.getCompatColor(R.color.background_card)
-        if (AppConfig.isEInkMode) return context.primaryTextColor
         val color = ColorUtils.setAlphaComponent(context.accentColor, 255)
         val ink = if (ColorUtils.calculateLuminance(surface) > .45) Color.BLACK else Color.WHITE
         for (i in 0..10) {
             val shade = ColorUtils.blendARGB(color, ink, i / 10f)
-            val fill = ColorUtils.compositeColors(ColorUtils.setAlphaComponent(shade, 28), surface)
-            if (ColorUtils.calculateContrast(shade, fill) >= 4.5) return shade
+            if (ColorUtils.calculateContrast(shade, surface) >= 4.5) return shade
         }
         return ink
     }
@@ -54,17 +66,19 @@ internal object WindowStyle {
     )
 
     fun action(view: TextView, role: Action) = with(view) {
-        val accent = accent(context)
-        val ink = context.getCompatColor(R.color.primaryText)
+        val radius = UiCorner.actionRadius(context)
         val color = when {
-            AppConfig.isEInkMode -> ink
+            role == Action.PRIMARY -> selectionContent(context)
+            AppConfig.isEInkMode -> context.primaryTextColor
             role == Action.REMOVE -> context.getCompatColor(R.color.action_remove)
             role == Action.SECONDARY -> context.getCompatColor(R.color.secondaryText)
-            else -> actionText(context)
+            else -> linkText(context)
         }
-        val fill = if (role == Action.PRIMARY) ColorUtils.setAlphaComponent(accent, 28) else Color.TRANSPARENT
-        val pressed = ColorUtils.setAlphaComponent(color, 42)
-        background = UiCorner.actionSelector(fill, pressed, UiCorner.actionRadius(context))
+        background = if (role == Action.PRIMARY) {
+            filledBackground(selectionFill(context), radius)
+        } else {
+            UiCorner.actionSelector(Color.TRANSPARENT, ColorUtils.setAlphaComponent(color, 42), radius)
+        }
         setTextColor(colorState(color))
         gravity = Gravity.CENTER
         isAllCaps = false
@@ -152,6 +166,31 @@ internal object WindowStyle {
             else -> Action.LINK
         }
         style(R.id.tv_footer_left, footerAction)
+    }
+
+    fun choiceRows(dialog: AlertDialog, style: (View) -> Unit = {}) {
+        val list = dialog.listView ?: return
+        fun bind(row: View) {
+            style(row)
+            if (row !is CheckedTextView) return
+            val fill = selectionFill(row.context)
+            val checked = intArrayOf(android.R.attr.state_checked)
+            val states = arrayOf(checked, intArrayOf())
+            val radius = UiCorner.actionRadius(row.context)
+            row.background = StateListDrawable().apply {
+                addState(checked, UiCorner.opaqueRounded(fill, radius))
+                addState(intArrayOf(), UiCorner.opaqueRounded(Color.TRANSPARENT, radius))
+            }
+            row.setTextColor(ColorStateList(states, intArrayOf(onFill(fill), row.context.primaryTextColor)))
+            val indicator = ColorStateList(states, intArrayOf(onFill(fill), row.context.secondaryTextColor))
+            row.checkMarkTintList = indicator
+            TextViewCompat.setCompoundDrawableTintList(row, indicator)
+        }
+        list.forEach(::bind)
+        list.setOnHierarchyChangeListener(object : ViewGroup.OnHierarchyChangeListener {
+            override fun onChildViewAdded(parent: View, child: View) = bind(child)
+            override fun onChildViewRemoved(parent: View, child: View) = Unit
+        })
     }
 
     fun alert(dialog: AlertDialog) = with(dialog) {

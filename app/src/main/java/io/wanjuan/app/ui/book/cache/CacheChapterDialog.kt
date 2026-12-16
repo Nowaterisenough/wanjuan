@@ -18,7 +18,8 @@ import io.wanjuan.app.help.book.isAudio
 import io.wanjuan.app.help.book.isImage
 import io.wanjuan.app.help.book.isVideo
 import io.wanjuan.app.lib.dialogs.alert
-import io.wanjuan.app.lib.theme.accentColor
+import io.wanjuan.app.lib.theme.UiCorner
+import io.wanjuan.app.lib.theme.WindowStyle
 import io.wanjuan.app.lib.theme.primaryTextColor
 import io.wanjuan.app.utils.applyTint
 import io.wanjuan.app.utils.gone
@@ -125,7 +126,15 @@ class CacheChapterDialog :
             btnFilterCached to CacheChapterFilter.CACHED,
             btnFilterUncached to CacheChapterFilter.UNCACHED
         ).forEach { (button, itemFilter) ->
-            button.setTextColor(if (filter == itemFilter) accentColor else primaryTextColor)
+            button.isSelected = filter == itemFilter
+            if (button.isSelected) {
+                val fill = WindowStyle.selectionFill(button.context)
+                button.background = WindowStyle.filledBackground(fill, UiCorner.actionRadius(button.context))
+                button.setTextColor(WindowStyle.onFill(fill))
+            } else {
+                button.setBackgroundResource(R.drawable.bg_book_info_action_secondary)
+                button.setTextColor(primaryTextColor)
+            }
         }
     }
 

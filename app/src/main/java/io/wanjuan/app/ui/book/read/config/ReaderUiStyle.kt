@@ -18,6 +18,7 @@ import androidx.appcompat.content.res.AppCompatResources
 import androidx.appcompat.widget.SwitchCompat
 import io.wanjuan.app.R
 import io.wanjuan.app.help.config.AppConfig
+import io.wanjuan.app.lib.theme.WindowStyle
 import io.wanjuan.app.ui.widget.SegmentSelection
 import io.wanjuan.app.ui.widget.segmentSelection
 import kotlin.math.roundToInt
@@ -123,7 +124,7 @@ object ReaderUiStyle {
         }
         selection.bind(container, selected, rounded(context, colors.panel, 10),
             rounded(context, colors.panelStrong, 8, if (AppConfig.isEInkMode) colors.textColor else Color.TRANSPARENT),
-            colors.accentTextColor, colors.secondaryTextColor, animate)
+            colors.selectedTextColor, colors.secondaryTextColor, animate)
     }
 
     fun tintSwitch(view: SwitchCompat) {
@@ -140,19 +141,15 @@ object ReaderUiStyle {
         val colors = ReaderSheetStyle.resolve(dialog.context)
         dialog.window?.setBackgroundDrawable(rounded(dialog.context, colors.surface, RADIUS_SHEET, colors.stroke))
         dialog.window?.decorView?.let { styleLabels(it) }
-        listOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL).forEach { id ->
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.let { WindowStyle.action(it, WindowStyle.Action.PRIMARY) }
+        listOf(AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL).forEach { id ->
             dialog.getButton(id)?.apply {
                 textSize = TEXT_BODY.toFloat()
                 minHeight = dp(context, CONTROL_NORMAL)
                 setTextColor(colors.accentColor)
             }
         }
-        dialog.listView?.let { list ->
-            list.setOnHierarchyChangeListener(object : ViewGroup.OnHierarchyChangeListener {
-                override fun onChildViewAdded(parent: View?, child: View?) { child?.let { styleLabels(it) } }
-                override fun onChildViewRemoved(parent: View?, child: View?) = Unit
-            })
-        }
+        WindowStyle.choiceRows(dialog, ::styleLabels)
     }
 
     fun styleLabels(view: View) {

@@ -413,10 +413,10 @@ class ReadAiFloatingPanel @JvmOverloads constructor(
             gravity = Gravity.CENTER_VERTICAL
             val active = session.id == currentSessionId
             isSelected = active
-            val accent = WindowStyle.accent(context)
-            background = UiCorner.actionSelector(if (active) ColorUtils.adjustAlpha(accent, 0.12f)
-                else context.getCompatColor(R.color.background_menu),
-                context.getCompatColor(R.color.divider), UiCorner.actionRadius(context))
+            val radius = UiCorner.actionRadius(context)
+            background = if (active) WindowStyle.filledBackground(WindowStyle.selectionFill(context), radius)
+                else UiCorner.actionSelector(context.getCompatColor(R.color.background_menu),
+                    context.getCompatColor(R.color.divider), radius)
             setPadding(12.dpToPx(), 10.dpToPx(), 8.dpToPx(), 10.dpToPx())
             val lp = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
             lp.setMargins(0, 0, 0, 8.dpToPx())
@@ -428,7 +428,7 @@ class ReadAiFloatingPanel @JvmOverloads constructor(
                 if (session.chapterTitle.isNotBlank()) append("\n").append(session.chapterTitle)
                 append(" · ").append(timeFormat.format(Date(session.updatedAt)))
             }
-            setTextColor(context.primaryTextColor)
+            setTextColor(if (row.isSelected) WindowStyle.selectionContent(context) else context.primaryTextColor)
             textSize = 13f
             maxLines = 3
             ellipsize = android.text.TextUtils.TruncateAt.END
@@ -437,6 +437,7 @@ class ReadAiFloatingPanel @JvmOverloads constructor(
         val deleteView = TextView(context).apply {
             setText(R.string.delete)
             WindowStyle.action(this, WindowStyle.Action.REMOVE)
+            if (row.isSelected) setTextColor(WindowStyle.selectionContent(context))
             contentDescription = resources.getString(R.string.delete) + " · " + session.title
             setOnClickListener { confirmDelete(R.string.ai_session_delete) { deleteSession(session.id) } }
         }

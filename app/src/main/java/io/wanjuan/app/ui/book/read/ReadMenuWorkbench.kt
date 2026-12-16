@@ -64,11 +64,14 @@ class ReadMenuWorkbench(
     }
     enum class Advanced { FONT_IMPORT, FONT, BODY, TITLE, HEADER, FOOTER, BACKGROUND, TEXT_COLOR, VOICE, REPLACE }
 
-    internal data class Palette(val surface: Int, val text: Int, val secondary: Int, val line: Int, val well: Int, val selected: Int, val accentText: Int)
+    internal data class Palette(
+        val surface: Int, val text: Int, val secondary: Int, val line: Int, val well: Int,
+        val selected: Int, val selectedText: Int, val accentText: Int
+    )
     internal val palette: Palette get() {
         val colors = ReaderSheetStyle.textReader(context)
         return Palette(colors.surface, colors.textColor, colors.secondaryTextColor, colors.stroke,
-            colors.panel, colors.panelStrong, colors.accentTextColor)
+            colors.panel, colors.panelStrong, colors.selectedTextColor, colors.accentTextColor)
     }
     internal val accent get() = ReaderSheetStyle.textReader(context).accentColor
     var page = Page.MAIN
@@ -356,9 +359,9 @@ class ReadMenuWorkbench(
     }
 
     internal fun button(parent: LinearLayout, title: String, filled: Boolean = false, onClick: () -> Unit) {
-        parent.addView(text(title, Ui.TEXT_BODY, if (filled) Color.WHITE else palette.accentText, true).apply {
+        parent.addView(text(title, Ui.TEXT_BODY, if (filled) palette.selectedText else palette.text, true).apply {
             gravity = Gravity.CENTER
-            background = rounded(if (filled) accent else palette.selected, Ui.RADIUS_CONTROL)
+            background = rounded(if (filled) palette.selected else palette.well, Ui.RADIUS_CONTROL)
             setOnClickListener { onClick() }
             isFocusable = true
         }, LayoutParams(-1, dp(Ui.CONTROL_NORMAL)).apply { topMargin = dp(12) })
@@ -423,14 +426,14 @@ class ReadMenuWorkbench(
         val selected = selectedNavigation()
         navigationItems.forEachIndexed { index, tab ->
             tab.background = StateListDrawable().apply {
-                addState(intArrayOf(android.R.attr.state_pressed), rounded(colors.well, 11))
+                addState(intArrayOf(android.R.attr.state_pressed, -android.R.attr.state_selected), rounded(colors.well, 11))
             }
             (tab.getChildAt(1) as TextView).setTypeface(Typeface.DEFAULT,
                 if (selected == index) Typeface.BOLD else Typeface.NORMAL)
         }
         val stroke = if (AppConfig.isEInkMode) colors.text else Color.TRANSPARENT
         navigation.segmentSelection.bind(navigation, selected, rounded(surface, 16, border),
-            rounded(colors.selected, 11, stroke), colors.accentText, colors.text) { slot, tint ->
+            rounded(colors.selected, 11, stroke), colors.selectedText, colors.text) { slot, tint ->
             val tab = (slot as FrameLayout).getChildAt(0) as LinearLayout
             (tab.getChildAt(0) as ImageView).setColorFilter(tint)
             (tab.getChildAt(1) as TextView).setTextColor(tint)
@@ -461,15 +464,17 @@ class ReadMenuWorkbench(
         line.addView(icon(R.drawable.ic_lucide_sun, "应用主题模式") {
             chooseAppTheme()
         }, LayoutParams(dp(44), dp(44)))
-        val toggle = text(context.getString(R.string.read_menu_brightness_auto), Ui.TEXT_CAPTION, if (auto) palette.accentText else palette.secondary).apply {
+        val toggle = text(context.getString(R.string.read_menu_brightness_auto), Ui.TEXT_CAPTION, if (auto) palette.selectedText else palette.secondary).apply {
             gravity = Gravity.CENTER
             isSelected = auto
+            if (auto) background = rounded(palette.selected, 10)
             setOnClickListener { setAutomaticBrightness(!isSelected) }
         }
         val seek = readerSlider("亮度", AppConfig.readBrightness, 1, 255) {
             if (toggle.isSelected) {
                 context.putPrefBoolean("brightnessAuto", false)
                 toggle.isSelected = false
+                toggle.background = null
                 toggle.setTextColor(palette.secondary)
                 pendingRefresh = true
             }

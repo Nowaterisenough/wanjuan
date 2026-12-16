@@ -627,8 +627,6 @@ class TestReadMenuLayout {
         assertTrue(sourceSelectDialog.contains("val selectedIndex = filteredItems.indexOfFirst"))
         assertTrue(sourceSelectDialog.contains("recyclerView.scrollToPosition(selectedIndex)"))
         assertTrue(sourceSelectDialog.contains("holder.bind(displayName(item), selected)"))
-        assertTrue(sourceSelectDialog.contains("val accentColor = context.accentColor"))
-        assertTrue(sourceSelectDialog.contains("ColorUtils.adjustAlpha(accentColor, 0.16f)"))
         assertFalse(sourceSelectDialog.contains("selectedPrefix + displayName(item)"))
     }
 

@@ -8,7 +8,7 @@ import java.io.File
 class TestModernActionPopup {
 
     @Test
-    fun checkedMenuActionsUseThemeHoverBackground() {
+    fun menuSelectionMatchesCheckedActions() {
         val source = repoFile("app/src/main/java/io/wanjuan/app/ui/widget/ModernActionPopup.kt").readText()
         val actionBlock = source.substringAfter("data class Action(")
             .substringBefore("fun show(")
@@ -19,10 +19,7 @@ class TestModernActionPopup {
 
         assertTrue(actionBlock.contains("val checked: Boolean = false"))
         assertTrue(menuBlock.contains("checked = item.isChecked"))
-        assertTrue(itemBlock.contains("val selectedHoverColor = ColorUtils.adjustAlpha(context.accentColor"))
         assertTrue(itemBlock.contains("isSelected = action.checked"))
-        assertTrue(itemBlock.contains("if (action.checked) selectedHoverColor else Color.TRANSPARENT"))
-        assertTrue(itemBlock.contains("if (action.checked) selectedHoverColor else ContextCompat.getColor(context, R.color.background_menu)"))
         assertFalse(menuBlock.contains("Action(item.title.toString()) { onClick(item) }"))
     }
 

@@ -217,29 +217,22 @@ class FilePickerDialog : BaseDialogFragment(R.layout.dialog_file_chooser),
                     binding.imageView.setImageDrawable(fileIcon)
                     binding.textView.text = item.name
                 }
-                if (item.isDirectory) {
-                    binding.textView.setTextColor(primaryTextColor)
-                } else {
-                    if (viewModel.isSelectDir) {
-                        binding.textView.setTextColor(disabledTextColor)
-                    } else {
-                        viewModel.allowExtensions?.let {
-                            if (it.isEmpty() || it.contains(FileUtils.getExtension(item.path))) {
-                                binding.textView.setTextColor(primaryTextColor)
-                            } else {
-                                binding.textView.setTextColor(disabledTextColor)
-                            }
-                        } ?: binding.textView.setTextColor(primaryTextColor)
-                    }
-                }
             }
             binding.root.isSelected = item == selectFile
             if (item == selectFile) {
+                val onSelection = WindowStyle.selectionContent(context)
+                binding.textView.setTextColor(onSelection)
+                binding.imageView.setColorFilter(onSelection)
                 binding.root.background = UiCorner.opaqueRoundedStroke(
                     WindowStyle.selectionFill(context), UiCorner.panelRadius(context),
                     1.dpToPx(), WindowStyle.accent(context)
                 )
             } else {
+                val allowed = viewModel.allowExtensions
+                val enabled = item.isDirectory || (!viewModel.isSelectDir &&
+                    (allowed.isNullOrEmpty() || allowed.contains(FileUtils.getExtension(item.path))))
+                binding.textView.setTextColor(if (enabled) primaryTextColor else disabledTextColor)
+                binding.imageView.clearColorFilter()
                 binding.root.setBackgroundColor(getCompatColor(R.color.transparent))
             }
         }

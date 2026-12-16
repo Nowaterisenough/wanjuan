@@ -159,13 +159,13 @@ class DictDialog() : BaseDialogFragment(R.layout.dialog_dict) {
     }
 
     private fun updateDictTabs() = with(binding.tabLayout) {
-        val accent = WindowStyle.accent(context)
+        val selected = WindowStyle.selectionContent(context)
         val secondary = context.getCompatColor(R.color.secondaryText)
         val selection = segmentSelection
         selection.moveTo(tabCount, selectedTabPosition, isShown && isLaidOut) {
             for (index in 0 until tabCount) {
                 val label = getTabAt(index)?.customView as? TextView ?: continue
-                label.setTextColor(selection.labelColor(index, accent, secondary))
+                label.setTextColor(selection.labelColor(index, selected, secondary))
                 if (AppConfig.isEInkMode) {
                     label.background = if (index == selectedTabPosition) UiCorner.opaqueRounded(
                         context.getCompatColor(R.color.background_menu), UiCorner.actionRadius(context)) else null

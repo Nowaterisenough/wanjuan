@@ -10,6 +10,7 @@
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal"
+        android:paddingHorizontal="8dp"
         android:paddingTop="9dp"
         android:paddingBottom="9dp">
 

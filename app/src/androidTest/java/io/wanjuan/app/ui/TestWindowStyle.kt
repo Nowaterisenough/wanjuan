@@ -7,16 +7,17 @@ import android.widget.RadioButton
 import android.widget.TextView
 import androidx.appcompat.widget.AppCompatEditText
 import androidx.appcompat.widget.Toolbar
-import androidx.core.graphics.ColorUtils
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.wanjuan.app.R
 import io.wanjuan.app.data.entities.Bookmark
 import io.wanjuan.app.help.config.AppConfig
+import io.wanjuan.app.lib.theme.accentColor
 import io.wanjuan.app.ui.book.bookmark.BookmarkDialog
 import io.wanjuan.app.ui.book.search.SearchScopeDialog
 import io.wanjuan.app.ui.book.toc.rule.TxtTocRuleActivity
 import io.wanjuan.app.ui.book.toc.rule.TxtTocRuleDialog
+import io.wanjuan.app.ui.widget.text.AccentBgTextView
 import io.wanjuan.app.utils.getCompatColor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -63,8 +64,15 @@ class TestWindowStyle {
                 val disabled = ok.currentTextColor
                 ok.isEnabled = true
                 assertNotEquals(disabled, ok.currentTextColor)
-                val surface = ok.context.getCompatColor(R.color.background_card)
-                assertTrue(ColorUtils.calculateContrast(ok.currentTextColor, surface) >= 4.5)
+                val reference = AccentBgTextView(ok.context)
+                assertEquals(reference.currentTextColor, ok.currentTextColor)
+                if (!AppConfig.isEInkMode) {
+                    val bitmap = Bitmap.createBitmap(100, 60, Bitmap.Config.ARGB_8888)
+                    ok.background.setBounds(0, 0, bitmap.width, bitmap.height)
+                    ok.background.draw(Canvas(bitmap))
+                    assertEquals(ok.context.accentColor, bitmap.getPixel(50, 30))
+                    bitmap.recycle()
+                }
                 assertTrue(root.findViewById<View>(R.id.tv_manage_rules).hasOnClickListeners())
                 assertTrue(root.findViewById<View>(R.id.tv_cancel).performClick())
             }
@@ -81,6 +89,7 @@ class TestWindowStyle {
                 val source = root.findViewById<RadioButton>(R.id.rb_source)
                 val search = root.findViewById<Toolbar>(R.id.tool_bar).menu.findItem(R.id.menu_screen)
                 val selected = group.currentTextColor
+                assertEquals(AccentBgTextView(group.context).currentTextColor, selected)
                 assertTrue(group.isChecked)
                 assertFalse(search.isVisible)
                 source.performClick()

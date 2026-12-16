@@ -48,7 +48,8 @@ class RoundedTagBarView @JvmOverloads constructor(
     private var selectedIndex = RecyclerView.NO_POSITION
     private var underline = false
     private val selection = SegmentSelection()
-    private val activeText = context.accentColor
+    private val selectedText = WindowStyle.selectionContent(context)
+    private val activeText get() = if (underline) context.accentColor else selectedText
     private val normalText = ContextCompat.getColor(context, R.color.primaryText)
     private val card = UiCorner.opaqueRounded(
         WindowStyle.selectionFill(context), UiCorner.actionRadius(context)
@@ -198,7 +199,9 @@ class RoundedTagBarView @JvmOverloads constructor(
             val textView = LayoutInflater.from(parent.context)
                 .inflate(R.layout.item_bookshelf_group_tag, parent, false) as TextView
             textView.background = StateListDrawable().apply {
-                addState(intArrayOf(android.R.attr.state_pressed), card.constantState?.newDrawable())
+                addState(intArrayOf(android.R.attr.state_pressed), UiCorner.opaqueRounded(
+                    ContextCompat.getColor(context, R.color.btn_bg_press_2), UiCorner.actionRadius(context)
+                ))
             }
             return TagViewHolder(textView)
         }

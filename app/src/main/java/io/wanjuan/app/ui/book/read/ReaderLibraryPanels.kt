@@ -187,11 +187,12 @@ internal class ReaderLibraryPanels(private val host: ReadMenuWorkbench) {
         override fun onBindViewHolder(holder: Holder, position: Int): Unit = with(host) {
             val entry = entries[position]
             holder.title.text = entry.title
-            holder.title.setTextColor(if (entry.selected) palette.accentText else palette.text)
+            holder.title.setTextColor(if (entry.selected) palette.selectedText else palette.text)
             holder.detail.text = entry.detail; holder.detail.isVisible = entry.detail.isNotEmpty()
-            holder.detail.setTextColor(if (entry.selected) palette.accentText else palette.secondary)
+            holder.detail.setTextColor(if (entry.selected) palette.selectedText else palette.secondary)
             holder.root.background = if (entry.selected) rounded(palette.selected, Ui.RADIUS_CONTROL) else null
             holder.download?.apply {
+                setColorFilter(if (entry.selected) palette.selectedText else palette.secondary)
                 isVisible = entry.download != null
                 setOnClickListener(null)
                 entry.download?.let { chapter -> setOnClickListener { cacheChapter(chapter) } }
@@ -227,10 +228,13 @@ internal class ReaderLibraryPanels(private val host: ReadMenuWorkbench) {
         val filters = row()
         fun filter(label: String, checked: Boolean, toggle: () -> Unit) {
             filters.addView(text(if (checked) "✓ $label" else label, Ui.TEXT_CAPTION,
-                if (checked) palette.accentText else palette.secondary).apply {
+                if (checked) palette.selectedText else palette.secondary).apply {
+                isSelected = checked
+                gravity = Gravity.CENTER
+                if (checked) background = rounded(palette.selected, 10)
                 minHeight = dp(Ui.CONTROL_NORMAL)
                 setOnClickListener { toggle(); startSearch() }
-            }, LayoutParams(0, -2, 1f))
+            }, LayoutParams(0, -2, 1f).apply { marginEnd = dp(4) })
         }
         filter("正则表达式", options.regex) { options = options.copy(regex = !options.regex) }
         filter("搜索原文", options.original) { options = options.copy(original = !options.original) }
@@ -302,7 +306,7 @@ internal class ReaderLibraryPanels(private val host: ReadMenuWorkbench) {
             val length = result.matchLength
             val end = (start + length).coerceAtMost(value.length)
             if (end > start) {
-                value.setSpan(ForegroundColorSpan(palette.accentText), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                value.setSpan(ForegroundColorSpan(palette.selectedText), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 value.setSpan(BackgroundColorSpan(palette.selected), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
             Entry(result.chapterTitle, value, result.chapterIndex == ReadBook.durChapterIndex) { callbacks.openInlineSearchResult(result, searchResults, index) }

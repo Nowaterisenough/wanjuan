@@ -5,7 +5,6 @@ import android.graphics.Typeface
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -14,6 +13,7 @@ import androidx.viewpager.widget.ViewPager
 import io.wanjuan.app.help.config.AppConfig
 import io.wanjuan.app.ui.book.read.config.ReaderSheetStyle
 import io.wanjuan.app.ui.book.read.config.ReaderUiStyle as Ui
+import io.wanjuan.app.ui.widget.segmentSelection
 
 /** Only the controls move. The tab strip and the reader navigation remain in place. */
 internal class ReaderAppearancePager(
@@ -25,11 +25,7 @@ internal class ReaderAppearancePager(
     private val colors = ReaderSheetStyle.textReader(context)
     private val labels = listOf("文字", "版式", "背景")
     private val tabWidth = Ui.dp(context, 56)
-    private val markerWidth = Ui.dp(context, 18)
-    private val marker = View(context).apply {
-        background = Ui.rounded(context, colors.accentTextColor, 2)
-    }
-    val header = FrameLayout(context)
+    val header = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
     private val tabs = labels.mapIndexed { i, name ->
         TextView(context).apply {
             text = name
@@ -44,10 +40,7 @@ internal class ReaderAppearancePager(
     init {
         isSaveEnabled = false
         overScrollMode = OVER_SCROLL_NEVER
-        val row = LinearLayout(context)
-        tabs.forEach { row.addView(it, LinearLayout.LayoutParams(tabWidth, -1)) }
-        header.addView(row, FrameLayout.LayoutParams(-1, -1))
-        header.addView(marker, FrameLayout.LayoutParams(markerWidth, Ui.dp(context, 3), Gravity.BOTTOM or Gravity.START))
+        tabs.forEach { header.addView(it, LinearLayout.LayoutParams(tabWidth, Ui.dp(context, Ui.CONTROL_COMPACT))) }
         adapter = object : PagerAdapter() {
             override fun getCount() = labels.size
             override fun isViewFromObject(view: View, item: Any) = view === item
@@ -74,25 +67,15 @@ internal class ReaderAppearancePager(
                 updateTabs(position)
                 onSelected(position)
             }
-
-            override fun onPageScrolled(position: Int, offset: Float, pixels: Int) {
-                moveIndicator(position + offset)
-            }
         })
         setCurrentItem(initialTab, false)
         updateTabs(currentItem)
-        moveIndicator(currentItem.toFloat())
-    }
-
-    private fun moveIndicator(position: Float) {
-        val offset = tabWidth * position + (tabWidth - markerWidth) / 2f
-        marker.translationX = if (layoutDirection == LAYOUT_DIRECTION_RTL) -offset else offset
     }
 
     private fun updateTabs(position: Int) {
+        header.segmentSelection.bind(header, position, null, Ui.rounded(context, colors.panelStrong, 9),
+            colors.selectedTextColor, colors.secondaryTextColor)
         tabs.forEachIndexed { i, label ->
-            label.isSelected = i == position
-            label.setTextColor(if (i == position) colors.accentTextColor else colors.secondaryTextColor)
             label.setTypeface(Typeface.DEFAULT, if (i == position) Typeface.BOLD else Typeface.NORMAL)
         }
     }

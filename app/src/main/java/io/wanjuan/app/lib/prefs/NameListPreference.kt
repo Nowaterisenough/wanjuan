@@ -6,9 +6,9 @@ import android.widget.TextView
 import androidx.preference.ListPreference
 import androidx.preference.PreferenceViewHolder
 import io.wanjuan.app.R
-import io.wanjuan.app.lib.theme.bottomBackground
-import io.wanjuan.app.lib.theme.getPrimaryTextColor
-import io.wanjuan.app.utils.ColorUtils
+import io.wanjuan.app.lib.theme.UiCorner
+import io.wanjuan.app.lib.theme.WindowStyle
+import io.wanjuan.app.utils.dpToPx
 
 
 class NameListPreference(context: Context, attrs: AttributeSet) : ListPreference(context, attrs) {
@@ -30,11 +30,10 @@ class NameListPreference(context: Context, attrs: AttributeSet) : ListPreference
         )
         if (v is TextView) {
             v.text = entry
-            if (isBottomBackground) {
-                val bgColor = context.bottomBackground
-                val pTextColor = context.getPrimaryTextColor(ColorUtils.isColorLight(bgColor))
-                v.setTextColor(pTextColor)
-            }
+            val fill = WindowStyle.selectionFill(context)
+            v.background = WindowStyle.filledBackground(fill, UiCorner.actionRadius(context))
+            v.setTextColor(WindowStyle.onFill(fill))
+            v.minHeight = 32.dpToPx()
         }
         super.onBindViewHolder(holder)
         PreferenceItemStyle.apply(this, holder)

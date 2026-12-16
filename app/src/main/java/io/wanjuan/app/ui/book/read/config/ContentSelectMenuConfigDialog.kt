@@ -95,11 +95,11 @@ class ContentSelectMenuConfigDialog : BaseDialogFragment(R.layout.dialog_content
             controls.forEach { (action, button) ->
                 val checked = action in selection.enabled
                 button.isChecked = checked
-                button.setTextColor(if (checked) colors.accentTextColor else colors.textColor)
+                button.setTextColor(if (checked) colors.selectedTextColor else colors.textColor)
                 button.background = ReaderUiStyle.rounded(context, if (checked) colors.panelStrong else colors.panel,
                     10, if (AppConfig.isEInkMode) colors.stroke else android.graphics.Color.TRANSPARENT)
                 val icon = if (checked) context.getDrawable(R.drawable.ic_lucide_check)?.mutate()?.apply {
-                    DrawableCompat.setTint(this, colors.accentTextColor)
+                    DrawableCompat.setTint(this, colors.selectedTextColor)
                     setBounds(0, 0, 15.dpToPx(), 15.dpToPx())
                 } else null
                 button.setCompoundDrawablesRelative(icon, null, null, null)
