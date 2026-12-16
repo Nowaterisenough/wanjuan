@@ -2,9 +2,7 @@ package io.wanjuan.app.ui.book.cache
 
 import io.wanjuan.app.utils.startActivity
 import android.os.Bundle
-import android.graphics.Color
 import androidx.activity.viewModels
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.SimpleItemAnimator
@@ -17,9 +15,7 @@ import io.wanjuan.app.databinding.ActivityCacheManageBinding
 import io.wanjuan.app.sync.SyncManager
 import io.wanjuan.app.lib.dialogs.alert
 import io.wanjuan.app.lib.dialogs.selector
-import io.wanjuan.app.lib.theme.UiCorner
-import io.wanjuan.app.lib.theme.accentColor
-import io.wanjuan.app.lib.theme.primaryTextColor
+import io.wanjuan.app.ui.widget.selectTab
 import io.wanjuan.app.utils.gone
 import io.wanjuan.app.utils.showDialogFragment
 import io.wanjuan.app.utils.startActivityForBook
@@ -54,17 +50,6 @@ class CacheManageActivity :
     }
 
     private fun initView() = binding.run {
-        tabBar.background = UiCorner.opaqueRounded(
-            ContextCompat.getColor(this@CacheManageActivity, R.color.background_menu),
-            UiCorner.panelRadius(this@CacheManageActivity)
-        )
-        listOf(btnBooks, btnAudio, btnVideo, btnManga).forEach {
-            it.background = UiCorner.actionSelector(
-                Color.TRANSPARENT,
-                ContextCompat.getColor(this@CacheManageActivity, R.color.background_card),
-                UiCorner.actionRadius(this@CacheManageActivity)
-            )
-        }
         recyclerView.layoutManager = LinearLayoutManager(this@CacheManageActivity)
         recyclerView.adapter = adapter
         (recyclerView.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
@@ -165,14 +150,7 @@ class CacheManageActivity :
     }
 
     private fun updateTabs(mode: CacheManageMode) = binding.run {
-        btnBooks.isSelected = mode == CacheManageMode.BOOK
-        btnAudio.isSelected = mode == CacheManageMode.AUDIO
-        btnVideo.isSelected = mode == CacheManageMode.VIDEO
-        btnManga.isSelected = mode == CacheManageMode.MANGA
-        btnBooks.setTextColor(if (mode == CacheManageMode.BOOK) accentColor else primaryTextColor)
-        btnAudio.setTextColor(if (mode == CacheManageMode.AUDIO) accentColor else primaryTextColor)
-        btnVideo.setTextColor(if (mode == CacheManageMode.VIDEO) accentColor else primaryTextColor)
-        btnManga.setTextColor(if (mode == CacheManageMode.MANGA) accentColor else primaryTextColor)
+        tabBar.selectTab(mode.ordinal)
     }
 
     override fun openChapters(item: CacheBookItem) {

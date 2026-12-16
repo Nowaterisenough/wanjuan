@@ -44,6 +44,7 @@
         android:background="@android:color/transparent"
         app:tabBackground="@android:color/transparent"
         app:tabPadding="3dp"
+        app:tabIndicatorAnimationDuration="200"
         app:tabMinWidth="0dp"
         app:tabIndicatorHeight="0dp"
         app:tabRippleColor="@android:color/transparent"

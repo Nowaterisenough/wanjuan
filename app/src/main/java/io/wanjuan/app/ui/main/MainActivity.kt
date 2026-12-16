@@ -63,6 +63,7 @@ import io.wanjuan.app.help.coroutine.Coroutine
 import io.wanjuan.app.lib.dialogs.alert
 import io.wanjuan.app.lib.theme.ThemeStore
 import io.wanjuan.app.lib.theme.UiCorner
+import io.wanjuan.app.lib.theme.WindowStyle
 import io.wanjuan.app.lib.theme.bottomBackground
 import io.wanjuan.app.lib.theme.primaryColor
 import io.wanjuan.app.service.BaseReadAloudService
@@ -508,7 +509,7 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
             sideNavigationPanel.background = createSideNavigationPanelDrawable()
             sideNavigationHeader.background = createSideNavigationHeaderDrawable()
             sideSearchRow.background = createSideNavigationSearchDrawable()
-            sideNavAiRow.background = createSideNavigationRowDrawable(false)
+            sideNavAiRow.background = null
             applySideNavigationBackground()
             updateSideGoalHeader()
             updateSideNavigationItems()
@@ -602,8 +603,11 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
             button.contentDescription = title
             button.setImageDrawable(menuItem?.icon?.constantState?.newDrawable()?.mutate() ?: menuItem?.icon)
             button.imageTintList = null
-            sideNavigationTextMap()[itemId]?.text = title
-            sideNavigationRowMap()[itemId]?.background = createSideNavigationRowDrawable(itemId == selectedItemId)
+            sideNavigationTextMap()[itemId]?.apply {
+                text = title
+                setTextColor(if (button.isSelected) WindowStyle.accent(context) else ContextCompat.getColor(context, R.color.primaryText))
+            }
+            sideNavigationRowMap()[itemId]?.background = sideNavigationSelection(button.isSelected, 4, 5)
         }
         sideNavBookshelfGroups.isVisible = sideBookshelfGroupsExpanded &&
                 bottomNavigationView.menu.findItem(R.id.menu_bookshelf)?.isVisible == true
@@ -634,7 +638,7 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
             textSize = 15f
             setTextColor(
                 if (selected) {
-                    ContextCompat.getColor(this@MainActivity, R.color.primaryText)
+                    WindowStyle.accent(this@MainActivity)
                 } else {
                     ContextCompat.getColor(this@MainActivity, R.color.secondaryText)
                 }
@@ -645,7 +649,7 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
             gravity = android.view.Gravity.CENTER
             textAlignment = View.TEXT_ALIGNMENT_CENTER
             setPadding(14.dpToPx(), 0, 14.dpToPx(), 0)
-            background = createSideNavigationGroupDrawable(selected)
+            background = sideNavigationSelection(selected, 12, 0)
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 44.dpToPx()
@@ -1021,16 +1025,13 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
     }
 
     private fun createBottomNavigationIndicatorBackground(): GradientDrawable {
-        val surface = ContextCompat.getColor(this, R.color.background_card)
         return GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = resources.getDimension(R.dimen.main_bottom_indicator_corner_radius)
             if (AppConfig.isEInkMode) {
                 setColor(primaryColor)
             } else {
-                setColor(androidx.core.graphics.ColorUtils.blendARGB(
-                    surface, primaryColor, if (AppConfig.isNightTheme) .24f else .12f
-                ))
+                setColor(WindowStyle.selectionFill(this@MainActivity))
             }
         }
     }
@@ -1050,9 +1051,7 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
         if (!AppConfig.isEInkMode) {
             val surface = ContextCompat.getColor(this@MainActivity, R.color.background_card)
             val ink = ContextCompat.getColor(this@MainActivity, R.color.primaryText)
-            val active = androidx.core.graphics.ColorUtils.blendARGB(
-                primaryColor, ink, if (AppConfig.isNightTheme) .36f else .14f
-            )
+            val active = WindowStyle.accent(this@MainActivity)
             val normal = androidx.core.graphics.ColorUtils.blendARGB(surface, ink, .72f)
             val colors = ColorStateList(
                 arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf(android.R.attr.state_selected), intArrayOf()),
@@ -1192,61 +1191,17 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
         }
     }
 
-    private fun createSideNavigationRowDrawable(selected: Boolean): Drawable {
-        val baseColor = bottomBackground
-        val isLight = AppColorUtils.isColorLight(baseColor)
-        val fill = if (selected) {
-            if (binding.sideNavigationBackground.isVisible) {
-                AppColorUtils.withAlpha(
-                    if (AppConfig.isNightTheme) Color.BLACK else Color.WHITE,
-                    if (AppConfig.isNightTheme) 0.18f else 0.34f
-                )
-            } else {
-                if (AppConfig.isNightTheme) {
-                    AppColorUtils.withAlpha(Color.rgb(52, 52, 56), 0.46f)
-                } else {
-                    AppColorUtils.withAlpha(Color.rgb(120, 120, 128), 0.20f)
-                }
-            }
+    private fun sideNavigationSelection(selected: Boolean, horizontal: Int, vertical: Int): Drawable? {
+        if (!selected) return null
+        val fill = if (AppConfig.isEInkMode) {
+            AppColorUtils.withAlpha(Color.BLACK, .12f)
         } else {
-            Color.TRANSPARENT
+            WindowStyle.selectionFill(this)
         }
-        return InsetDrawable(
-            GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = UiCorner.actionRadius(this@MainActivity)
-                setColor(fill)
-                setStroke(0, Color.TRANSPARENT)
-            },
-            4.dpToPx(),
-            5.dpToPx(),
-            4.dpToPx(),
-            5.dpToPx()
-        )
-    }
-
-    private fun createSideNavigationGroupDrawable(selected: Boolean): Drawable {
-        val fill = if (selected) {
-            if (AppConfig.isNightTheme) {
-                AppColorUtils.withAlpha(Color.rgb(52, 52, 56), 0.42f)
-            } else {
-                AppColorUtils.withAlpha(Color.rgb(120, 120, 128), 0.18f)
-            }
-        } else {
-            Color.TRANSPARENT
-        }
-        return InsetDrawable(
-            GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = UiCorner.actionRadius(this@MainActivity)
-                setColor(fill)
-                setStroke(0, Color.TRANSPARENT)
-            },
-            12.dpToPx(),
-            0,
-            12.dpToPx(),
-            0
-        )
+        val shape = UiCorner.opaqueRounded(fill, UiCorner.actionRadius(this))
+        val x = horizontal.dpToPx()
+        val y = vertical.dpToPx()
+        return InsetDrawable(shape, x, y, x, y)
     }
 
     private fun createLiquidGlassShellDrawable(

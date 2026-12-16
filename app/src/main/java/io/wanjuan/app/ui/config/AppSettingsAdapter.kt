@@ -19,7 +19,7 @@ import io.wanjuan.app.lib.prefs.Preference as AppPreference
 import io.wanjuan.app.lib.prefs.PreferenceItemStyle
 import io.wanjuan.app.lib.prefs.SwitchPreference
 import io.wanjuan.app.lib.theme.UiCorner
-import io.wanjuan.app.lib.theme.primaryColor
+import io.wanjuan.app.lib.theme.WindowStyle
 import io.wanjuan.app.lib.theme.primaryTextColor
 import io.wanjuan.app.lib.theme.secondaryTextColor
 
@@ -27,7 +27,7 @@ import io.wanjuan.app.lib.theme.secondaryTextColor
 internal class AppSettingsAdapter(screen: PreferenceScreen, private val home: Boolean = false) : PreferenceGroupAdapter(screen.apply { prepareSettingsLayout() }) {
     private val context = screen.context
     private val ink = context.primaryTextColor
-    private val accent = if (AppConfig.isEInkMode) ink else context.primaryColor
+    private val accent = WindowStyle.accent(context)
     private val iconTint = ColorUtils.setAlphaComponent(ink, 184)
     private val shortcutSurface = ColorUtils.setAlphaComponent(accent, if (AppConfig.isNightTheme) 46 else 24)
 

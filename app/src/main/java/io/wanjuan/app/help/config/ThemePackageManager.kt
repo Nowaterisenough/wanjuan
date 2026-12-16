@@ -2,12 +2,15 @@ package io.wanjuan.app.help.config
 
 import android.content.Context
 import androidx.annotation.Keep
+import io.wanjuan.app.R
 import io.wanjuan.app.constant.PreferKey
 import io.wanjuan.app.utils.FileUtils
 import io.wanjuan.app.utils.GSON
 import io.wanjuan.app.utils.externalFiles
 import io.wanjuan.app.utils.fromJsonObject
 import io.wanjuan.app.utils.getFile
+import io.wanjuan.app.utils.getCompatColor
+import io.wanjuan.app.utils.hexString
 import io.wanjuan.app.utils.getPrefString
 import io.wanjuan.app.utils.normalizeFileName
 import io.wanjuan.app.utils.compress.ZipUtils
@@ -213,8 +216,8 @@ object ThemePackageManager {
         val config = pkg.config ?: ThemeConfig.Config(
             themeName = pkg.name,
             isNightTheme = pkg.isNightTheme,
-            primaryColor = "#795548",
-            accentColor = "#E53935",
+            primaryColor = "#${appCtx.getCompatColor(R.color.primary).hexString}",
+            accentColor = "#${appCtx.getCompatColor(R.color.accent).hexString}",
             backgroundColor = if (pkg.isNightTheme) "#212121" else "#F5F5F5",
             bottomBackground = if (pkg.isNightTheme) "#303030" else "#EEEEEE",
             transparentNavBar = true,

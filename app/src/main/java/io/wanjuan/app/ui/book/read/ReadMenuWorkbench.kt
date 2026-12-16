@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.StateListDrawable
 import android.text.InputType
 import android.text.TextUtils
 import android.view.Gravity
@@ -33,6 +34,8 @@ import io.wanjuan.app.ui.book.read.config.ReaderAdvancedSettingsHost
 import io.wanjuan.app.ui.book.read.config.ReaderCommentColorPanel
 import io.wanjuan.app.ui.book.read.config.ReaderSheetStyle
 import io.wanjuan.app.ui.book.read.config.ReaderUiStyle as Ui
+import io.wanjuan.app.ui.widget.SegmentSelection
+import io.wanjuan.app.ui.widget.segmentSelection
 import io.wanjuan.app.utils.ColorUtils
 import io.wanjuan.app.utils.getPrefBoolean
 import io.wanjuan.app.utils.postEvent
@@ -108,6 +111,8 @@ class ReadMenuWorkbench(
     private val sheet = column()
     private val navigation = row()
     private val navigationItems = ArrayList<LinearLayout>()
+    // refresh() recreates panel views, including during a change of selection.
+    private val choiceSelections = mutableMapOf<List<String>, SegmentSelection>()
 
     init {
         orientation = VERTICAL
@@ -139,6 +144,7 @@ class ReadMenuWorkbench(
         hideKeyboard()
         onPanelChange?.invoke()
         val previous = page
+        if (previous != next) choiceSelections.clear()
         if (next == Page.SETTINGS && selectedNavigation() != 4) settingsScrollY = 0
         if (next == Page.SCOPE) scopeParent = previous
         sheet.animate().cancel()
@@ -220,7 +226,6 @@ class ReadMenuWorkbench(
         val border = if (AppConfig.isEInkMode) colors.text else colors.line
         val surface = ColorUtils.withAlpha(colors.surface, ReaderSheetStyle.menuOpacity)
         sheet.background = rounded(surface, 16, border)
-        navigation.background = rounded(surface, 16, border)
         sheet.elevation = if (AppConfig.isEInkMode) 0f else dp(2).toFloat()
         navigation.elevation = if (AppConfig.isEInkMode) 0f else dp(4).toFloat()
         panelHost.isVisible = expanded
@@ -232,7 +237,7 @@ class ReadMenuWorkbench(
         } else {
             buildPanel()
         }
-        updateNavigation()
+        updateNavigation(surface, border)
     }
 
     fun setAutoRunning(running: Boolean) {
@@ -413,19 +418,22 @@ class ReadMenuWorkbench(
         else -> 3
     }
 
-    private fun updateNavigation() {
+    private fun updateNavigation(surface: Int, border: Int) {
         val colors = palette
+        val selected = selectedNavigation()
         navigationItems.forEachIndexed { index, tab ->
-            val selected = selectedNavigation() == index
-            tab.isSelected = selected
-            tab.background = if (selected) rounded(colors.selected, 11,
-                if (AppConfig.isEInkMode) colors.text else Color.TRANSPARENT) else null
-            val tint = if (selected) colors.accentText else colors.text
-            (tab.getChildAt(0) as ImageView).setColorFilter(tint)
-            (tab.getChildAt(1) as TextView).apply {
-                setTextColor(tint)
-                setTypeface(Typeface.DEFAULT, if (selected) Typeface.BOLD else Typeface.NORMAL)
+            tab.background = StateListDrawable().apply {
+                addState(intArrayOf(android.R.attr.state_pressed), rounded(colors.well, 11))
             }
+            (tab.getChildAt(1) as TextView).setTypeface(Typeface.DEFAULT,
+                if (selected == index) Typeface.BOLD else Typeface.NORMAL)
+        }
+        val stroke = if (AppConfig.isEInkMode) colors.text else Color.TRANSPARENT
+        navigation.segmentSelection.bind(navigation, selected, rounded(surface, 16, border),
+            rounded(colors.selected, 11, stroke), colors.accentText, colors.text) { slot, tint ->
+            val tab = (slot as FrameLayout).getChildAt(0) as LinearLayout
+            (tab.getChildAt(0) as ImageView).setColorFilter(tint)
+            (tab.getChildAt(1) as TextView).setTextColor(tint)
         }
     }
 
@@ -731,10 +739,17 @@ class ReadMenuWorkbench(
     internal fun choiceRow(parent: LinearLayout, title: String, choices: List<String>, selected: Int, choose: (Int) -> Unit) {
         val line = row()
         line.addView(text(title), LayoutParams(0, dp(46), 1f))
-        val options = row()
-        Ui.segments(options, choices, selected) { if (it != selected) choose(it) }
-        line.addView(options, LayoutParams(0, -2, 2f))
+        line.addView(choiceBar(choices, selected, choose), LayoutParams(0, -2, 2f))
         parent.addView(line)
+    }
+
+    internal fun choiceBar(labels: List<String>, selected: Int, choose: (Int) -> Unit): LinearLayout {
+        val options = row()
+        val selection = choiceSelections.getOrPut(labels) { SegmentSelection() }
+        Ui.segments(options, labels, selected, selection, isShown && isLaidOut) {
+            if (it != selected) choose(it)
+        }
+        return options
     }
 
     internal fun input(hint: String, value: String = "") = EditText(context).apply {

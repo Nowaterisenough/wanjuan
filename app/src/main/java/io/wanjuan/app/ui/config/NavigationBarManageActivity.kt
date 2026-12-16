@@ -32,6 +32,7 @@ import io.wanjuan.app.lib.theme.secondaryTextColor
 import io.wanjuan.app.ui.file.HandleFileContract
 import io.wanjuan.app.ui.image.ImageCropContract
 import io.wanjuan.app.ui.widget.number.NumberPickerDialog
+import io.wanjuan.app.ui.widget.selectTab
 import io.wanjuan.app.utils.ImageCropHelper
 import io.wanjuan.app.utils.applyNavigationBarMargin
 import io.wanjuan.app.utils.externalFiles
@@ -163,17 +164,6 @@ class NavigationBarManageActivity : BaseActivity<ActivityThemeManageBinding>() {
     }
 
     private fun initView() = binding.run {
-        tabBar.background = UiCorner.opaqueRounded(
-            ContextCompat.getColor(this@NavigationBarManageActivity, R.color.background_menu),
-            UiCorner.panelRadius(this@NavigationBarManageActivity)
-        )
-        listOf(btnDay, btnNight).forEach {
-            it.background = UiCorner.actionSelector(
-                android.graphics.Color.TRANSPARENT,
-                ContextCompat.getColor(this@NavigationBarManageActivity, R.color.background_card),
-                UiCorner.actionRadius(this@NavigationBarManageActivity)
-            )
-        }
         btnAdd.text = getString(R.string.theme_add)
         btnAdd.background = UiCorner.actionSelector(
             ContextCompat.getColor(this@NavigationBarManageActivity, R.color.background_card),
@@ -230,10 +220,7 @@ class NavigationBarManageActivity : BaseActivity<ActivityThemeManageBinding>() {
     }
 
     private fun updateTabs() = binding.run {
-        btnDay.isSelected = !isNightMode
-        btnNight.isSelected = isNightMode
-        btnDay.setTextColor(if (!isNightMode) accentColor else primaryTextColor)
-        btnNight.setTextColor(if (isNightMode) accentColor else primaryTextColor)
+        tabBar.selectTab(if (isNightMode) 1 else 0)
     }
 
     private fun loadPackages() {

@@ -18,6 +18,8 @@ import androidx.appcompat.content.res.AppCompatResources
 import androidx.appcompat.widget.SwitchCompat
 import io.wanjuan.app.R
 import io.wanjuan.app.help.config.AppConfig
+import io.wanjuan.app.ui.widget.SegmentSelection
+import io.wanjuan.app.ui.widget.segmentSelection
 import kotlin.math.roundToInt
 
 /** Shared dimensions for reader controls; book typography is configured separately. */
@@ -91,35 +93,37 @@ object ReaderUiStyle {
         setPadding(inset, 0, inset, 0)
     }
 
-    fun segments(
-        container: LinearLayout, labels: List<String>, selected: Int, onClick: (Int) -> Unit
+    internal fun segments(
+        container: LinearLayout, labels: List<String>, selected: Int,
+        selection: SegmentSelection = container.segmentSelection,
+        animate: Boolean = container.isShown && container.isLaidOut,
+        onClick: (Int) -> Unit
     ) = with(container) {
         val colors = ReaderSheetStyle.textReader(context)
-        removeAllViews()
         val gap = dp(context, 3)
         setPadding(gap, gap, gap, gap)
-        background = rounded(context, colors.panel, 10)
-        labels.forEachIndexed { index, label ->
-            val active = selected == index
-            val tab = TextView(context).apply {
-                text = label
-                textSize = TEXT_CAPTION.toFloat()
-                includeFontPadding = false
-                gravity = Gravity.CENTER
-                isSelected = active
-                isFocusable = true
-                minHeight = dp(context, 34)
-                setPadding(gap, gap, gap, gap)
-                setTextColor(if (active) colors.textColor else colors.secondaryTextColor)
-                if (active) {
-                    setTypeface(typeface, Typeface.BOLD)
-                    background = rounded(context, colors.surface, 8,
-                        if (AppConfig.isEInkMode) colors.textColor else Color.TRANSPARENT)
-                }
-                setOnClickListener { onClick(index) }
+        if (childCount != labels.size) {
+            removeAllViews()
+            repeat(labels.size) {
+                addView(TextView(context).apply {
+                    textSize = TEXT_CAPTION.toFloat()
+                    includeFontPadding = false
+                    gravity = Gravity.CENTER
+                    isFocusable = true
+                    minHeight = dp(context, 34)
+                    setPadding(gap, gap, gap, gap)
+                }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             }
-            addView(tab, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
+        labels.forEachIndexed { index, label ->
+            val tab = getChildAt(index) as TextView
+            if (tab.text != label) tab.text = label
+            tab.setTypeface(Typeface.DEFAULT, if (index == selected) Typeface.BOLD else Typeface.NORMAL)
+            tab.setOnClickListener { onClick(index) }
+        }
+        selection.bind(container, selected, rounded(context, colors.panel, 10),
+            rounded(context, colors.panelStrong, 8, if (AppConfig.isEInkMode) colors.textColor else Color.TRANSPARENT),
+            colors.accentTextColor, colors.secondaryTextColor, animate)
     }
 
     fun tintSwitch(view: SwitchCompat) {

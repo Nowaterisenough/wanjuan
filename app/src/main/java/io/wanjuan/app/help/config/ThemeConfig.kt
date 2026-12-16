@@ -17,6 +17,7 @@ import io.wanjuan.app.lib.theme.ThemeStore
 import io.wanjuan.app.model.BookCover
 import io.wanjuan.app.utils.BitmapUtils
 import io.wanjuan.app.utils.ColorUtils
+import io.wanjuan.app.utils.defaultSharedPreferences
 import io.wanjuan.app.utils.FileUtils
 import io.wanjuan.app.utils.GSON
 import io.wanjuan.app.utils.externalFiles
@@ -75,8 +76,23 @@ object ThemeConfig {
     }
 
     fun applyDayNightInit(context: Context) {
+        migrateDefaultColors(context)
         applyTheme(context)
         initNightMode()
+    }
+
+    private fun migrateDefaultColors(context: Context) = with(context) {
+        // Only replace the original built-in palette, preserving edited and imported themes.
+        val name = getPrefString(PreferKey.dThemeName).orEmpty()
+        if ((name.isEmpty() || name == "默认") &&
+            getPrefInt(PreferKey.cPrimary, 0) == 0xFF795548.toInt() &&
+            getPrefInt(PreferKey.cAccent, 0) == 0xFFE53935.toInt()
+        ) {
+            defaultSharedPreferences.edit()
+                .remove(PreferKey.cPrimary)
+                .remove(PreferKey.cAccent)
+                .apply()
+        }
     }
 
     private fun initNightMode() {
@@ -244,7 +260,13 @@ object ThemeConfig {
         if (configFile.exists()) {
             kotlin.runCatching {
                 val json = configFile.readText()
-                return GSON.fromJsonArray<Config>(json).getOrThrow()
+                return GSON.fromJsonArray<Config>(json).getOrThrow().map { theme ->
+                    if (!theme.isNightTheme && theme.themeName == "默认" &&
+                        theme.primaryColor.equals("#795548", true) && theme.accentColor.equals("#E53935", true)
+                    ) {
+                        theme.copy(primaryColor = "#0A84FF", accentColor = "#0A84FF")
+                    } else theme
+                }
             }.onFailure {
                 it.printOnDebug()
             }

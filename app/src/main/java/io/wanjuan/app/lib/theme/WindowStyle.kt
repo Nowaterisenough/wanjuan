@@ -26,7 +26,16 @@ import io.wanjuan.app.utils.getCompatColor
 internal object WindowStyle {
     enum class Action { PRIMARY, SECONDARY, LINK, REMOVE }
 
-    fun accent(context: Context): Int {
+    fun accent(context: Context): Int =
+        if (AppConfig.isEInkMode) context.primaryTextColor else context.accentColor
+
+    fun selectionFill(context: Context): Int {
+        val surface = context.getCompatColor(R.color.background_card)
+        if (AppConfig.isEInkMode) return surface
+        return ColorUtils.blendARGB(surface, context.accentColor, if (AppConfig.isNightTheme) .24f else .12f)
+    }
+
+    private fun actionText(context: Context): Int {
         val surface = context.getCompatColor(R.color.background_card)
         if (AppConfig.isEInkMode) return context.primaryTextColor
         val color = ColorUtils.setAlphaComponent(context.accentColor, 255)
@@ -51,7 +60,7 @@ internal object WindowStyle {
             AppConfig.isEInkMode -> ink
             role == Action.REMOVE -> context.getCompatColor(R.color.action_remove)
             role == Action.SECONDARY -> context.getCompatColor(R.color.secondaryText)
-            else -> accent
+            else -> actionText(context)
         }
         val fill = if (role == Action.PRIMARY) ColorUtils.setAlphaComponent(accent, 28) else Color.TRANSPARENT
         val pressed = ColorUtils.setAlphaComponent(color, 42)

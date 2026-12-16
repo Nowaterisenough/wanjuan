@@ -1,10 +1,11 @@
 package io.wanjuan.app.ui.widget
 
 import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.StateListDrawable
-import android.graphics.Typeface
 import android.text.TextUtils
 import android.util.AttributeSet
 import android.view.LayoutInflater
@@ -16,6 +17,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import io.wanjuan.app.R
 import io.wanjuan.app.lib.theme.UiCorner
+import io.wanjuan.app.lib.theme.WindowStyle
 import io.wanjuan.app.lib.theme.accentColor
 import io.wanjuan.app.utils.dpToPx
 
@@ -45,6 +47,13 @@ class RoundedTagBarView @JvmOverloads constructor(
     private var items = emptyList<Item>()
     private var selectedIndex = RecyclerView.NO_POSITION
     private var underline = false
+    private val selection = SegmentSelection()
+    private val activeText = context.accentColor
+    private val normalText = ContextCompat.getColor(context, R.color.primaryText)
+    private val card = UiCorner.opaqueRounded(
+        WindowStyle.selectionFill(context), UiCorner.actionRadius(context)
+    )
+    private val line by lazy { marker() }
     private var onTagClick: ((Int) -> Unit)? = null
     private var onTagLongClick: ((Int) -> Boolean)? = null
 
@@ -57,6 +66,12 @@ class RoundedTagBarView @JvmOverloads constructor(
         val horizontalPadding = resources.getDimensionPixelSize(R.dimen.bookshelf_tag_bar_padding_horizontal)
         val verticalPadding = resources.getDimensionPixelSize(R.dimen.bookshelf_tag_bar_padding_vertical)
         setPadding(horizontalPadding, verticalPadding, horizontalPadding, verticalPadding)
+        // Adapter positions stay meaningful as the visible children scroll and are recycled.
+        recyclerView.addItemDecoration(object : RecyclerView.ItemDecoration() {
+            override fun onDraw(canvas: Canvas, parent: RecyclerView, state: RecyclerView.State) {
+                selection.drawHighlight(canvas, parent, if (underline) line else card, parent::getChildAdapterPosition)
+            }
+        })
         addView(
             recyclerView,
             LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
@@ -74,17 +89,14 @@ class RoundedTagBarView @JvmOverloads constructor(
         adapter.notifyDataSetChanged()
     }
 
-    private fun marker(): StateListDrawable {
+    private fun marker(): LayerDrawable {
         val line = GradientDrawable().apply {
             cornerRadius = 2.dpToPx().toFloat()
             setColor(context.accentColor)
         }
-        val underline = LayerDrawable(arrayOf(line)).apply {
+        return LayerDrawable(arrayOf(line)).apply {
             setLayerSize(0, 18.dpToPx(), 3.dpToPx())
             setLayerGravity(0, Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM)
-        }
-        return StateListDrawable().apply {
-            addState(intArrayOf(android.R.attr.state_selected), underline)
         }
     }
 
@@ -96,6 +108,7 @@ class RoundedTagBarView @JvmOverloads constructor(
         }
         this.items = items.toList()
         this.selectedIndex = normalizeIndex(selectedIndex)
+        updateSelection(animate = false)
         adapter.notifyDataSetChanged()
         if (this.selectedIndex != RecyclerView.NO_POSITION) {
             scrollToIndex(this.selectedIndex, smooth = false)
@@ -112,6 +125,7 @@ class RoundedTagBarView @JvmOverloads constructor(
         }
         val oldIndex = selectedIndex
         selectedIndex = newIndex
+        updateSelection(animate = isShown && isLaidOut)
         if (oldIndex in items.indices) {
             adapter.notifyItemChanged(oldIndex)
         }
@@ -122,6 +136,17 @@ class RoundedTagBarView @JvmOverloads constructor(
     }
 
     fun getSelectedIndex(): Int = selectedIndex
+
+    private fun updateSelection(animate: Boolean) {
+        selection.moveTo(items.size, selectedIndex, animate) {
+            for (i in 0 until recyclerView.childCount) {
+                val label = recyclerView.getChildAt(i) as TextView
+                val position = recyclerView.getChildAdapterPosition(label)
+                label.setTextColor(selection.labelColor(position, activeText, normalText))
+            }
+            recyclerView.invalidate()
+        }
+    }
 
     fun setOnTagClickListener(listener: ((Int) -> Unit)?) {
         onTagClick = listener
@@ -172,11 +197,9 @@ class RoundedTagBarView @JvmOverloads constructor(
         override fun onCreateViewHolder(parent: android.view.ViewGroup, viewType: Int): TagViewHolder {
             val textView = LayoutInflater.from(parent.context)
                 .inflate(R.layout.item_bookshelf_group_tag, parent, false) as TextView
-            textView.background = UiCorner.actionSelector(
-                android.graphics.Color.TRANSPARENT,
-                ContextCompat.getColor(parent.context, R.color.background_card),
-                UiCorner.actionRadius(parent.context)
-            )
+            textView.background = StateListDrawable().apply {
+                addState(intArrayOf(android.R.attr.state_pressed), card.constantState?.newDrawable())
+            }
             return TagViewHolder(textView)
         }
 
@@ -193,10 +216,11 @@ class RoundedTagBarView @JvmOverloads constructor(
             }
             holder.textView.alpha = item.alpha
             holder.textView.isSelected = position == selectedIndex
+            holder.textView.setTextColor(selection.labelColor(position, activeText, normalText))
             if (underline) holder.textView.apply {
                 if (layoutParams.height != LayoutParams.MATCH_PARENT) {
                     layoutParams = layoutParams.apply { height = LayoutParams.MATCH_PARENT }
-                    background = marker()
+                    background = null
                     textSize = 14f
                     setPadding(10.dpToPx(), 0, 10.dpToPx(), 3.dpToPx())
                 }

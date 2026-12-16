@@ -1,6 +1,7 @@
 package io.wanjuan.app.ui.dict
 
 import android.content.Intent
+import android.graphics.drawable.InsetDrawable
 import android.os.Build
 import android.os.Bundle
 import android.text.method.LinkMovementMethod
@@ -27,10 +28,12 @@ import io.wanjuan.app.data.entities.DictRule
 import io.wanjuan.app.databinding.DialogDictBinding
 import io.wanjuan.app.help.GlideImageGetter
 import io.wanjuan.app.help.TextViewTagHandler
+import io.wanjuan.app.help.config.AppConfig
 import io.wanjuan.app.lib.theme.UiCorner
 import io.wanjuan.app.lib.theme.WindowStyle
 import io.wanjuan.app.ui.dict.rule.DictRuleActivity
 import io.wanjuan.app.ui.widget.dialog.PhotoDialog
+import io.wanjuan.app.ui.widget.segmentSelection
 import io.wanjuan.app.utils.dpToPx
 import io.wanjuan.app.utils.getCompatColor
 import io.wanjuan.app.utils.setHtml
@@ -88,6 +91,13 @@ class DictDialog() : BaseDialogFragment(R.layout.dialog_dict) {
         binding.close.setOnClickListener { dismiss() }
         binding.rules.setOnClickListener { openRules() }
         WindowStyle.action(binding.retry, WindowStyle.Action.PRIMARY)
+        if (!AppConfig.isEInkMode) with(binding.tabLayout) {
+            val fill = WindowStyle.selectionFill(context)
+            val indicator = UiCorner.opaqueRounded(fill, UiCorner.actionRadius(context))
+            setSelectedTabIndicator(InsetDrawable(indicator, 3.dpToPx()))
+            setSelectedTabIndicatorColor(fill)
+            setSelectedTabIndicatorGravity(TabLayout.INDICATOR_GRAVITY_STRETCH)
+        }
         binding.tabLayout.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
             override fun onTabReselected(tab: TabLayout.Tab) {
                 if (binding.notice.isVisible) search(tab.tag as DictRule)
@@ -117,6 +127,7 @@ class DictDialog() : BaseDialogFragment(R.layout.dialog_dict) {
             try {
                 val rules = viewModel.enabledRules()
                 val tabs = binding.tabLayout
+                tabs.segmentSelection.reset()
                 tabs.removeAllTabs()
                 tabs.isVisible = rules.isNotEmpty()
                 if (rules.isEmpty()) {
@@ -149,14 +160,16 @@ class DictDialog() : BaseDialogFragment(R.layout.dialog_dict) {
 
     private fun updateDictTabs() = with(binding.tabLayout) {
         val accent = WindowStyle.accent(context)
-        for (index in 0 until tabCount) {
-            val tab = getTabAt(index) ?: continue
-            val selected = tab.isSelected
-            (tab.customView as? TextView)?.apply {
-                isSelected = selected
-                setTextColor(if (selected) accent else context.getCompatColor(R.color.secondaryText))
-                background = if (selected) UiCorner.opaqueRounded(
-                    context.getCompatColor(R.color.background_menu), UiCorner.actionRadius(context)) else null
+        val secondary = context.getCompatColor(R.color.secondaryText)
+        val selection = segmentSelection
+        selection.moveTo(tabCount, selectedTabPosition, isShown && isLaidOut) {
+            for (index in 0 until tabCount) {
+                val label = getTabAt(index)?.customView as? TextView ?: continue
+                label.setTextColor(selection.labelColor(index, accent, secondary))
+                if (AppConfig.isEInkMode) {
+                    label.background = if (index == selectedTabPosition) UiCorner.opaqueRounded(
+                        context.getCompatColor(R.color.background_menu), UiCorner.actionRadius(context)) else null
+                }
             }
         }
     }

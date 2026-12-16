@@ -8,8 +8,6 @@ import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import androidx.appcompat.widget.Toolbar
-import androidx.core.content.res.ResourcesCompat
-import androidx.core.graphics.drawable.DrawableCompat
 import androidx.fragment.app.FragmentManager
 import androidx.fragment.app.viewModels
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -23,6 +21,8 @@ import io.wanjuan.app.databinding.DialogFileChooserBinding
 import io.wanjuan.app.databinding.ItemFilePickerBinding
 import io.wanjuan.app.help.config.AppConfig
 import io.wanjuan.app.lib.dialogs.alert
+import io.wanjuan.app.lib.theme.UiCorner
+import io.wanjuan.app.lib.theme.WindowStyle
 import io.wanjuan.app.lib.theme.getPrimaryDisabledTextColor
 import io.wanjuan.app.lib.theme.getPrimaryTextColor
 import io.wanjuan.app.ui.file.HandleFileContract.Companion.FILE
@@ -31,6 +31,7 @@ import io.wanjuan.app.ui.widget.recycler.VerticalDivider
 import io.wanjuan.app.utils.ConvertUtils
 import io.wanjuan.app.utils.FileUtils
 import io.wanjuan.app.utils.applyTint
+import io.wanjuan.app.utils.dpToPx
 import io.wanjuan.app.utils.getCompatColor
 import io.wanjuan.app.utils.setLayout
 import io.wanjuan.app.utils.toastOnUi
@@ -169,10 +170,6 @@ class FilePickerDialog : BaseDialogFragment(R.layout.dialog_file_chooser),
         private val upIcon = ConvertUtils.toDrawable(FilePickerIcon.getUpDir())!!
         private val folderIcon = ConvertUtils.toDrawable(FilePickerIcon.getFolder())!!
         private val fileIcon = ConvertUtils.toDrawable(FilePickerIcon.getFile())!!
-        private val selectDrawable =
-            ResourcesCompat.getDrawable(resources, R.drawable.shape_radius_1dp, null)!!.apply {
-                DrawableCompat.setTint(this, primaryTextColor)
-            }
         var selectFile: File? = null
 
         override fun getViewBinding(parent: ViewGroup): ItemFilePickerBinding {
@@ -238,7 +235,10 @@ class FilePickerDialog : BaseDialogFragment(R.layout.dialog_file_chooser),
             }
             binding.root.isSelected = item == selectFile
             if (item == selectFile) {
-                binding.root.background = selectDrawable
+                binding.root.background = UiCorner.opaqueRoundedStroke(
+                    WindowStyle.selectionFill(context), UiCorner.panelRadius(context),
+                    1.dpToPx(), WindowStyle.accent(context)
+                )
             } else {
                 binding.root.setBackgroundColor(getCompatColor(R.color.transparent))
             }

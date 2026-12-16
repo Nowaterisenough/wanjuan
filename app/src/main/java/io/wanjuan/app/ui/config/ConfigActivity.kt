@@ -17,7 +17,7 @@ import io.wanjuan.app.base.VMBaseActivity
 import io.wanjuan.app.constant.EventBus
 import io.wanjuan.app.databinding.ActivityConfigBinding
 import io.wanjuan.app.lib.theme.UiCorner
-import io.wanjuan.app.lib.theme.primaryColor
+import io.wanjuan.app.lib.theme.WindowStyle
 import io.wanjuan.app.lib.theme.primaryTextColor
 import io.wanjuan.app.ui.book.read.config.ReaderAdvancedSettingsFragment
 import io.wanjuan.app.utils.observeEvent
@@ -79,7 +79,7 @@ class ConfigActivity : VMBaseActivity<ActivityConfigBinding, ConfigViewModel>() 
                 row.sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_FOCUSED)
                 val highlight = GradientDrawable().apply {
                     cornerRadius = UiCorner.panelRadius(row.context)
-                    setColor(ColorUtils.setAlphaComponent(row.context.primaryColor, 38))
+                    setColor(ColorUtils.setAlphaComponent(WindowStyle.accent(row.context), 38))
                     setBounds(0, 0, row.width, row.height)
                 }
                 row.overlay.add(highlight)

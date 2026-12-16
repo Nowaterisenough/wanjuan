@@ -92,7 +92,7 @@ internal class ReaderAppearancePager(
     private fun updateTabs(position: Int) {
         tabs.forEachIndexed { i, label ->
             label.isSelected = i == position
-            label.setTextColor(if (i == position) colors.textColor else colors.secondaryTextColor)
+            label.setTextColor(if (i == position) colors.accentTextColor else colors.secondaryTextColor)
             label.setTypeface(Typeface.DEFAULT, if (i == position) Typeface.BOLD else Typeface.NORMAL)
         }
     }

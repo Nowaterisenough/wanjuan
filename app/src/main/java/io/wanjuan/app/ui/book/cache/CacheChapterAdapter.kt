@@ -8,6 +8,8 @@ import io.wanjuan.app.R
 import io.wanjuan.app.base.adapter.DiffRecyclerAdapter
 import io.wanjuan.app.base.adapter.ItemViewHolder
 import io.wanjuan.app.databinding.ItemCacheChapterBinding
+import io.wanjuan.app.lib.theme.WindowStyle
+import io.wanjuan.app.lib.theme.primaryTextColor
 
 class CacheChapterAdapter(
     context: Context,
@@ -54,8 +56,11 @@ class CacheChapterAdapter(
 
     private fun updateSelectionState(binding: ItemCacheChapterBinding, item: CacheChapterItem) = binding.run {
         cbSelect.isVisible = selectionMode
-        cbSelect.isChecked = selectedKeys.contains(item.key)
-        root.isSelected = selectedKeys.contains(item.key)
+        val selected = item.key in selectedKeys
+        cbSelect.isChecked = selected
+        root.isSelected = selected
+        tvTitle.setTextColor(if (selected) WindowStyle.accent(context) else context.primaryTextColor)
+        root.setBackgroundColor(if (selected) WindowStyle.selectionFill(context) else android.graphics.Color.TRANSPARENT)
     }
 
     override fun registerListener(holder: ItemViewHolder, binding: ItemCacheChapterBinding) {

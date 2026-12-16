@@ -10,7 +10,7 @@ import androidx.annotation.ColorRes
 import androidx.core.content.ContextCompat
 import io.wanjuan.app.utils.ColorUtils
 import splitties.init.appCtx
-import androidx.core.graphics.toColorInt
+import io.wanjuan.app.R
 import androidx.core.content.edit
 
 /**
@@ -205,7 +205,7 @@ private constructor(private val mContext: Context) : ThemeStoreInterface {
                 ThemeUtils.resolveColor(
                     context,
                     androidx.appcompat.R.attr.colorPrimary,
-                    "#3482FF".toColorInt()
+                    ContextCompat.getColor(context, R.color.primary)
                 )
             )
         }
@@ -218,7 +218,7 @@ private constructor(private val mContext: Context) : ThemeStoreInterface {
                 ThemeUtils.resolveColor(
                     context,
                     androidx.appcompat.R.attr.colorPrimaryDark,
-                    "#1F6FE5".toColorInt()
+                    ContextCompat.getColor(context, R.color.primaryDark)
                 )
             )
         }
@@ -231,7 +231,7 @@ private constructor(private val mContext: Context) : ThemeStoreInterface {
                 ThemeUtils.resolveColor(
                     context,
                     androidx.appcompat.R.attr.colorAccent,
-                    "#0A84FF".toColorInt()
+                    ContextCompat.getColor(context, R.color.accent)
                 )
             )
         }

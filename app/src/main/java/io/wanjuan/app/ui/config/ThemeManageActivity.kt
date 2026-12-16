@@ -41,6 +41,7 @@ import io.wanjuan.app.lib.theme.secondaryTextColor
 import io.wanjuan.app.ui.file.HandleFileContract
 import io.wanjuan.app.ui.image.ImageCropContract
 import io.wanjuan.app.ui.widget.number.NumberPickerDialog
+import io.wanjuan.app.ui.widget.selectTab
 import io.wanjuan.app.ui.widget.seekbar.SeekBarChangeListener
 import io.wanjuan.app.utils.ColorUtils
 import io.wanjuan.app.utils.applyNavigationBarMargin
@@ -133,17 +134,6 @@ class ThemeManageActivity : BaseActivity<ActivityThemeManageBinding>(),
     }
 
     private fun initView() = binding.run {
-        tabBar.background = UiCorner.opaqueRounded(
-            ContextCompat.getColor(this@ThemeManageActivity, R.color.background_menu),
-            UiCorner.panelRadius(this@ThemeManageActivity)
-        )
-        listOf(btnDay, btnNight).forEach {
-            it.background = UiCorner.actionSelector(
-                Color.TRANSPARENT,
-                ContextCompat.getColor(this@ThemeManageActivity, R.color.background_card),
-                UiCorner.actionRadius(this@ThemeManageActivity)
-            )
-        }
         recyclerView.layoutManager = LinearLayoutManager(this@ThemeManageActivity)
         recyclerView.adapter = adapter
         (recyclerView.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
@@ -169,10 +159,7 @@ class ThemeManageActivity : BaseActivity<ActivityThemeManageBinding>(),
     }
 
     private fun updateTabs() = binding.run {
-        btnDay.isSelected = !isNightTheme
-        btnNight.isSelected = isNightTheme
-        btnDay.setTextColor(if (!isNightTheme) accentColor else primaryTextColor)
-        btnNight.setTextColor(if (isNightTheme) accentColor else primaryTextColor)
+        tabBar.selectTab(if (isNightTheme) 1 else 0)
     }
 
     private fun loadThemes() {
@@ -577,11 +564,11 @@ class ThemeManageActivity : BaseActivity<ActivityThemeManageBinding>(),
         val name = getString(if (isNightTheme) R.string.theme_night else R.string.theme_day)
         val primary = getPrefInt(
             if (isNightTheme) PreferKey.cNPrimary else PreferKey.cPrimary,
-            getCompatColor(if (isNightTheme) R.color.md_blue_grey_600 else R.color.md_brown_500)
+            getCompatColor(R.color.primary)
         )
         val accent = getPrefInt(
             if (isNightTheme) PreferKey.cNAccent else PreferKey.cAccent,
-            getCompatColor(if (isNightTheme) R.color.md_deep_orange_800 else R.color.md_red_600)
+            getCompatColor(R.color.accent)
         )
         val background = getPrefInt(
             if (isNightTheme) PreferKey.cNBackground else PreferKey.cBackground,

@@ -24,4 +24,5 @@
     <item name="top_bar_icon_tint" type="id" />
 
     <item name="reader_advanced_settings_host" type="id" />
+    <item name="segment_selection" type="id" />
 </resources>

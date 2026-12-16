@@ -20,13 +20,12 @@ import io.wanjuan.app.help.config.CoverCollectionManager
 import io.wanjuan.app.lib.dialogs.alert
 import io.wanjuan.app.lib.dialogs.selector
 import io.wanjuan.app.lib.theme.UiCorner
-import io.wanjuan.app.lib.theme.accentColor
 import io.wanjuan.app.lib.theme.applyUiBodyTypefaceDeep
 import io.wanjuan.app.lib.theme.applyUiLabelStyle
 import io.wanjuan.app.lib.theme.applyUiSectionTitleStyle
-import io.wanjuan.app.lib.theme.primaryTextColor
 import io.wanjuan.app.lib.theme.secondaryTextColor
 import io.wanjuan.app.lib.theme.uiTypeface
+import io.wanjuan.app.ui.widget.selectTab
 import io.wanjuan.app.ui.file.HandleFileContract
 import io.wanjuan.app.utils.externalFiles
 import io.wanjuan.app.utils.getFile
@@ -60,17 +59,6 @@ class CoverCollectionManageActivity : BaseActivity<ActivityCoverCollectionManage
     }
 
     private fun initView() = binding.run {
-        tabBar.background = UiCorner.opaqueRounded(
-            ContextCompat.getColor(this@CoverCollectionManageActivity, R.color.background_menu),
-            UiCorner.panelRadius(this@CoverCollectionManageActivity)
-        )
-        listOf(btnDay, btnNight).forEach {
-            it.background = UiCorner.actionSelector(
-                Color.TRANSPARENT,
-                ContextCompat.getColor(this@CoverCollectionManageActivity, R.color.background_card),
-                UiCorner.actionRadius(this@CoverCollectionManageActivity)
-            )
-        }
         adapter = Adapter()
         recyclerView.layoutManager = LinearLayoutManager(this@CoverCollectionManageActivity)
         recyclerView.adapter = adapter
@@ -95,10 +83,7 @@ class CoverCollectionManageActivity : BaseActivity<ActivityCoverCollectionManage
     }
 
     private fun updateTabs() = binding.run {
-        btnDay.isSelected = !isNight
-        btnNight.isSelected = isNight
-        btnDay.setTextColor(if (!isNight) accentColor else primaryTextColor)
-        btnNight.setTextColor(if (isNight) accentColor else primaryTextColor)
+        tabBar.selectTab(if (isNight) 1 else 0)
     }
 
     private fun loadCollections() {
