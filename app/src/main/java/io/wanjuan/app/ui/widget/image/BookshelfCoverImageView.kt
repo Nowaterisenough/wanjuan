@@ -53,6 +53,12 @@ class BookshelfCoverImageView @JvmOverloads constructor(context: Context, attrs:
         super.loadThumb(book, loadOnlyWifi, fragment, lifecycle)
     }
 
+    internal override fun clearCover() {
+        bookId.value = null
+        showSyncStatus(null, animate = false)
+        super.clearCover()
+    }
+
     private fun bindBook(book: Book) {
         val id = SyncIds.bookId(book)
         if (bookId.value != id) {

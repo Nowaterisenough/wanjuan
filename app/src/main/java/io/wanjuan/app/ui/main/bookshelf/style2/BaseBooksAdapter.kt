@@ -14,6 +14,7 @@ import io.wanjuan.app.ui.main.bookshelf.BookSeries
 import io.wanjuan.app.ui.main.bookshelf.SeriesShelfView
 import io.wanjuan.app.ui.main.bookshelf.ShelfRefreshState
 import io.wanjuan.app.ui.main.bookshelf.ShelfSeries
+import io.wanjuan.app.ui.main.bookshelf.clearShelfCovers
 
 abstract class BaseBooksAdapter<VH : RecyclerView.ViewHolder>(
     val context: Context,
@@ -36,8 +37,8 @@ abstract class BaseBooksAdapter<VH : RecyclerView.ViewHolder>(
             return when {
                 oldItem is BookSeries && newItem is BookSeries -> oldItem.key == newItem.key
                 oldItem is Book && newItem is Book -> {
-                    oldItem.name == newItem.name
-                            && oldItem.author == newItem.author
+                    oldItem.bookUrl == newItem.bookUrl && oldItem.origin == newItem.origin
+                            && oldItem.name == newItem.name && oldItem.author == newItem.author
                 }
 
                 oldItem is BookGroup && newItem is BookGroup -> {
@@ -117,6 +118,11 @@ abstract class BaseBooksAdapter<VH : RecyclerView.ViewHolder>(
             if (bundle.isEmpty) return null
             return bundle
         }
+    }
+
+    override fun onViewRecycled(holder: VH) {
+        super.onViewRecycled(holder)
+        holder.itemView.clearShelfCovers()
     }
 
     private val asyncListDiffer by lazy {

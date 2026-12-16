@@ -166,14 +166,12 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books),
             } else {
                 binding.rvBookshelf.layoutManager = GridLayoutManager(context, bookshelfLayout)
             }
-            binding.rvBookshelf.setRecycledViewPool(activityViewModel.booksGridRecycledViewPool)
         } else {
             if (binding.rvBookshelf.layoutManager !is LinearLayoutManager ||
                 binding.rvBookshelf.layoutManager is GridLayoutManager
             ) {
                 binding.rvBookshelf.layoutManager = LinearLayoutManager(context)
             }
-            binding.rvBookshelf.setRecycledViewPool(activityViewModel.booksListRecycledViewPool)
         }
     }
 
@@ -331,12 +329,8 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books),
     }
 
     override fun onDestroyView() {
-        super.onDestroyView()
-        /**
-         * 将 RecyclerView 中的视图全部回收到 RecycledViewPool 中
-         */
-        binding.rvBookshelf.setItemViewCacheSize(0)
         binding.rvBookshelf.adapter = null
+        super.onDestroyView()
     }
 
     override fun openSeries(series: BookSeries, details: Boolean) {

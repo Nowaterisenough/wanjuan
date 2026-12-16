@@ -19,7 +19,7 @@ object CoverThumbnailCache {
 
     private const val thumbWidth = 240
     private const val thumbHeight = 320
-    private const val dirName = "cover_thumbs_v3"
+    private const val dirName = "cover_thumbs_v4"
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private fun file(context: Context, key: String?, extension: String): File? {
@@ -39,30 +39,40 @@ object CoverThumbnailCache {
     fun saveAsync(context: Context, key: String?, drawable: Drawable) {
         if (key.isNullOrBlank()) return
         val source = (drawable as? BitmapDrawable)?.bitmap ?: return
-        if (source.isRecycled || source.width <= 0 || source.height <= 0) return
+        if (source.isRecycled) return
+        val size = CoverCropCalculator.fitWithin(
+            maxWidth = thumbWidth,
+            maxHeight = thumbHeight,
+            drawableWidth = source.width,
+            drawableHeight = source.height
+        ) ?: return
+        // Glide may reuse the source as soon as the view is rebound. Only queue owned pixels.
+        val thumb = runCatching {
+            if (size.width == source.width && size.height == source.height) {
+                source.copy(Bitmap.Config.ARGB_8888, false)
+            } else {
+                Bitmap.createScaledBitmap(source, size.width, size.height, true)
+            }
+        }.getOrNull() ?: return
         val appContext = context.applicationContext
         scope.launch {
-            runCatching {
-                val size = CoverCropCalculator.fitWithin(
-                    maxWidth = thumbWidth,
-                    maxHeight = thumbHeight,
-                    drawableWidth = source.width,
-                    drawableHeight = source.height
-                ) ?: return@runCatching
-                val thumb = Bitmap.createScaledBitmap(source, size.width, size.height, true)
+            try {
+                val extension = thumb.preferredCoverExtension()
+                val target = file(appContext, key, extension) ?: return@launch
+                if (target.length() > 0L) return@launch
+                target.parentFile?.mkdirs()
+                val temp = File.createTempFile("cover-", ".tmp", target.parentFile)
                 try {
-                    val extension = thumb.preferredCoverExtension()
-                    val target = file(appContext, key, extension) ?: return@runCatching
-                    if (target.exists() && target.length() > 0L) return@runCatching
-                    target.parentFile?.mkdirs()
-                    FileOutputStream(target).use { out ->
-                        thumb.compressPreservingAlpha(out, 86)
+                    if (FileOutputStream(temp).use { thumb.compressPreservingAlpha(it, 86) }) {
+                        temp.renameTo(target)
                     }
                 } finally {
-                    if (thumb !== source) {
-                        thumb.recycle()
-                    }
+                    temp.delete()
                 }
+            } catch (_: java.io.IOException) {
+                // A missing thumbnail can be regenerated on the next load.
+            } finally {
+                thumb.recycle()
             }
         }
     }

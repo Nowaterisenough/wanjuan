@@ -13,6 +13,7 @@ import io.wanjuan.app.ui.main.bookshelf.BookSeries
 import io.wanjuan.app.ui.main.bookshelf.SeriesShelfView
 import io.wanjuan.app.ui.main.bookshelf.ShelfRefreshState
 import io.wanjuan.app.ui.main.bookshelf.ShelfSeries
+import io.wanjuan.app.ui.main.bookshelf.clearShelfCovers
 
 abstract class BaseBooksAdapter<VB : ViewBinding>(context: Context, private val seriesCallback: CallBack, private val grid: Boolean = false, private val compact: Boolean = false) :
     DiffRecyclerAdapter<Any, VB>(context) {
@@ -25,8 +26,8 @@ abstract class BaseBooksAdapter<VB : ViewBinding>(context: Context, private val 
             override fun areItemsTheSame(oldItem: Any, newItem: Any): Boolean {
                 if (oldItem is BookSeries && newItem is BookSeries) return oldItem.key == newItem.key
                 if (oldItem !is Book || newItem !is Book) return false
-                return oldItem.name == newItem.name
-                        && oldItem.author == newItem.author
+                return oldItem.bookUrl == newItem.bookUrl && oldItem.origin == newItem.origin
+                        && oldItem.name == newItem.name && oldItem.author == newItem.author
             }
 
             override fun areContentsTheSame(oldItem: Any, newItem: Any): Boolean {
@@ -81,7 +82,6 @@ abstract class BaseBooksAdapter<VB : ViewBinding>(context: Context, private val 
 
         }
 
-    // Distinct types also keep the grid and list series cards apart in the shared holder pools.
     override fun getItemViewType(position: Int): Int = if (getItem(position) is BookSeries) {
         when {
             grid -> 3
@@ -119,6 +119,7 @@ abstract class BaseBooksAdapter<VB : ViewBinding>(context: Context, private val 
 
     override fun onViewRecycled(holder: ItemViewHolder) {
         super.onViewRecycled(holder)
+        holder.itemView.clearShelfCovers()
         holder.itemView.setOnClickListener(null)
         holder.itemView.setOnLongClickListener(null)
     }

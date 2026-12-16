@@ -16,6 +16,7 @@ import android.view.ViewGroup
 import androidx.appcompat.widget.AppCompatImageView
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
+import com.bumptech.glide.Glide
 import com.bumptech.glide.load.DecodeFormat
 import com.bumptech.glide.Priority
 import com.bumptech.glide.load.DataSource
@@ -23,6 +24,7 @@ import com.bumptech.glide.load.engine.GlideException
 import com.bumptech.glide.request.RequestListener
 import com.bumptech.glide.request.RequestOptions
 import com.bumptech.glide.request.target.Target
+import com.bumptech.glide.signature.ObjectKey
 import io.wanjuan.app.constant.AppPattern
 import io.wanjuan.app.help.CoverThumbnailCache
 import io.wanjuan.app.help.config.AppConfig
@@ -70,8 +72,8 @@ open class CoverImageView @JvmOverloads constructor(
     private val triggerChannel = Channel<Unit>(Channel.CONFLATED)
     var bitmapPath: String? = null
         private set
-    private var loadKey: String? = null
-    private var loadedKey: String? = null
+    private var loadKey: List<String?>? = null
+    private var coverTarget: Target<Drawable>? = null
     private var name: String? = null
     private var author: String? = null
     private var drawNameOverlayForCurrentCover = false
@@ -274,6 +276,19 @@ open class CoverImageView @JvmOverloads constructor(
         minimumWidth = width
     }
 
+    internal open fun clearCover() {
+        currentJob?.cancel()
+        currentJob = null
+        coverTarget?.let { Glide.with(appCtx).clear(it) }
+        coverTarget = null
+        loadKey = null
+        bitmapPath = null
+        name = null
+        author = null
+        drawNameOverlayForCurrentCover = false
+        setImageDrawable(null)
+    }
+
     private val glideListener by lazy {
         object : RequestListener<Drawable> {
 
@@ -285,7 +300,6 @@ open class CoverImageView @JvmOverloads constructor(
             ): Boolean {
                 triggerChannel.trySend(Unit)
                 needNameBitmap.put(bitmapPath.toString(), true)
-                loadedKey = null
                 return false
             }
 
@@ -299,7 +313,6 @@ open class CoverImageView @JvmOverloads constructor(
                 currentJob?.cancel()
                 currentJob = null
                 needNameBitmap.remove(bitmapPath.toString())
-                loadedKey = loadKey
                 invalidate()
                 return false
             }
@@ -328,7 +341,8 @@ open class CoverImageView @JvmOverloads constructor(
             fragment,
             lifecycle,
             forcePath = usingCollectionCover || forceOriginalCover,
-            allowNameOverlay = usingCollectionCover || !originalCover.isRealCoverPath()
+            allowNameOverlay = usingCollectionCover || !originalCover.isRealCoverPath(),
+            bookKey = CoverCollectionManager.coverKey(searchBook)
         )
     }
 
@@ -355,7 +369,8 @@ open class CoverImageView @JvmOverloads constructor(
             lifecycle,
             onLoadFinish,
             forcePath = usingCollectionCover || forceOriginalCover,
-            allowNameOverlay = usingCollectionCover || !originalCover.isRealCoverPath()
+            allowNameOverlay = usingCollectionCover || !originalCover.isRealCoverPath(),
+            bookKey = CoverCollectionManager.coverKey(book)
         )
     }
 
@@ -382,7 +397,8 @@ open class CoverImageView @JvmOverloads constructor(
             null,
             true,
             forcePath = usingCollectionCover || forceOriginalCover,
-            allowNameOverlay = usingCollectionCover || !originalCover.isRealCoverPath()
+            allowNameOverlay = usingCollectionCover || !originalCover.isRealCoverPath(),
+            bookKey = CoverCollectionManager.coverKey(book)
         )
     }
 
@@ -397,38 +413,42 @@ open class CoverImageView @JvmOverloads constructor(
         onLoadFinish: (() -> Unit)? = null,
         preferThumb: Boolean = false,
         forcePath: Boolean = false,
-        allowNameOverlay: Boolean? = null
+        allowNameOverlay: Boolean? = null,
+        bookKey: String? = null
     ) {
-        val currentAuthor = author?.replace(AppPattern.bdRegex, "")?.trim()?.also {
-            this.author = it
-        }
-        val currentName = name?.replace(AppPattern.bdRegex, "")?.trim()?.also {
-            this.name = it
-        }
+        val currentAuthor = author?.replace(AppPattern.bdRegex, "")?.trim()
+        val currentName = name?.replace(AppPattern.bdRegex, "")?.trim()
         val useThumb = preferThumb && !AppConfig.loadCoverHighQuality
         val newLoadKey = listOf(
-            path.orEmpty(),
-            currentName.orEmpty(),
-            currentAuthor.orEmpty(),
-            sourceOrigin.orEmpty(),
+            bookKey,
+            path,
+            currentName,
+            currentAuthor,
+            sourceOrigin,
             loadOnlyWifi.toString(),
             AppConfig.useDefaultCover.toString(),
             CoverCollectionManager.selectionKey(),
             useThumb.toString(),
             forcePath.toString(),
             allowNameOverlay.toString()
-        ).joinToString("|")
-        if (loadedKey == newLoadKey && drawable != null) {
+        )
+        // A → B → A can happen while B is still showing its placeholder.
+        if (loadKey == newLoadKey && coverTarget?.request?.isComplete == true && drawable != null) {
             return
         }
+        if (loadKey != newLoadKey && coverTarget != null) {
+            Glide.with(context).clear(this)
+        }
+        currentJob?.cancel()
+        currentJob = null
         loadKey = newLoadKey
+        this.author = currentAuthor
+        this.name = currentName
         this.bitmapPath = path
-        val thumbKey = "$sourceOrigin|$path|$currentName|$currentAuthor"
         val hasRealCover = path.isRealCoverPath()
         drawNameOverlayForCurrentCover =
             allowNameOverlay ?: (AppConfig.useDefaultCover && !forcePath || !hasRealCover)
-        if (AppConfig.useDefaultCover && !forcePath) {
-            loadedKey = newLoadKey
+        coverTarget = if (AppConfig.useDefaultCover && !forcePath) {
             ImageLoader.load(context, BookCover.defaultDrawable)
                 .centerCrop()
                 .into(this)
@@ -449,12 +469,13 @@ open class CoverImageView @JvmOverloads constructor(
             if (optionSourceOrigin != null) {
                 options = options.set(OkHttpModelLoader.sourceOriginOption, optionSourceOrigin)
             }
-            val thumbFile = if (useThumb) {
-                CoverThumbnailCache.existing(context, thumbKey)
-                    ?: CoverThumbnailCache.existing(context, "${optionSourceOrigin ?: sourceOrigin}|$path|$currentName|$currentAuthor")
-            } else {
-                null
+            // Different books can resolve the same cover address to different image data.
+            val cacheKey = listOf(optionSourceOrigin, bookKey, path, currentName, currentAuthor)
+                .joinToString("") { value -> "${value?.length ?: -1}:$value" }
+            if (bookKey != null) {
+                options = options.signature(ObjectKey(cacheKey))
             }
+            val thumbFile = if (useThumb) CoverThumbnailCache.existing(context, cacheKey) else null
             var builder = if (thumbFile != null) {
                 ImageLoader.load(context, thumbFile)
             } else if (fragment != null && lifecycle != null) {
@@ -513,7 +534,7 @@ open class CoverImageView @JvmOverloads constructor(
                         isFirstResource: Boolean
                     ): Boolean {
                         if (useThumb && thumbFile == null) {
-                            CoverThumbnailCache.saveAsync(context, thumbKey, resource)
+                            CoverThumbnailCache.saveAsync(context, cacheKey, resource)
                         }
                         return false
                     }

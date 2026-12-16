@@ -30,6 +30,14 @@ import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
+internal fun View.clearShelfCovers() {
+    if (this is SeriesShelfView) {
+        clearCovers()
+    } else {
+        findViewById<CoverImageView>(R.id.iv_cover)?.clearCover()
+    }
+}
+
 internal class SeriesShelfView(context: Context, grid: Boolean, compact: Boolean = false) : LinearLayout(context) {
     private val gutter = 2 * resources.getDimensionPixelSize(R.dimen.bookshelf_grid_cover_spacing)
     private val titleSpacing = resources.getDimensionPixelSize(R.dimen.bookshelf_grid_title_spacing)
@@ -88,6 +96,8 @@ internal class SeriesShelfView(context: Context, grid: Boolean, compact: Boolean
         offsets.right -= margin
     }
 
+    fun clearCovers() = covers.bind(emptyList())
+
     fun bind(series: BookSeries, click: () -> Unit, longClick: () -> Unit) {
         covers.bind(series.books)
         title.text = series.key.title
@@ -128,7 +138,7 @@ private class SeriesCoverStack(context: Context, private val gutter: Int, privat
         visibleCount = minOf(books.size, covers.size)
         covers.forEachIndexed { index, cover ->
             cover.isVisible = index < visibleCount
-            if (cover.isVisible) cover.loadThumb(books[index], false)
+            if (cover.isVisible) cover.loadThumb(books[index], false) else cover.clearCover()
         }
     }
 

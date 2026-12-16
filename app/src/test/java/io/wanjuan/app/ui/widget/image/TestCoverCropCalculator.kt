@@ -68,7 +68,7 @@ class TestCoverCropCalculator {
             "app/src/main/java/io/wanjuan/app/help/CoverThumbnailCache.kt"
         ).readText()
 
-        assertTrue(source.contains("cover_thumbs_v3"))
+        assertTrue(source.contains("cover_thumbs_v4"))
         assertTrue(source.contains("CoverCropCalculator.fitWithin("))
         assertFalse(source.contains("Bitmap.createScaledBitmap(source, thumbWidth, thumbHeight"))
     }
