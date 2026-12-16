@@ -11,6 +11,7 @@ import io.wanjuan.app.R
 import io.wanjuan.app.base.BaseViewModel
 import io.wanjuan.app.constant.AppLog
 import io.wanjuan.app.constant.AppPattern
+import io.wanjuan.app.constant.BookSourceType
 import io.wanjuan.app.constant.BookType
 import io.wanjuan.app.constant.EventBus
 import io.wanjuan.app.data.appDb
@@ -27,6 +28,7 @@ import io.wanjuan.app.help.book.getRemoteUrl
 import io.wanjuan.app.help.book.isLocal
 import io.wanjuan.app.help.book.isNotShelf
 import io.wanjuan.app.help.book.isSameNameAuthor
+import io.wanjuan.app.help.book.isVideo
 import io.wanjuan.app.help.book.isWebFile
 import io.wanjuan.app.help.book.removeType
 import io.wanjuan.app.help.book.updateTo
@@ -132,7 +134,9 @@ class BookInfoViewModel(application: Application) : BaseViewModel(application) {
         execute {
             val name = intent.getStringExtra("name") ?: ""
             val author = intent.getStringExtra("author") ?: ""
-            appDb.bookDao.getBook(name, author)?.let { book ->
+            val current = bookData.value?.bookUrl?.let { appDb.bookDao.getBook(it) }
+                ?: appDb.bookDao.getBook(name, author)
+            current?.let { book ->
                 upBook(book)
             }
         }
@@ -144,6 +148,10 @@ class BookInfoViewModel(application: Application) : BaseViewModel(application) {
                 appDb.bookSourceDao.getBookSource(book.origin)?.also {
                     hasCustomBtn = it.customButton
                 }
+            if (bookSource?.bookSourceType == BookSourceType.image && !book.isVideo) {
+                book.removeType(BookType.text, BookType.audio)
+                book.addType(BookType.image)
+            }
             bookData.postValue(book)
             upCoverByRule(book)
             if (book.tocUrl.isEmpty() && !book.isLocal) {
@@ -152,6 +160,7 @@ class BookInfoViewModel(application: Application) : BaseViewModel(application) {
                 val chapterList = appDb.bookChapterDao.getChapterList(book.bookUrl)
                 if (chapterList.isNotEmpty()) {
                     chapterListData.postValue(chapterList)
+                    chapterLoadingData.postValue(false)
                 } else {
                     loadChapter(book, isFromBookInfo = true)
                 }

@@ -7,6 +7,7 @@ import io.wanjuan.app.ui.book.confirmBookCacheClear
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -106,6 +107,7 @@ import io.wanjuan.app.ui.video.VideoPlayerActivity
 import io.wanjuan.app.ui.widget.dialog.PhotoDialog
 import io.wanjuan.app.ui.widget.dialog.VariableDialog
 import io.wanjuan.app.ui.widget.dialog.WaitDialog
+import io.wanjuan.app.ui.widget.selectTab
 import io.wanjuan.app.utils.ConvertUtils
 import io.wanjuan.app.utils.FileDoc
 import io.wanjuan.app.utils.GSON
@@ -232,6 +234,8 @@ class BookInfoActivity :
         }
     }
     private var chapterChanged = false
+    private var mangaGrid: MangaChapterGrid? = null
+    private var mangaHeader: MangaDetailHeader? = null
     private var detailPage = DetailPage.INTRO
     private val waitDialog by lazy { WaitDialog(this) }
     private var editMenuItem: MenuItem? = null
@@ -287,6 +291,7 @@ class BookInfoActivity :
     @SuppressLint("PrivateResource")
     override fun onActivityCreated(savedInstanceState: Bundle?) {
         binding.titleBar.setBackgroundResource(R.color.transparent)
+        binding.vwBg.setBackgroundColor(Color.TRANSPARENT)
         applyTitleBarColor()
         binding.refreshLayout?.setColorSchemeColors(accentColor)
         binding.arcView?.setBgColor(backgroundColor)
@@ -302,6 +307,7 @@ class BookInfoActivity :
         viewModel.bookData.observe(this) { showBook(it) }
         viewModel.chapterListData.observe(this) {
             upLoading(false, it)
+            book?.let { current -> updateReadingDetails(current, it) }
             if (detailPage == DetailPage.TOC) {
                 renderTocPreview(it)
             }
@@ -334,12 +340,13 @@ class BookInfoActivity :
         listOfNotNull(llDetailPanel, llInfoPage, llDetailContentPanel).forEach {
             it.background = UiCorner.rounded(panelColor, UiCorner.panelRadius(this@BookInfoActivity))
         }
-        listOfNotNull(tvTabIntro, tvTabToc, tvTabInfo, tvIntroToggle).forEach {
-            it.background = UiCorner.actionSelector(
-                transparent,
-                menuColor,
-                UiCorner.actionRadius(this@BookInfoActivity)
-            )
+        tvIntroToggle.background = UiCorner.actionSelector(
+            transparent, menuColor, UiCorner.actionRadius(this@BookInfoActivity)
+        )
+        listOf(tvChangeGroup, tvChangeSource, tvTocView).forEach { action ->
+            action.background = UiCorner.actionSelector(transparent, menuColor, UiCorner.actionRadius(this@BookInfoActivity))
+            action.setTextColor(accentColor)
+            action.textSize = 14f
         }
         tvShelf.background = UiCorner.actionStrokeSelector(
             actionColor,
@@ -620,6 +627,12 @@ class BookInfoActivity :
     }
 
     private fun showBook(book: Book) = binding.run {
+        val manga = book.isImage && !book.isVideo && !book.isAudio && !book.isWebFile
+        if (!manga && mangaHeader != null) {
+            mangaHeader?.detach()
+            mangaHeader = null
+            selectDetailLayout(false)
+        }
         showCover(book)
         tvName.text = book.name
         tvAuthor.text = getString(R.string.author_show, book.getRealAuthor())
@@ -627,17 +640,60 @@ class BookInfoActivity :
         tvLasted.text = getString(R.string.lasted_show, book.latestChapterTitle)
         upReadTime(book.name, book.author)
         showBookIntro(book)
+        updateReadingDetails(book, viewModel.chapterListData.value)
         if (book.isWebFile) {
-            llToc.gone()
             tvLasted.text = getString(R.string.lasted_show, getString(R.string.downloading))
-        } else {
-            llToc.gone()
         }
         menuCustomBtn?.isVisible = viewModel.hasCustomBtn
         upTvBookshelf()
         upKinds(book)
         upGroup(book.group)
         updateDetailContentPanelHeight()
+    }
+
+    private fun updateReadingDetails(value: Book, chapters: List<BookChapter>?) = binding.run {
+        if (value.isVideo || value.isAudio || value.isWebFile) {
+            llToc.gone()
+            return@run
+        }
+        val manga = value.isImage
+        val started = value.durChapterIndex > 0 || value.durChapterPos > 0
+        val count = chapters?.count { !it.isVolume } ?: 0
+        val chapter = chapters?.firstOrNull { !it.isVolume && it.index == value.durChapterIndex }
+        val title = chapter?.title?.takeIf { it.isNotBlank() } ?: value.durChapterTitle.orEmpty()
+        tvRead.setText(when {
+            manga && started -> R.string.manga_resume
+            manga -> R.string.manga_start
+            started -> R.string.continue_read
+            else -> R.string.start_read
+        })
+        tvTabToc.text = when {
+            manga && count > 0 -> getString(R.string.manga_chapter_count, count)
+            manga -> getString(R.string.manga_chapters)
+            count > 0 -> getString(R.string.book_chapter_count, count)
+            else -> getString(R.string.book_info_tab_toc)
+        }
+        llToc.isVisible = started && title.isNotBlank()
+        dividerToc?.isVisible = llToc.isVisible
+        if (llToc.isVisible) {
+            val position = if (manga && !value.isLocal && AppConfig.showMangaUi) {
+                getString(R.string.manga_position, title, value.durChapterPos.coerceAtLeast(0) + 1)
+            } else title
+            tvToc.text = getString(R.string.detail_read_until, position)
+        }
+        if (manga && mangaHeader == null) {
+            mangaHeader = MangaDetailHeader(this)
+            selectDetailLayout(true)
+        }
+        mangaHeader?.bind(value)
+        updateDetailContentPanelHeight()
+    }
+
+    private fun selectDetailLayout(manga: Boolean) = binding.run {
+        titleBar.title = getString(if (manga) R.string.manga_details else R.string.book_info)
+        llDetailTabs.removeView(tvTabToc)
+        llDetailTabs.addView(tvTabToc, if (manga) 0 else 1)
+        showDetailPage(if (manga) DetailPage.TOC else DetailPage.INTRO)
     }
 
     private fun showBookIntro(book: Book) {
@@ -895,6 +951,7 @@ class BookInfoActivity :
             if (AppConfig.isNightTheme) PreferKey.bookInfoBgImageN else PreferKey.bookInfoBgImage
         )
         if (!detailBg.isNullOrBlank()) {
+            binding.vwBg.setBackgroundColor(0x50000000)
             BookCover.loadBlur(this, detailBg, false, null)
                 .into(binding.bgBook)
         }
@@ -985,6 +1042,8 @@ class BookInfoActivity :
     }
 
     private fun showTocLoadingContent() = binding.run {
+        mangaGrid?.isVisible = false
+        tocScrollView.isVisible = true
         llTocPreview.removeAllViews()
         llTocPreview.addView(
             loadingContent(getString(R.string.load_toc)),
@@ -1034,10 +1093,10 @@ class BookInfoActivity :
         detailPage = page
         llIntroPage.visibility = if (page == DetailPage.INTRO) android.view.View.VISIBLE else android.view.View.GONE
         llTocPage.visibility = if (page == DetailPage.TOC) android.view.View.VISIBLE else android.view.View.GONE
-        tvTabIntro.isSelected = page == DetailPage.INTRO
-        tvTabToc.isSelected = page == DetailPage.TOC
-        tvTabIntro.setTextColor(if (page == DetailPage.INTRO) accentColor else secondaryTextColor)
-        tvTabToc.setTextColor(if (page == DetailPage.TOC) accentColor else secondaryTextColor)
+        val tab = if (page == DetailPage.INTRO) tvTabIntro else tvTabToc
+        llDetailTabs.selectTab(llDetailTabs.indexOfChild(tab),
+            track = ColorDrawable(Color.TRANSPARENT),
+            inactiveColor = secondaryTextColor)
         if (page == DetailPage.TOC) {
             renderTocPreview(viewModel.chapterListData.value)
         }
@@ -1052,6 +1111,18 @@ class BookInfoActivity :
             return@run
         }
         llTocPreview.removeAllViews()
+        if (mangaHeader != null && chapterList != null && chapterList.any { !it.isVolume }) {
+            val grid = mangaGrid ?: MangaChapterGrid(this@BookInfoActivity, ::openChapterDirect).also {
+                mangaGrid = it
+                llTocPage.addView(it, LinearLayout.LayoutParams(-1, -1))
+            }
+            tocScrollView.isVisible = false
+            grid.isVisible = true
+            grid.bind(chapterList, book?.durChapterIndex ?: 0)
+            return@run
+        }
+        mangaGrid?.isVisible = false
+        tocScrollView.isVisible = true
         val chapters = chapterList.orEmpty().filterNot { it.isVolume }
         val currentBook = book
         if (chapters.isEmpty() || currentBook == null) {
@@ -1147,6 +1218,7 @@ class BookInfoActivity :
             val readTime = withContext(IO) {
                 appDb.readRecordDao.getReadTime(bookName, ReadRecord.authorKey(author)) ?: 0L
             }
+            if (mangaHeader != null) binding.tvReadTime.isVisible = readTime > 0
             binding.tvReadTime.text = "${getString(R.string.reading_time_tag)} ${formatReadDuration(readTime)}"
         }
     }

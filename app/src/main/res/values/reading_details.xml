@@ -1,0 +1,11 @@
+<resources>
+    <string name="manga_details">Comic details</string>
+    <string name="manga_chapters">Chapters</string>
+    <string name="manga_chapter_count">Chapters · %1$d</string>
+    <string name="manga_chapter_number">Chapter %1$d</string>
+    <string name="manga_resume">Resume comic</string>
+    <string name="manga_start">Read comic</string>
+    <string name="manga_position">%1$s · Page %2$d</string>
+    <string name="detail_read_until">Last read · %1$s</string>
+    <string name="book_chapter_count">Contents · %1$d</string>
+</resources>

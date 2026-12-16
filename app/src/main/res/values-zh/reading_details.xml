@@ -1,0 +1,11 @@
+<resources>
+    <string name="manga_details">漫画详情</string>
+    <string name="manga_chapters">选话</string>
+    <string name="manga_chapter_count">选话 · %1$d 话</string>
+    <string name="manga_chapter_number">第 %1$d 话</string>
+    <string name="manga_resume">继续看漫画</string>
+    <string name="manga_start">开始看漫画</string>
+    <string name="manga_position">%1$s · 第 %2$d 页</string>
+    <string name="detail_read_until">读到 %1$s</string>
+    <string name="book_chapter_count">目录 · %1$d 章</string>
+</resources>
