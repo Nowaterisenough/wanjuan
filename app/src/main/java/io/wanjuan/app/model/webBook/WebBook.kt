@@ -21,6 +21,7 @@ import io.wanjuan.app.model.analyzeRule.AnalyzeRule.Companion.setCoroutineContex
 import io.wanjuan.app.model.jsSource.JsSourceBook
 import io.wanjuan.app.model.analyzeRule.AnalyzeUrl
 import io.wanjuan.app.model.analyzeRule.RuleData
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
@@ -230,28 +231,28 @@ object WebBook {
     ): Result<List<BookChapter>> {
         if (!bookSource.mainJs.isNullOrBlank()) return JsSourceBook.getChapterListAwait(bookSource, book)
         val key = chapterListLoadKey(bookSource, book, runPerJs)
-        val job = CoroutineScope(currentCoroutineContext()).async(start = CoroutineStart.LAZY) {
-            loadChapterListAwait(bookSource, book, runPerJs, isFromBookInfo)
-        }
-        val runningJob = chapterListJobs.putIfAbsent(key, job)
-        return if (runningJob == null) {
-            job.await()
-                .onFailure {
-                    currentCoroutineContext().ensureActive()
-                }
-                .map { it.chapters }
-                .also {
-                    chapterListJobs.remove(key, job)
-                }
-        } else {
+        val context = currentCoroutineContext()
+        while (true) {
+            context.ensureActive()
+            val job = CoroutineScope(context).async(start = CoroutineStart.LAZY) {
+                loadChapterListAwait(bookSource, book, runPerJs, isFromBookInfo)
+            }
+            val runningJob = chapterListJobs.putIfAbsent(key, job)
+            if (runningJob == null) {
+                job.invokeOnCompletion { chapterListJobs.remove(key, job) }
+                return job.await().map { it.chapters }
+            }
+
             job.cancel()
-            runningJob.await()
-                .onSuccess {
-                    applyChapterListBookState(book, it.book)
-                }
-                .onFailure {
-                    currentCoroutineContext().ensureActive()
-                }
+            val result = try {
+                runningJob.await()
+            } catch (e: CancellationException) {
+                // The owner may have left its screen while this caller still needs the catalog.
+                context.ensureActive()
+                chapterListJobs.remove(key, runningJob)
+                continue
+            }
+            return result.onSuccess { applyChapterListBookState(book, it.book) }
                 .map { it.chapters }
         }
     }

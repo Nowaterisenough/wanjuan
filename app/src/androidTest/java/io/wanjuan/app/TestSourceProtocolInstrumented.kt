@@ -1,7 +1,10 @@
 package io.wanjuan.app
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.wanjuan.app.data.entities.Book
+import io.wanjuan.app.data.entities.BookSource
 import io.wanjuan.app.data.entities.rule.ContentRule
+import io.wanjuan.app.data.entities.rule.TocRule
 import io.wanjuan.app.help.source.ExploreInfoCache
 import io.wanjuan.app.help.source.exploreKinds
 import io.wanjuan.app.help.source.clearExploreKindsCache
@@ -10,6 +13,10 @@ import io.wanjuan.app.help.source.BookSourceImportParser
 import io.wanjuan.app.model.BatchContent
 import io.wanjuan.app.model.webBook.WebBook
 import io.wanjuan.app.ui.book.changesource.KeywordVerifier
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Semaphore
 import org.junit.Assert.*
@@ -19,6 +26,43 @@ import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
 class TestSourceProtocolInstrumented {
+    private fun chapterFixture(): Pair<BookSource, Book> {
+        val url = "https://fixture.invalid/${UUID.randomUUID()}"
+        val source = BookSource(
+            bookSourceUrl = url,
+            ruleToc = TocRule(chapterList = "tag.a", chapterName = "text", chapterUrl = "href")
+        )
+        val book = Book(bookUrl = url, tocUrl = url, origin = url).apply {
+            tocHtml = "<a href='/1'>One</a>"
+        }
+        return source to book
+    }
+
+    @Test fun cancelledChapterLoadCanBeRetriedForTheSameBook() = runBlocking {
+        val (source, book) = chapterFixture()
+        // Cancel after registration, before the child doing the load gets its first turn.
+        val first = launch(start = CoroutineStart.UNDISPATCHED) {
+            WebBook.getChapterListAwait(source, book)
+        }
+        first.cancelAndJoin()
+
+        val chapters = WebBook.getChapterListAwait(source, book).getOrThrow()
+        assertEquals("One", chapters.single().title)
+    }
+
+    @Test fun activeRefreshContinuesWhenTheSharedChapterLoadIsCancelled() = runBlocking {
+        val (source, book) = chapterFixture()
+        val owner = launch(start = CoroutineStart.UNDISPATCHED) {
+            WebBook.getChapterListAwait(source, book)
+        }
+        val refresh = async(start = CoroutineStart.UNDISPATCHED) {
+            WebBook.getChapterListAwait(source, book).getOrThrow()
+        }
+        owner.cancelAndJoin()
+
+        assertEquals("One", refresh.await().single().title)
+    }
+
     @Test fun pairedRubyAndHardLineBreakArePreserved() {
         val html = org.jsoup.Jsoup.parse("<p style='white-space: pre'>A\nB<ruby>東<rt>とう</rt>京<rt>きょう</rt></ruby></p>")
         val dom = io.wanjuan.app.model.localBook.EpubDomBuilder({ _, _ -> "" }, { _, url -> url })
