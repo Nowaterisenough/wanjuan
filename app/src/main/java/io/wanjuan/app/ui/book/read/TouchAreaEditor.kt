@@ -30,8 +30,8 @@ internal class TouchAreaEditor(context: Context) : LinearLayout(context) {
         7 to R.string.bookmark_add, 8 to R.string.edit_content, 11 to R.string.search_content,
         9 to R.string.tap_clean, 12 to R.string.tap_sync, -1 to R.string.non_action
     )
-    private var zones = keys.mapIndexed { i, key -> context.defaultSharedPreferences.getInt(key, defaults[i]) }
-    private var custom = zones.takeUnless { it == leftHand || it == rightHand } ?: defaults
+    private var zones = currentZones(context)
+    private var custom = zones.takeUnless { it in presets } ?: savedCustom(context) ?: defaults
     private var previous: List<Int>? = null
     private var picking: Int? = null
     private var trial = false
@@ -52,14 +52,9 @@ internal class TouchAreaEditor(context: Context) : LinearLayout(context) {
     private fun applyLayout(next: List<Int>, remember: Boolean = true) {
         if (next != zones) {
             previous = zones.takeIf { remember }
-            context.defaultSharedPreferences.edit {
-                keys.forEachIndexed { index, key ->
-                    if (next[index] != zones[index]) putInt(key, next[index])
-                }
-            }
+            writeZones(context, next)
             zones = next
-            if (next != leftHand && next != rightHand) custom = next
-            postEvent(EventBus.UP_CONFIG, arrayListOf(12))
+            if (next !in presets) custom = next
         }
         picking = null
         trial = false
@@ -187,12 +182,38 @@ internal class TouchAreaEditor(context: Context) : LinearLayout(context) {
             setOnClickListener { click() }
         }
 
-    private companion object {
-        val keys = listOf(PreferKey.clickActionTL, PreferKey.clickActionTC, PreferKey.clickActionTR,
+    companion object {
+        private val keys = listOf(PreferKey.clickActionTL, PreferKey.clickActionTC, PreferKey.clickActionTR,
             PreferKey.clickActionML, PreferKey.clickActionMC, PreferKey.clickActionMR,
             PreferKey.clickActionBL, PreferKey.clickActionBC, PreferKey.clickActionBR)
-        val defaults = listOf(2, 2, 1, 2, 0, 1, 2, 1, 1)
-        val rightHand = listOf(2, 1, 1, 2, 0, 1, 2, 1, 1)
-        val leftHand = listOf(1, 1, 2, 1, 0, 2, 1, 1, 2)
+        private val defaults = listOf(2, 2, 1, 2, 0, 1, 2, 1, 1)
+        private val rightHand = listOf(2, 1, 1, 2, 0, 1, 2, 1, 1)
+        private val leftHand = listOf(1, 1, 2, 1, 0, 2, 1, 1, 2)
+
+        private val presets = listOf(defaults, leftHand, rightHand, List(9) { 0 })
+        private const val CUSTOM = "readerCustomTapZones"
+
+        private fun currentZones(context: Context) = keys.mapIndexed { i, key ->
+            context.defaultSharedPreferences.getInt(key, defaults[i])
+        }
+
+        private fun savedCustom(context: Context) =
+            context.defaultSharedPreferences.getString(CUSTOM, null)?.split(',')
+                ?.mapNotNull(String::toIntOrNull)?.takeIf { it.size == keys.size && 0 in it }
+
+        fun preset(context: Context) = presets.indexOf(currentZones(context))
+
+        fun applyPreset(context: Context, index: Int) {
+            presets.getOrNull(index)?.let { writeZones(context, it) }
+        }
+
+        private fun writeZones(context: Context, next: List<Int>) {
+            val previous = currentZones(context)
+            context.defaultSharedPreferences.edit {
+                if (previous !in presets) putString(CUSTOM, previous.joinToString(","))
+                keys.forEachIndexed { i, key -> if (previous[i] != next[i]) putInt(key, next[i]) }
+            }
+            postEvent(EventBus.UP_CONFIG, arrayListOf(12))
+        }
     }
 }

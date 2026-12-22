@@ -19,8 +19,6 @@ import io.wanjuan.app.ui.book.read.ReadMenuWorkbench.Advanced
 import io.wanjuan.app.ui.book.read.ReadMenuWorkbench.Page
 import io.wanjuan.app.ui.book.read.config.ReaderUiStyle as Ui
 import io.wanjuan.app.ui.font.ReaderFontLibrary
-import io.wanjuan.app.utils.getPrefBoolean
-import io.wanjuan.app.utils.putPrefBoolean
 import io.wanjuan.app.utils.toastOnUi
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -32,7 +30,7 @@ internal fun ReadMenuWorkbench.buildAppearanceTab(index: Int, body: LinearLayout
     when (index) {
         0 -> {
             val size = ReadBookConfig.textSize
-            val sizeRow = row()
+            val sizeRow = control(body)
             fun sizeStep(label: String, amount: Int) = icon(
                 if (amount < 0) R.drawable.ic_reader_minus else R.drawable.ic_reader_plus,
                 label, palette.text
@@ -42,92 +40,113 @@ internal fun ReadMenuWorkbench.buildAppearanceTab(index: Int, body: LinearLayout
             }
             sizeRow.addView(sizeStep("减小字号", -1), LayoutParams(dp(44), dp(44)))
             val value = text(size.toString(), color = palette.accentText)
-            sizeRow.addView(readerSlider("字号", size, 5, 70, preview = { value.text = it.toString() }) {
+            sizeRow.addView(readerSlider("字号", size, minOf(size, 12), maxOf(size, 40),
+                preview = { value.text = it.toString() }) {
                 ReadBookConfig.textSize = it
                 changed()
             }, LayoutParams(0, dp(46), 1f))
             sizeRow.addView(value)
             sizeRow.addView(sizeStep("增大字号", 1), LayoutParams(dp(44), dp(44)))
-            body.addView(sizeRow)
-            val fonts = listOf("宋体", "黑体", "等宽", "更多")
-            val systemFonts = listOf(1, 0, 2)
-            val selected = if (ReadBookConfig.textFont.isBlank()) systemFonts.indexOf(ReadBookConfig.systemTypeface) else 3
-            val fontLine = row()
-            fontLine.addView(text(context.getString(R.string.text_font)), LayoutParams(0, dp(48), 1f))
-            val options = row()
-            Ui.segments(options, fonts, selected) { index ->
-                if (index == 3) show(Page.FONTS) else {
+            val fonts = listOf("宋体", "黑体", "楷体", "等宽")
+            val systemFonts = listOf(1, 0, -1, 2)
+            val selected = when {
+                ReadBookConfig.textFont.isBlank() -> systemFonts.indexOf(ReadBookConfig.systemTypeface)
+                kaiFont.containsMatchIn(ReadBookConfig.textFont) -> 2
+                else -> -1
+            }
+            segmentedOption(body, "字体", fonts, selected) { index ->
+                if (index == 2) selectKaiFont() else {
                     ReadBookConfig.textFont = ""
                     ReadBookConfig.systemTypeface = systemFonts[index]
                     changed(true)
                 }
             }
-            fontLine.addView(options, LayoutParams(0, -2, 3f))
-            body.addView(fontLine)
-            val lineSpacings = listOf(10, 18, 24)
-            choiceRow(body, context.getString(R.string.line_size), listOf("紧凑", "标准", "宽松"),
+            val lineSpacings = listOf(16, 18, 22)
+            segmentedOption(body, "行距", listOf("紧凑", "标准", "宽松"),
                 lineSpacings.indexOf(ReadBookConfig.lineSpacingExtra)) {
                 ReadBookConfig.lineSpacingExtra = lineSpacings[it]
                 changed(true)
             }
-            actionRow(body, "文字细节", "字重、字距、精调行距") { show(Page.TYPOGRAPHY) }
+            option(body, "文字细节", "字重、字距、行距") { showTypographySheet() }
         }
         1 -> {
-            indentRow(body)
-            slider(body, "左右边距", ReadBookConfig.paddingLeft, 0, 100) {
-                ReadBookConfig.paddingLeft = it
-                ReadBookConfig.paddingRight = it
+            rangeOption(body, "首行缩进", ReadBookConfig.paragraphIndentSize, 0..8, format = { "$it 格" }) {
+                ReadBookConfig.paragraphIndentSize = it
                 changed()
             }
-            slider(body, "段间距", ReadBookConfig.paragraphSpacing, 0, 100) {
+            marginOption(body)
+            rangeOption(body, "段间距", ReadBookConfig.paragraphSpacing, 0..40) {
                 ReadBookConfig.paragraphSpacing = it
                 changed()
             }
-            choiceRow(body, "对齐（全局）", listOf("左对齐", "两端对齐"),
-                if (context.getPrefBoolean(PreferKey.textFullJustify, true)) 1 else 0) {
-                context.putPrefBoolean(PreferKey.textFullJustify, it == 1)
+            segmentedOption(body, "对齐", listOf("左对齐", "两端对齐"),
+                if (ReadBookConfig.textFullJustify) 1 else 0) {
+                ReadBookConfig.textFullJustify = it == 1
                 changed(true)
             }
-            actionRow(body, "页面细节", "边距、标题、页眉页脚") { show(Page.LAYOUT_DETAILS) }
-            actionRow(body, "翻页设置", "动效、自动翻页") { openTurning(bookOnly = false) }
+            option(body, "页面细节", "标题、页眉页脚") { showPageSheet() }
+            option(body, "翻页设置") { showTurningSheet() }
         }
         2 -> {
-            val presets = listOf(
-                Triple("素白", "#F8FAF8", "#303934"), Triple("暖纸", "#F8F4E9", "#2A302C"),
-                Triple("青庭", "#E7EDE5", "#47584A"), Triple("雾蓝", "#DCE5E8", "#243442"),
-                Triple("静夜", "#1E2524", "#CACDC1")
-            )
-            val options = row()
-            presets.forEach { (label, paper, ink) ->
-                val selected = ReadBookConfig.durConfig.curBgType() == 0 &&
-                    ReadBookConfig.durConfig.curBgStr().equals(paper, true)
-                val slot = FrameLayout(context).apply {
-                    contentDescription = label
-                    isSelected = selected
-                    isFocusable = true
-                    setOnClickListener { applyReaderColors(paper, ink) }
-                }
-                slot.addView(View(context).apply {
-                    background = rounded(Color.parseColor(paper), 18,
-                        if (selected) palette.accentText else palette.line)
-                }, FrameLayout.LayoutParams(dp(34), dp(34), Gravity.CENTER))
-                if (selected) slot.addView(icon(R.drawable.ic_lucide_check, label, Color.parseColor(ink), 17),
-                    FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
-                options.addView(slot, LayoutParams(0, dp(46), 1f))
-            }
-            body.addView(options)
-            slider(body, "背景亮度", ReadBookConfig.bgBrightness, 0, 100, { "$it%" }) {
+            paperOptions(body)
+            rangeOption(body, "背景亮度", ReadBookConfig.bgBrightness, 0..100, format = { "$it%" }) {
                 ReadBookConfig.bgBrightness = it
                 changed(flags = arrayListOf(1, 3))
             }
-            slider(body, context.getString(R.string.read_menu_background_saturation), ReadBookConfig.bgSaturation, 0, 100, { "$it%" }) {
+            rangeOption(body, "饱和度", ReadBookConfig.bgSaturation, 0..100, format = { "$it%" }) {
                 ReadBookConfig.bgSaturation = it
                 changed(flags = arrayListOf(1, 3))
             }
-            actionRow(body, "阅读背景", "纸张、图片、配色") { show(Page.BACKGROUND) }
-            actionRow(body, "阅读主题", "配色与已保存的主题") { show(Page.THEME) }
+            option(body, "主题与配色") { showColorsSheet() }
         }
     }
+}
+
+private val kaiFont = Regex("楷|kai", RegexOption.IGNORE_CASE)
+
+private fun ReadMenuWorkbench.selectKaiFont() {
+    val current = ReadBookConfig.textFont
+    scope.launch {
+        val fonts = withContext(Dispatchers.IO) {
+            ReaderFontLibrary.list(context, current).filter { kaiFont.containsMatchIn(it.name) }
+        }
+        if (page != Page.LAYOUT) return@launch
+        when (fonts.size) {
+            0 -> confirm("导入楷体", "请选择 TTF 或 OTF 格式的楷体文件。") { advanced(Advanced.FONT_IMPORT) }
+            1 -> selectReaderFont(fonts.first().path)
+            else -> choose("楷体", fonts.map { it.name }) { selectReaderFont(fonts[it].path) }
+        }
+    }
+}
+
+internal fun ReadMenuWorkbench.paperOptions(body: LinearLayout) {
+    val presets = listOf(
+        Triple("素白", "#FCFCFC", "#303934"), Triple("暖纸", "#F8F4E9", "#2A302C"),
+        Triple("青庭", "#E3EEE4", "#304839"), Triple("雾蓝", "#DCE5E8", "#243442"),
+        Triple("静夜", "#1E2524", "#CACDC1")
+    )
+    val options = row()
+    presets.forEachIndexed { i, (label, paper, ink) ->
+        val selected = ReadBookConfig.durConfig.curBgType() == 0 &&
+            ReadBookConfig.durConfig.curBgStr().equals(paper, true)
+        val slot = column().apply {
+            gravity = Gravity.CENTER
+            contentDescription = label
+            isSelected = selected
+            isFocusable = true
+            setOnClickListener { applyReaderColors(paper, ink) }
+        }
+        val swatch = FrameLayout(context).apply {
+            background = rounded(Color.parseColor(paper), 20, palette.line)
+            if (selected) addView(icon(R.drawable.ic_lucide_check, label, Color.parseColor(ink), 18),
+                FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
+        }
+        slot.addView(swatch, LayoutParams(dp(40), dp(40)))
+        slot.addView(text(label, 12), LayoutParams(-2, -2).apply { topMargin = dp(5) })
+        options.addView(slot, LayoutParams(dp(44), dp(81)))
+        if (i != presets.lastIndex) options.addView(View(context), LayoutParams(0, 1, 1f))
+    }
+    body.addView(options)
 }
 
 private fun ReadMenuWorkbench.applyReaderColors(paper: String, ink: String) {
@@ -137,15 +156,6 @@ private fun ReadMenuWorkbench.applyReaderColors(paper: String, ink: String) {
     ReadBookConfig.bgBrightness = 50
     ReadBookConfig.bgSaturation = 50
     changed(true)
-}
-
-private fun ReadMenuWorkbench.indentRow(body: LinearLayout) {
-    actionRow(body, "首行缩进", "${ReadBookConfig.paragraphIndentSize} 格") {
-        numberDialog("首行缩进（每格为一个汉字宽度）", ReadBookConfig.paragraphIndentSize, 0, 8) {
-            ReadBookConfig.paragraphIndentSize = it
-            changed(true)
-        }
-    }
 }
 
 internal fun ReadMenuWorkbench.buildTypography(body: LinearLayout) {
@@ -226,7 +236,7 @@ internal fun ReadMenuWorkbench.buildFonts(body: LinearLayout) {
             if (content === body) title.typeface = face ?: Typeface.DEFAULT
         }
     }
-    addFont("系统默认", "当前项目默认主题使用的字体", "")
+    addFont("系统默认", "跟随系统字体", "")
     scope.launch {
         val fonts = withContext(Dispatchers.IO) { ReaderFontLibrary.list(context, ReadBookConfig.textFont) }
         if (page != Page.FONTS || content !== body) return@launch
@@ -245,7 +255,7 @@ internal fun ReadMenuWorkbench.buildFonts(body: LinearLayout) {
 
 internal fun ReadMenuWorkbench.openTurning(bookOnly: Boolean) {
     editBookTurn = bookOnly
-    turnParent = if (page == Page.SETTINGS) Page.SETTINGS else Page.LAYOUT
+    turnParent = if (page == Page.SETTINGS || page == Page.TOOLS) page else Page.LAYOUT
     show(Page.TURN)
 }
 

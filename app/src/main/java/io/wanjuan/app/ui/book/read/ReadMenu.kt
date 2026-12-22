@@ -35,6 +35,7 @@ import io.wanjuan.app.lib.theme.bottomBackground
 import io.wanjuan.app.lib.theme.getPrimaryTextColor
 import io.wanjuan.app.model.ReadBook
 import io.wanjuan.app.ui.book.read.config.BgTextConfigDialog
+import io.wanjuan.app.ui.book.read.config.BgTextConfigDialog.Companion.BG_COLOR
 import io.wanjuan.app.ui.book.read.config.BgTextConfigDialog.Companion.TEXT_COLOR
 import io.wanjuan.app.ui.book.read.config.SpeakEngineDialog
 import io.wanjuan.app.ui.book.read.config.ReaderSheetStyle
@@ -192,7 +193,7 @@ class ReadMenu @JvmOverloads constructor(
     }
 
     fun refreshReaderSettings() {
-        if (workbench.page == ReadMenuWorkbench.Page.SETTINGS) workbench.refresh()
+        if (workbench.page == ReadMenuWorkbench.Page.TOOLS) workbench.refresh()
     }
 
     override fun onAttachedToWindow() {
@@ -241,12 +242,13 @@ class ReadMenu @JvmOverloads constructor(
         workbench.setLayoutEditorVisible(false)
     }
 
-    private fun pickTextColor() {
+    private fun pickTextColor(paper: Boolean = false) {
         ColorPickerDialog.newBuilder()
-            .setColor(ReadBookConfig.durConfig.curTextColor())
+            .setColor(if (paper) runCatching { Color.parseColor(ReadBookConfig.durConfig.curBgStr()) }
+                .getOrDefault(bgColor) else ReadBookConfig.durConfig.curTextColor())
             .setShowAlphaSlider(false)
             .setDialogType(ColorPickerDialog.TYPE_CUSTOM)
-            .setDialogId(TEXT_COLOR)
+            .apply { if (paper) setDialogId(BG_COLOR) else setDialogId(TEXT_COLOR) }
             .show(activity)
     }
 
@@ -259,6 +261,7 @@ class ReadMenu @JvmOverloads constructor(
             ReadMenuWorkbench.Advanced.HEADER -> showEditor(ReadMarginPreviewView.Mode.Header)
             ReadMenuWorkbench.Advanced.FOOTER -> showEditor(ReadMarginPreviewView.Mode.Footer)
             ReadMenuWorkbench.Advanced.BACKGROUND -> activity?.showDialogFragment<BgTextConfigDialog>()
+            ReadMenuWorkbench.Advanced.PAPER_COLOR -> pickTextColor(paper = true)
             ReadMenuWorkbench.Advanced.TEXT_COLOR -> pickTextColor()
             ReadMenuWorkbench.Advanced.VOICE -> activity?.showDialogFragment<SpeakEngineDialog>()
             ReadMenuWorkbench.Advanced.REPLACE -> callBack.openReplaceRule()

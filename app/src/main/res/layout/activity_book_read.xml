@@ -17,6 +17,14 @@
     </FrameLayout>
 
     <View
+        android:id="@+id/reader_warmth"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:alpha="0"
+        android:background="#FF9628"
+        android:importantForAccessibility="no" />
+
+    <View
         android:id="@+id/text_menu_position"
         android:layout_width="0dp"
         android:layout_height="0dp"

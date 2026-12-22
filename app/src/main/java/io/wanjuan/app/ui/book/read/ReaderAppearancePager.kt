@@ -50,7 +50,7 @@ internal class ReaderAppearancePager(
             override fun instantiateItem(container: ViewGroup, position: Int): Any {
                 val controls = LinearLayout(context).apply {
                     orientation = LinearLayout.VERTICAL
-                    setPadding(Ui.dp(context, 18), 0, Ui.dp(context, 18), 0)
+                    setPadding(Ui.dp(context, 19), 0, Ui.dp(context, 19), 0)
                 }
                 build(position, controls)
                 val scroll = ScrollView(context).apply {

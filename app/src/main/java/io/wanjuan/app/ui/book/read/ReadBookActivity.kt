@@ -116,6 +116,7 @@ import io.wanjuan.app.utils.buildMainHandler
 import io.wanjuan.app.utils.dpToPx
 import io.wanjuan.app.utils.setLightStatusBar
 import io.wanjuan.app.utils.ColorUtils
+import io.wanjuan.app.utils.getPrefInt
 import io.wanjuan.app.utils.getPrefBoolean
 import io.wanjuan.app.utils.getPrefString
 import io.wanjuan.app.utils.gone
@@ -309,8 +310,13 @@ class ReadBookActivity : BaseReadBookActivity(),
     private var syncDialog: AlertDialog? = null
 
     @SuppressLint("ClickableViewAccessibility")
+    internal fun applyReaderWarmth(value: Int) {
+        binding.readerWarmth.alpha = value.coerceIn(0, 100) / 450f
+    }
+
     override fun onActivityCreated(savedInstanceState: Bundle?) {
         super.onActivityCreated(savedInstanceState)
+        applyReaderWarmth(getPrefInt(PreferKey.readWarmth, 0))
         binding.cursorLeft.setColorFilter(accentColor)
         binding.cursorRight.setColorFilter(accentColor)
         binding.cursorLeft.setOnTouchListener(this)
@@ -1232,7 +1238,8 @@ class ReadBookActivity : BaseReadBookActivity(),
         binding.readMenu.refreshProgress()
         val textChapter = ReadBook.curTextChapter
         val pageCount = textChapter?.pageSize ?: 0
-        val shouldShow = show && !binding.readMenu.isExpandedPanelVisible
+        val shouldShow = show && !binding.readMenu.isExpandedPanelVisible &&
+            getPrefBoolean(PreferKey.showChapterMinimap, true)
         binding.chapterProgressMinimapPanel.gone(!shouldShow || pageCount <= 1)
         if (!shouldShow || pageCount <= 1 || textChapter == null) return
         // A new layout creates a new chapter or appends pages. Moving the thumb only changes progress.
@@ -2024,8 +2031,8 @@ class ReadBookActivity : BaseReadBookActivity(),
         val rail = if (chapterProgressMinimapPanel.isVisible) {
             resources.getDimensionPixelSize(R.dimen.reader_minimap_width) + 14.dpToPx()
         } else 0
-        val gap = if (dock.top - toolbar.bottom >= 320.dpToPx()) 44 else 20
-        readView.curPage.fitMenu(toolbar.bottom + gap.dpToPx(), dock.top - 14.dpToPx(), rail)
+        val gap = if (dock.top - toolbar.bottom >= 210.dpToPx()) 46 else 20
+        readView.curPage.fitMenu(toolbar.bottom + gap.dpToPx(), dock.top - 4.dpToPx(), rail, readMenu.isExpandedPanelVisible)
     }
 
     override fun onMenuShow() {
