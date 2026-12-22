@@ -10,7 +10,6 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import io.wanjuan.app.R
-import io.wanjuan.app.lib.theme.GlassStyle
 import io.wanjuan.app.lib.theme.applyMistHeader
 import io.wanjuan.app.ui.main.bookshelf.ShelfFilter
 import io.wanjuan.app.ui.main.bookshelf.showShelf
@@ -25,7 +24,6 @@ import io.wanjuan.app.databinding.FragmentBookshelf2Binding
 import io.wanjuan.app.help.config.AppConfig
 import io.wanjuan.app.help.config.LocalConfig
 import io.wanjuan.app.lib.theme.primaryColor
-import io.wanjuan.app.lib.theme.primaryTextColor
 import io.wanjuan.app.sync.SyncManager
 import io.wanjuan.app.ui.book.group.GroupEditDialog
 import io.wanjuan.app.ui.book.info.BookInfoActivity
@@ -42,7 +40,7 @@ import io.wanjuan.app.utils.observeEvent
 import io.wanjuan.app.utils.setEdgeEffectColor
 import io.wanjuan.app.utils.showDialogFragment
 import io.wanjuan.app.utils.startActivity
-import io.wanjuan.app.utils.startActivityForBook
+import io.wanjuan.app.ui.main.bookshelf.openShelfSheet
 import io.wanjuan.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -83,17 +81,8 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
     private var shelfFilter = ShelfFilter.ALL
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        view.applyMistHeader(325)
-        GlassStyle.control(binding.btnBookshelfAiSeries)
-        GlassStyle.control(binding.btnBookshelfLayoutToggle)
-        setSupportToolbar(binding.titleBar.toolbar)
-        binding.titleBar.setColorFilter(primaryTextColor)
-        binding.btnBookshelfAiSeries.setColorFilter(primaryTextColor)
-        installModernBookshelfOverflow(binding.titleBar.toolbar)
-        binding.btnBookshelfAiSeries.setOnClickListener {
-            organizeShelfSeries()
-        }
-        bindBookshelfLayoutToggle(binding.btnBookshelfLayoutToggle)
+        view.applyMistHeader(342)
+        bindShelfHeader(binding.shelfHeader, binding.shelfResume)
         initRecyclerView()
         initBookGroupData()
         initBooksData()
@@ -208,9 +197,12 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
     }
 
     private fun initBooksData() {
+        val root = groupId == BookGroup.IdRoot
+        binding.shelfHeader.wordmarkSeal.isGone = !root
+        binding.shelfHeader.tvBookshelfTitle.textSize = if (root) 35f else 22f
         if (groupId == BookGroup.IdRoot) {
             if (isAdded) {
-                binding.titleBar.title = getString(R.string.bookshelf)
+                binding.shelfHeader.tvBookshelfTitle.text = getString(R.string.app_name)
                 binding.refreshLayout.isEnabled = true
                 enableRefresh = true
             }
@@ -218,7 +210,7 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
             bookGroups.firstOrNull {
                 groupId == it.groupId
             }?.let {
-                binding.titleBar.title = "${getString(R.string.bookshelf)}(${it.groupName})"
+                binding.shelfHeader.tvBookshelfTitle.text = it.groupName
                 binding.refreshLayout.isEnabled = it.enableRefresh || SyncManager.isEnabled
                 enableRefresh = it.enableRefresh
                 onlyUpdateRead = it.onlyUpdateRead
@@ -240,6 +232,8 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
                     3 -> list.sortedBy {
                         it.order
                     }
+
+                    5 -> list.sortedBy { it.author }
 
                     4 -> list.sortedByDescending {
                         max(it.latestChapterTime, it.durChapterTime)
@@ -309,7 +303,7 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
     override fun onItemClick(item: Any) {
         when (item) {
             is BookSeries -> requireContext().showSeries(item, ::onItemClick)
-            is Book -> startActivityForBook(item)
+            is Book -> openShelfSheet(item)
 
             is BookGroup -> {
                 groupId = item.groupId

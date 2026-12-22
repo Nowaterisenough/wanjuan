@@ -15,8 +15,33 @@
         android:paddingStart="@dimen/bookshelf_tag_bar_margin_horizontal"
         android:paddingEnd="@dimen/bookshelf_tag_bar_margin_horizontal">
 
+        <include
+            android:id="@+id/subscription_header"
+            layout="@layout/view_shelf_header" />
+
+        <TextView
+            android:id="@+id/subscription_label"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="36dp"
+            android:paddingBottom="12dp"
+            android:fontFamily="serif"
+            android:text="@string/rss"
+            android:textStyle="bold"
+            android:textSize="36sp"
+            android:textColor="@color/primaryText" />
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/subscriptions"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:clipToPadding="false"
+            app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
+
         <LinearLayout
             android:id="@+id/ll_rss_source_row"
+            android:visibility="gone"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
@@ -28,6 +53,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="10dp"
+                android:id="@+id/back_to_subscriptions"
                 android:text="@string/rss"
                 android:textColor="@color/primaryText"
                 android:textSize="22sp"
@@ -141,6 +167,7 @@
 
         <FrameLayout
             android:id="@+id/fl_rss_content"
+            android:visibility="gone"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_marginTop="10dp"

@@ -38,7 +38,7 @@
         <item>Book</item>
     </string-array>
     <string name="settings_brightness_bar">Show brightness slider in the reading menu</string>
-    <string name="settings_chapter_tools">Show chapter and tools in the top bar</string>
+    <string name="settings_chapter_tools">Hold the book title to show chapter tools</string>
     <string name="settings_reader_defaults">Sources and text replacement</string>
     <string name="settings_replace_scope">Applies to books without an individual setting. Image books and EPUBs default to off.</string>
     <string name="settings_shared_scope">Applies to all books</string>

@@ -23,10 +23,12 @@
         <androidx.constraintlayout.widget.ConstraintLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:scrollbars="none">
+            android:scrollbars="none"
+            android:elevation="3dp">
 
             <io.wanjuan.app.ui.widget.image.BookshelfCoverImageView
                 android:id="@+id/iv_cover"
+                app:coverHeightRatio="1.5"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_margin="@dimen/bookshelf_grid_cover_spacing"
@@ -95,7 +97,7 @@
             android:id="@+id/grid_metadata"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="3dp"
+            android:layout_marginTop="5dp"
             android:gravity="center_vertical">
 
             <TextView
@@ -113,7 +115,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="3dp"
-                android:textSize="11sp"
+                android:textSize="12sp"
                 android:textColor="@color/secondaryText" />
         </LinearLayout>
     </LinearLayout>

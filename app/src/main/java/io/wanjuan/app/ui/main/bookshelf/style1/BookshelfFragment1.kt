@@ -6,14 +6,12 @@ import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
 import android.widget.PopupWindow
-import androidx.core.content.ContextCompat
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentManager
 import androidx.fragment.app.FragmentStatePagerAdapter
 import io.wanjuan.app.R
-import io.wanjuan.app.lib.theme.GlassStyle
 import io.wanjuan.app.lib.theme.applyMistHeader
 import io.wanjuan.app.ui.main.bookshelf.ShelfFilter
 import io.wanjuan.app.ui.main.bookshelf.showShelf
@@ -29,7 +27,6 @@ import io.wanjuan.app.ui.main.bookshelf.BaseBookshelfFragment
 import io.wanjuan.app.ui.main.bookshelf.style1.books.BooksFragment
 import io.wanjuan.app.ui.widget.ModernActionPopup
 import io.wanjuan.app.ui.widget.RoundedTagBarView
-import io.wanjuan.app.utils.applyStatusBarPadding
 import io.wanjuan.app.utils.isCreated
 import io.wanjuan.app.utils.observeEvent
 import io.wanjuan.app.utils.setEdgeEffectColor
@@ -70,9 +67,8 @@ class BookshelfFragment1() : BaseBookshelfFragment(R.layout.fragment_bookshelf1)
     private var shelfFilter = ShelfFilter.ALL
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        view.applyMistHeader(325)
-        GlassStyle.control(binding.btnBookshelfAiSeries)
-        GlassStyle.control(binding.btnBookshelfLayoutToggle)
+        view.applyMistHeader(342)
+        bindShelfHeader(binding.shelfHeader, binding.shelfResume)
         initView()
         initBookGroupData()
     }
@@ -81,30 +77,10 @@ class BookshelfFragment1() : BaseBookshelfFragment(R.layout.fragment_bookshelf1)
         get() = bookGroups.getOrNull(binding.viewPagerBookshelf.currentItem)
 
     private fun initView() {
-        binding.root.applyStatusBarPadding()
         binding.viewPagerBookshelf.setEdgeEffectColor(primaryColor)
-        binding.btnMore.setOnClickListener {
-            showModernBookshelfMenu(it)
-        }
-        binding.btnBookshelfAiSeries.setOnClickListener {
-            organizeShelfSeries()
-        }
-        bindBookshelfLayoutToggle(binding.btnBookshelfLayoutToggle)
-        binding.llTitleSelect.setOnClickListener {
-            showGroupSwitchMenu(it)
-        }
-        binding.tabBarGlassView.visibility = View.GONE
+        binding.shelfHeader.llTitleSelect.setOnClickListener { showGroupSwitchMenu(it) }
         binding.tabLayout.useUnderlineStyle()
         binding.tabBarContainer.isVisible = false
-        binding.tabBarShellOverlay.visibility = View.GONE
-        binding.tabIndicatorContainer.visibility = View.GONE
-        binding.btnMoreGlassView.visibility = View.GONE
-        binding.btnMoreShellOverlay.visibility = View.GONE
-        GlassStyle.control(binding.btnMore)
-        val iconColor = ContextCompat.getColor(requireContext(), R.color.primaryText)
-        binding.btnMore.setColorFilter(iconColor)
-        binding.btnBookshelfAiSeries.setColorFilter(iconColor)
-        binding.ivBookshelfTitleArrow.setColorFilter(iconColor)
         binding.tabLayout.setOnTagClickListener { index ->
             val tag = bookTags.getOrNull(index).orEmpty()
             if (tag == selectedBookTag) {
@@ -205,12 +181,12 @@ class BookshelfFragment1() : BaseBookshelfFragment(R.layout.fragment_bookshelf1)
     private fun updateHeaderTitle() {
         val group = selectedGroup
         val showBrand = group == null || group.groupId == BookGroup.IdAll
-        binding.tvBookshelfTitle.run {
+        binding.shelfHeader.tvBookshelfTitle.run {
             text = if (showBrand) getString(R.string.app_name) else group.groupName
             typeface = if (showBrand) wordmark else android.graphics.Typeface.DEFAULT_BOLD
-            textSize = if (showBrand) 33f else 22f
+            textSize = if (showBrand) 35f else 22f
         }
-        binding.ivBookshelfTitleArrow.isVisible = bookGroups.size > 1
+        binding.shelfHeader.wordmarkSeal.isVisible = showBrand
     }
 
     fun onBooksChanged(groupId: Long, books: List<Book>) {
@@ -233,7 +209,6 @@ class BookshelfFragment1() : BaseBookshelfFragment(R.layout.fragment_bookshelf1)
         )
         bookTags = listOf("") + tags
         binding.tabBarContainer.isVisible = tags.isNotEmpty()
-        binding.tvShelfCount.text = if (books.isEmpty()) "" else getString(R.string.shelf_count, books.size)
         if (selectedBookTag.isNotBlank() && selectedBookTag !in tags) {
             selectedBookTag = ""
             fragmentMap[groupId]?.setBookTagFilter("")

@@ -73,7 +73,7 @@ class ExploreShowAdapter(context: Context, val callBack: CallBack) :
                 tvLasted.text = context.getString(R.string.lasted_show, item.latestChapterTitle)
                 tvLasted.visible()
             }
-            tvIntroduce.text = item.trimIntro(context)
+            tvIntroduce.text = item.intro?.trim()
             tvIntroduce.isVisible = tvIntroduce.text.isNotBlank()
             val kinds = item.discoveryKindList()
             if (kinds.isEmpty()) {
@@ -113,7 +113,7 @@ class ExploreShowAdapter(context: Context, val callBack: CallBack) :
             if (isCompact) {
                 tvIntroduce.gone()
             } else {
-                tvIntroduce.text = item.trimIntro(context)
+                tvIntroduce.text = item.intro?.trim()
                 tvIntroduce.isVisible = tvIntroduce.text.isNotBlank()
             }
             tvInBookshelf.isVisible = callBack.isInBookshelf(item)

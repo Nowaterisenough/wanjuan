@@ -38,7 +38,7 @@
         <item>全书</item>
     </string-array>
     <string name="settings_brightness_bar">阅读主菜单显示亮度条</string>
-    <string name="settings_chapter_tools">顶栏显示章节与工具</string>
+    <string name="settings_chapter_tools">长按书名显示章节和工具</string>
     <string name="settings_reader_defaults">书源与净化</string>
     <string name="settings_replace_scope">未单独设置的书籍沿用此开关。图片类书籍和 EPUB 默认关闭。</string>
     <string name="settings_shared_scope">适用于所有书籍</string>

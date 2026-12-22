@@ -127,4 +127,6 @@
     <color name="book_ant_10">#141414</color>
     <color name="action_remove">#BD3544</color>
     <color name="ui_hairline">#140F172A</color>
+    <color name="reader_paper_panel">#FBFAF6</color>
+    <color name="reader_soft_action">#DCE8E2</color>
 </resources>

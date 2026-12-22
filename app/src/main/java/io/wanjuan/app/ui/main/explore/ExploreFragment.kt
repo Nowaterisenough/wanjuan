@@ -19,6 +19,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.google.android.flexbox.FlexboxLayout
 import com.script.rhino.runScriptWithContext
 import io.wanjuan.app.R
+import io.wanjuan.app.ui.main.MainActivity
 import io.wanjuan.app.lib.theme.GlassStyle
 import io.wanjuan.app.lib.theme.applyMistHeader
 import io.wanjuan.app.base.VMBaseFragment
@@ -151,9 +152,16 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
         view.applyMistHeader()
         with(binding) {
+            GlassStyle.control(discoverSearch)
+            (activity as? MainActivity)?.bindHeaderSearch(discoverSearch)
             GlassStyle.control(llDiscoverSourceSelect)
             listOf(btnDiscoverLayoutToggle, btnDiscoverTagFilter, btnDiscoverMore).forEach { GlassStyle.control(it) }
             rvDiscoverSelects.useUnderlineStyle()
+            rvDiscoverSubgroups.usePillStyle()
+            llDiscoverSourceSelect.setOnLongClickListener {
+                sourceToolsRow.isVisible = !sourceToolsRow.isVisible
+                true
+            }
         }
         binding.root.setColorSchemeColors(accentColor)
         binding.root.setProgressViewOffset(true, (-28).dpToPx(), 56.dpToPx())
@@ -386,7 +394,7 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
     private fun updateDiscoverSourceNameWidth() = with(binding) {
         tvDiscoverSourceSelect.updateSourceTitleWidth(
             llDiscoverSourceRow,
-            btnDiscoverLayoutToggle, btnDiscoverTagFilter, btnDiscoverMore
+            discoverSearch
         )
     }
 
@@ -607,6 +615,9 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
             detail = { it.bookSourceGroup },
             searchTexts = {
                 listOfNotNull(it.bookSourceName, it.bookSourceUrl, it.bookSourceGroup)
+            },
+            footerAction = getString(R.string.settings_source_tools) to {
+                binding.sourceToolsRow.isVisible = !binding.sourceToolsRow.isVisible
             },
             itemKey = { it.bookSourceUrl }
         ) {
@@ -901,6 +912,11 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
     }
 
     private fun renderDiscoverTags(items: List<DiscoverTagItem>, selectedIndex: Int) {
+        if (binding.rvDiscoverSelects.isVisible || binding.rvDiscoverSubgroups.isVisible) {
+            binding.rvDiscoverTags.usePillStyle()
+        } else {
+            binding.rvDiscoverTags.useUnderlineStyle()
+        }
         discoverTagItems.clear()
         discoverTagItems.addAll(items)
         selectedDiscoverTagIndex = selectedIndex.coerceIn(-1, items.lastIndex)

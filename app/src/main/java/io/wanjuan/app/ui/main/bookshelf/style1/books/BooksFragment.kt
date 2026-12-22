@@ -41,7 +41,7 @@ import io.wanjuan.app.utils.flowWithLifecycleAndDatabaseChangeFirst
 import io.wanjuan.app.utils.observeEvent
 import io.wanjuan.app.utils.setEdgeEffectColor
 import io.wanjuan.app.utils.startActivity
-import io.wanjuan.app.utils.startActivityForBook
+import io.wanjuan.app.ui.main.bookshelf.openShelfSheet
 import io.wanjuan.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -348,7 +348,7 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books),
     }
 
     override fun open(book: Book) {
-        startActivityForBook(book)
+        openShelfSheet(book)
     }
 
     override fun openBookInfo(book: Book) {

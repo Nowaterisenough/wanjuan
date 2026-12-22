@@ -152,9 +152,6 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
     private val bottomBarCornerRadius by lazy {
         resources.getDimension(R.dimen.main_bottom_bar_corner_radius)
     }
-    private val searchButtonCornerRadius by lazy {
-        resources.getDimension(R.dimen.main_search_button_corner_radius)
-    }
     private val bottomGlassPulseInterpolator by lazy { AccelerateDecelerateInterpolator() }
     private val bottomNavigationIndicatorInterpolator by lazy { DecelerateInterpolator(1.8f) }
     private var liquidGlassReady = false
@@ -198,6 +195,9 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
         onBackPressedDispatcher.addCallback(this) {
             if (isSidebarMode() && sideNavigationOpen) {
                 closeSideNavigation()
+                return@addCallback
+            }
+            if (getFragmentId(pagePosition) == idRss && (fragmentMap[idRss] as? RssFragment)?.backToOverview() == true) {
                 return@addCallback
             }
             if (pagePosition != 0) {
@@ -317,29 +317,10 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
         bindSideNavigationButtons()
         setBottomNavigationSelection(getBottomNavigationItemId(initialPage), animate = false)
         applyBottomNavigationIcons()
-        searchButton.setOnClickListener {
-            openContextualSearch()
-        }
+        sideSearchButton.setOnLongClickListener { launchAssistant() }
         sideSearchButton.setOnClickListener {
             closeSideNavigation()
             openContextualSearch()
-        }
-        sideSearchButton.setOnLongClickListener {
-            closeSideNavigation()
-            if (AppConfig.aiAssistantEnabled) {
-                startActivity(Intent(this@MainActivity, AiChatActivity::class.java))
-            } else {
-                toastOnUi(R.string.ai_enable_summary)
-            }
-            true
-        }
-        searchButton.setOnLongClickListener {
-            if (AppConfig.aiAssistantEnabled) {
-                startActivity(Intent(this@MainActivity, AiChatActivity::class.java))
-            } else {
-                toastOnUi(R.string.ai_enable_summary)
-            }
-            true
         }
         scheduleLiquidGlassSetup()
         contentContainer.doOnPreDraw {
@@ -392,6 +373,21 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
         } else {
             binding.bottomControls.post(action)
         }
+    }
+
+    internal fun bindHeaderSearch(button: View) {
+        button.setOnClickListener { openContextualSearch() }
+        button.setOnLongClickListener { launchAssistant() }
+    }
+
+    private fun launchAssistant(): Boolean {
+        closeSideNavigation()
+        if (AppConfig.aiAssistantEnabled) {
+            startActivity(Intent(this, AiChatActivity::class.java))
+        } else {
+            toastOnUi(R.string.ai_enable_summary)
+        }
+        return true
     }
 
     private fun openContextualSearch() {
@@ -903,48 +899,31 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
             bottomNavigationIndicatorContainer.background = createBottomNavigationIndicatorBackground()
             if (AppConfig.isEInkMode) {
                 bottomNavigationGlassView.visibility = android.view.View.GONE
-                searchButtonGlassView.visibility = android.view.View.GONE
                 bottomNavigationShellOverlay.visibility = android.view.View.VISIBLE
-                searchButtonShellOverlay.visibility = android.view.View.VISIBLE
                 bottomNavigationShellOverlay.background = createEInkBottomShellDrawable(
                     cornerRadius = bottomBarCornerRadius,
                     oval = false
                 )
-                searchButtonShellOverlay.background = createEInkBottomShellDrawable(
-                    cornerRadius = searchButtonCornerRadius,
-                    oval = true
-                )
                 bottomNavigationView.setBackgroundColor(Color.TRANSPARENT)
-                searchButton.setBackgroundColor(Color.TRANSPARENT)
                 syncSearchButtonTint()
                 return
             }
             val effectMode = AppConfig.bottomBarEffectMode
             if (effectMode == "solid") {
                 bottomNavigationGlassView.visibility = android.view.View.GONE
-                searchButtonGlassView.visibility = android.view.View.GONE
                 bottomNavigationShellOverlay.isVisible = true
-                searchButtonShellOverlay.isVisible = true
                 bottomNavigationShellOverlay.background = createSolidBottomShellDrawable(
                     cornerRadius = bottomBarCornerRadius,
                     oval = false
                 )
-                searchButtonShellOverlay.background = createSolidBottomShellDrawable(
-                    cornerRadius = searchButtonCornerRadius,
-                    oval = true
-                )
                 bottomNavigationView.setBackgroundColor(Color.TRANSPARENT)
-                searchButton.setBackgroundResource(R.drawable.bg_main_search_button)
                 syncSearchButtonTint()
                 return
             }
             bottomNavigationShellOverlay.isVisible = true
-            searchButtonShellOverlay.isVisible = true
             bottomNavigationView.setBackgroundColor(Color.TRANSPARENT)
-            searchButton.setBackgroundResource(R.drawable.bg_main_search_button)
             syncSearchButtonTint()
             bottomNavigationGlassView.visibility = android.view.View.VISIBLE
-            searchButtonGlassView.visibility = android.view.View.VISIBLE
             if (!liquidGlassReady || !contentContainer.isLaidOut || !bottomControls.isLaidOut) {
                 contentContainer.doOnPreDraw {
                     liquidGlassReady = true
@@ -960,7 +939,7 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
             val blurRadius = if (frostedMode) {
                 (10f + glassLevel * 24f).dpToPx()
             } else {
-                5f.dpToPx()
+                18f.dpToPx()
             }
             val tintAlpha = if (frostedMode) {
                 0.12f + glassLevel * 0.18f
@@ -971,11 +950,6 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
                 (0.18f + glassLevel * 0.16f).coerceAtMost(0.42f)
             } else {
                 0f
-            }
-            val searchButtonDispersion = if (frostedMode) {
-                (dispersion + 0.04f).coerceAtMost(1f)
-            } else {
-                dispersion
             }
             val refractionHeight = if (frostedMode) {
                 (12f + glassLevel * 10f).dpToPx()
@@ -993,12 +967,6 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
                 oval = false,
                 selected = false
             )
-            searchButtonShellOverlay.background = createLiquidGlassShellDrawable(
-                glassLevel = glassLevel,
-                cornerRadius = searchButtonCornerRadius,
-                oval = true,
-                selected = false
-            )
             setupLiquidGlassView(
                 liquidGlassView = bottomNavigationGlassView,
                 cornerRadius = bottomBarCornerRadius,
@@ -1006,17 +974,6 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
                 refractionOffset = refractionOffset,
                 blurRadius = blurRadius,
                 dispersion = dispersion,
-                tintAlpha = tintAlpha,
-                elasticEnabled = true,
-                touchEffectEnabled = true
-            )
-            setupLiquidGlassView(
-                liquidGlassView = searchButtonGlassView,
-                cornerRadius = searchButtonCornerRadius,
-                refractionHeight = refractionHeight,
-                refractionOffset = refractionOffset,
-                blurRadius = blurRadius,
-                dispersion = searchButtonDispersion,
                 tintAlpha = tintAlpha,
                 elasticEnabled = true,
                 touchEffectEnabled = true
@@ -1096,7 +1053,6 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
     }
 
     private fun syncSearchButtonTint() = binding.run {
-        searchButtonIcon.imageTintList = bottomNavigationView.createThemeColorStateList()
         sideSearchButton.imageTintList = bottomNavigationView.createThemeColorStateList()
     }
 
@@ -1225,11 +1181,11 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
         } else {
             AppColorUtils.blendColors(baseColor, Color.BLACK, 0.24f)
         }
-        val startAlpha = (0.32f + glassLevel * 0.44f).coerceIn(0f, 0.86f)
-        val centerAlpha = (0.24f + glassLevel * 0.38f).coerceIn(0f, 0.74f)
-        val endAlpha = (0.18f + glassLevel * 0.32f).coerceIn(0f, 0.66f)
+        val startAlpha = (0.76f + glassLevel * 0.2f).coerceIn(0f, 0.98f)
+        val centerAlpha = (0.7f + glassLevel * 0.25f).coerceIn(0f, 0.97f)
+        val endAlpha = (0.7f + glassLevel * 0.26f).coerceIn(0f, 0.93f)
         val selectedBoost = if (selected) 0.08f else 0f
-        val strokeAlpha = (0.22f + glassLevel * 0.22f + selectedBoost).coerceIn(0f, 0.58f)
+        val strokeAlpha = (0.56f + glassLevel * 0.22f + selectedBoost).coerceIn(0f, 0.9f)
         return GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
             intArrayOf(
@@ -1285,9 +1241,9 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
         val indicator = binding.bottomNavigationIndicatorContainer
         val maxWidth = if (binding.bottomNavigationView.itemIconGravity == NavigationBarView.ITEM_ICON_GRAVITY_START) {
             80.dpToPx()
-        } else 68.dpToPx()
-        val minWidth = 48.dpToPx()
-        val horizontalInset = 4.dpToPx()
+        } else 86.dpToPx()
+        val minWidth = 44.dpToPx()
+        val horizontalInset = 2.dpToPx()
         val targetWidth = minOf(
             maxWidth,
             (itemView.width - horizontalInset).coerceAtLeast(minWidth)

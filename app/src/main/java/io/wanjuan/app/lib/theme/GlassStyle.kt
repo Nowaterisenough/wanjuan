@@ -7,6 +7,10 @@ import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.view.View
+import android.widget.ImageButton
+import androidx.appcompat.widget.ActionMenuView
+import androidx.appcompat.widget.Toolbar
+import androidx.core.view.children
 import androidx.core.graphics.ColorUtils
 import io.wanjuan.app.R
 import io.wanjuan.app.help.config.AppConfig
@@ -34,6 +38,31 @@ object GlassStyle {
             surface(context, radius), null)
         elevation = if (AppConfig.isEInkMode) 0f else 2f.dpToPx()
         pressFeedback(this)
+    }
+
+    fun toolbarButtons(toolbar: Toolbar, dark: Boolean = false) {
+        if (AppConfig.isEInkMode) return
+        toolbar.setPaddingRelative(16.dpToPx(), 0, 16.dpToPx(), 0)
+        toolbar.setContentInsetsRelative(0, 0)
+        toolbar.titleMarginStart = if (toolbar.navigationIcon == null) 4.dpToPx() else 14.dpToPx()
+        toolbar.post {
+            toolbar.children.filter { it is ImageButton || it is ActionMenuView }.forEach { button ->
+                val diameter = 44.dpToPx()
+                button.minimumWidth = diameter
+                val params = button.layoutParams
+                params.height = diameter
+                if (button is ImageButton) {
+                    params.width = diameter
+                    button.scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
+                    button.setPadding(0, 0, 0, 0)
+                }
+                button.layoutParams = params
+                button.background = if (dark) surface(toolbar.context, 24, 0xff25363c.toInt()).apply {
+                    alpha = 210
+                } else surface(toolbar.context)
+                button.elevation = 2f.dpToPx()
+            }
+        }
     }
 
     fun pressFeedback(view: View) {

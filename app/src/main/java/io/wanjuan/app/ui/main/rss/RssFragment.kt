@@ -2,6 +2,12 @@ package io.wanjuan.app.ui.main.rss
 
 import android.annotation.SuppressLint
 import android.os.Bundle
+import androidx.core.content.res.ResourcesCompat
+import io.wanjuan.app.ui.rss.read.ReadRss
+import io.wanjuan.app.ui.rss.source.manage.RssSourceActivity
+import io.wanjuan.app.utils.applyMainBottomBarPadding
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.withContext
 import android.view.View
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
@@ -80,6 +86,7 @@ class RssFragment() : VMBaseFragment<RssViewModel>(R.layout.fragment_rss), MainF
             listOf(btnRssSourceSearch, btnRssSourceStar, btnRssSourceRefresh, btnRssSourceLogin).forEach { GlassStyle.control(it) }
             rvRssTags.useUnderlineStyle()
         }
+        setupSubscriptions()
         applyWebContainerBottomPadding()
         bindRssActions()
         observeRssSources()
@@ -168,31 +175,88 @@ class RssFragment() : VMBaseFragment<RssViewModel>(R.layout.fragment_rss), MainF
         else -> null
     }
 
+    private fun setupSubscriptions() = with(binding) {
+        subscriptionHeader.root.applyStatusBarPadding(withInitialPadding = true)
+        subscriptionHeader.root.setPadding(0, subscriptionHeader.root.paddingTop, 0, 16.dpToPx())
+        subscriptionHeader.tvBookshelfTitle.typeface = ResourcesCompat.getFont(requireContext(), R.font.wanjuan_wordmark)
+        subscriptionHeader.wordmarkSeal.background = android.graphics.drawable.GradientDrawable().apply {
+            cornerRadius = 4f.dpToPx()
+            setColor(0xffb14732.toInt())
+        }
+        subscriptionHeader.btnMore.gone()
+        GlassStyle.control(subscriptionHeader.shelfSearch)
+        GlassStyle.control(subscriptionHeader.shelfAdd)
+        subscriptionHeader.shelfAdd.contentDescription = getString(R.string.rss_source_manage)
+        subscriptionHeader.shelfAdd.setOnClickListener { startActivity<RssSourceActivity>() }
+        subscriptionHeader.shelfSearch.setOnClickListener { showSourceSelector() }
+        subscriptionHeader.llTitleSelect.setOnClickListener { startActivity<RssFavoritesActivity>() }
+        backToSubscriptions.setOnClickListener { backToOverview() }
+        subscriptions.applyMainBottomBarPadding()
+        root.isEnabled = false
+    }
+
+    fun backToOverview(): Boolean {
+        if (view == null || binding.subscriptions.isVisible) return false
+        showOverview(true)
+        return true
+    }
+
+    private fun showOverview(overview: Boolean) = with(binding) {
+        subscriptionHeader.root.isVisible = overview
+        subscriptionLabel.isVisible = overview
+        subscriptions.isVisible = overview
+        llRssSourceRow.isVisible = !overview
+        flRssContent.isVisible = !overview
+        rvRssTags.isVisible = !overview && currentSorts.any { it.first.isNotBlank() }
+        root.isEnabled = !overview && !rssWebContainer.isVisible
+        if (overview) {
+            root.isRefreshing = false
+            rssWebView?.onPause()
+        } else {
+            rssWebView?.onResume()
+        }
+    }
+
     private fun observeRssSources() {
+        val adapter = SubscriptionAdapter(
+            openSource = { selectSource(it, reload = true) },
+            openArticle = { source, item ->
+                viewLifecycleOwner.lifecycleScope.launch {
+                    val article = withContext(IO) { appDb.rssArticleDao.get(item.origin, item.link, item.sort) }
+                    if (article != null) ReadRss.readRss(this@RssFragment, article, source)
+                }
+            },
+            toggle = { source ->
+                viewLifecycleOwner.lifecycleScope.launch(IO) {
+                    appDb.rssSourceDao.enable(source.sourceUrl, !source.enabled)
+                }
+            }
+        )
+        binding.subscriptions.adapter = adapter
         viewLifecycleOwner.lifecycleScope.launch {
-            appDb.rssSourceDao.flowEnabled().flowWithLifecycleAndDatabaseChange(
+            combine(appDb.rssSourceDao.flowAll(), appDb.rssArticleDao.recentHeadlines()) { sources, articles ->
+                val latest = articles.groupBy { it.origin }
+                sources.map { SubscriptionRow(it, latest[it.sourceUrl].orEmpty()) }
+            }.flowWithLifecycleAndDatabaseChange(
                 viewLifecycleOwner.lifecycle,
                 Lifecycle.State.RESUMED,
                 AppDatabase.RSS_SOURCE_TABLE_NAME
             ).catch {
                 AppLog.put("订阅界面更新数据出错", it)
-            }.flowOn(IO).collect { sources ->
-                binding.root.isRefreshing = false
+            }.flowOn(IO).collect { rows ->
+                adapter.submitList(rows)
                 rssSources.clear()
-                rssSources.addAll(sources)
-                val sourceUrl = selectedRssSource?.sourceUrl ?: AppConfig.rssSourceUrl
-                val selected = sources.firstOrNull { it.sourceUrl == sourceUrl } ?: sources.firstOrNull()
-                if (selected == null) {
-                    renderEmptyState()
-                } else {
-                    val needsContent = !binding.rssFragmentContainer.isVisible && !binding.rssWebContainer.isVisible
-                    selectSource(selected, reload = needsContent)
+                rssSources.addAll(rows.map { it.source }.filter { it.enabled })
+                if (!binding.subscriptions.isVisible) {
+                    val active = rssSources.firstOrNull { it.sourceUrl == selectedRssSource?.sourceUrl }
+                    if (active == null) showOverview(true) else selectSource(active, reload = false)
                 }
             }
         }
     }
 
     private fun selectSource(source: RssSource, reload: Boolean) {
+        showOverview(false)
         val changed = selectedRssSource?.sourceUrl != source.sourceUrl
         selectedRssSource = source
         AppConfig.rssSourceUrl = source.sourceUrl
@@ -239,6 +303,7 @@ class RssFragment() : VMBaseFragment<RssViewModel>(R.layout.fragment_rss), MainF
             }
         currentSorts.clear()
         currentSorts.addAll(sorts)
+        if (binding.subscriptions.isVisible || selectedRssSource?.sourceUrl != source.sourceUrl) return
         val visibleTags = currentSorts.filter { it.first.isNotBlank() }
         if (visibleTags.size > 1 || (currentSorts.size == 1 && currentSorts.first().first.isNotBlank())) {
             binding.rvRssTags.visible()
@@ -402,7 +467,10 @@ class RssFragment() : VMBaseFragment<RssViewModel>(R.layout.fragment_rss), MainF
     }
 
     private fun showSourceSelector() {
-        if (rssSources.isEmpty()) return
+        if (rssSources.isEmpty()) {
+            startActivity<RssSourceActivity>()
+            return
+        }
         SourceSelectDialog.show(
             context = requireContext(),
             title = getString(R.string.rss),
@@ -468,6 +536,10 @@ class RssFragment() : VMBaseFragment<RssViewModel>(R.layout.fragment_rss), MainF
     }
 
     fun gotoTop() {
+        if (binding.subscriptions.isVisible) {
+            binding.subscriptions.scrollToPosition(0)
+            return
+        }
         val target = currentRssScrollTarget()
         when (target) {
             is WebView -> target.scrollTo(0, 0)

@@ -14,9 +14,9 @@
 
     <dimen name="line_height">0.8dp</dimen>
 
-    <dimen name="bookshelf_grid_title_spacing">6dp</dimen>
+    <dimen name="bookshelf_grid_title_spacing">11dp</dimen>
     <dimen name="bookshelf_grid_title_size">14sp</dimen>
-    <dimen name="bookshelf_grid_cover_spacing">4dp</dimen>
+    <dimen name="bookshelf_grid_cover_spacing">3dp</dimen>
     <dimen name="bookshelf_list_cover_width">66dp</dimen>
     <dimen name="bookshelf_compact_cover_width">48dp</dimen>
 
@@ -43,8 +43,8 @@
     <dimen name="fixed_height_bottom_padding">8dp</dimen>
 
     <!-- Main floating bottom navigation -->
-    <dimen name="main_bottom_controls_horizontal_padding">14dp</dimen>
-    <dimen name="main_bottom_controls_bottom_padding">10dp</dimen>
+    <dimen name="main_bottom_controls_horizontal_padding">24dp</dimen>
+    <dimen name="main_bottom_controls_bottom_padding">13dp</dimen>
     <dimen name="main_bottom_bar_height">64dp</dimen>
     <dimen name="main_bottom_bar_gap">10dp</dimen>
     <dimen name="main_bottom_bar_elevation">12dp</dimen>

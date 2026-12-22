@@ -26,6 +26,12 @@
 
     <group android:id="@+id/settings_organize_books">
         <item
+            android:id="@+id/menu_ai_series"
+            android:icon="@drawable/ic_bookshelf_ai"
+            android:title="@string/ai_organize_series"
+            app:showAsAction="never" />
+
+        <item
             android:id="@+id/menu_bookshelf_manage"
             android:icon="@drawable/ic_arrange"
             android:title="@string/bookshelf_management"

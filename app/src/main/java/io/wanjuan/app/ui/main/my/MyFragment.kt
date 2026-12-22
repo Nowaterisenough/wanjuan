@@ -78,6 +78,9 @@ class MyFragment() : BaseFragment(R.layout.fragment_my_config), MainFragmentInte
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
         view.applyMistHeader()
         setSupportToolbar(binding.titleBar.toolbar)
+        binding.titleBar.setTitleTextAppearance(R.style.SettingsTitle)
+        binding.titleBar.toolbar.minimumHeight = 76.dpToPx()
+        GlassStyle.toolbarButtons(binding.titleBar.toolbar)
         val fragmentTag = "prefFragment"
         var preferenceFragment = childFragmentManager.findFragmentByTag(fragmentTag)
         if (preferenceFragment == null) preferenceFragment = MyPreferenceFragment()

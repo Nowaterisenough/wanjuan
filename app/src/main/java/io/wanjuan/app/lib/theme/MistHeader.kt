@@ -18,13 +18,18 @@ import io.wanjuan.app.utils.dpToPx
 /** Keep the lake on the right, with a quiet area behind titles on compact screens. */
 private class MistHeader(context: Context, private val heightDp: Int) : LayerDrawable(
     arrayOf<Drawable>(
-        ContextCompat.getDrawable(context, R.drawable.wanjuan_mist)!!.mutate(),
+        ContextCompat.getDrawable(context, R.drawable.wanjuan_mist)!!.mutate().apply {
+            alpha = if (heightDp <= 240) 135 else 255
+        },
         GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(
-            ColorUtils.setAlphaComponent(context.backgroundColor, 196),
-            ColorUtils.setAlphaComponent(context.backgroundColor, 138),
-            ColorUtils.setAlphaComponent(context.backgroundColor, 45)
+            ColorUtils.setAlphaComponent(context.backgroundColor, 64),
+            ColorUtils.setAlphaComponent(context.backgroundColor, 166),
+            ColorUtils.setAlphaComponent(context.backgroundColor, 143),
+            ColorUtils.setAlphaComponent(context.backgroundColor, 42)
         )),
         GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(
+            context.backgroundColor, context.backgroundColor, Color.TRANSPARENT,
+            Color.TRANSPARENT, Color.TRANSPARENT, Color.TRANSPARENT,
             Color.TRANSPARENT, Color.TRANSPARENT, context.backgroundColor
         ))
     )
@@ -32,9 +37,9 @@ private class MistHeader(context: Context, private val heightDp: Int) : LayerDra
     override fun onBoundsChange(bounds: Rect) {
         super.onBoundsChange(bounds)
         val height = minOf(heightDp.dpToPx(), bounds.height())
-        val width = maxOf(bounds.width(), height * 3)
-        val left = ((bounds.width() - width) * .66f).toInt()
-        getDrawable(0).setBounds(left, 0, left + width, height)
+        val width = maxOf(bounds.width(), (height * 2.25f).toInt())
+        val left = ((bounds.width() - width) * .64f).toInt()
+        getDrawable(0).setBounds(left, height / 8, left + width, height)
         getDrawable(1).setBounds(0, 0, bounds.width(), height)
         getDrawable(2).setBounds(0, 0, bounds.width(), height)
     }

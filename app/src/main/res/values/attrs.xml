@@ -9,6 +9,10 @@
         <enum name="auto" value="0" />
     </attr>
 
+    <declare-styleable name="CoverImageView">
+        <attr name="coverHeightRatio" format="float" />
+    </declare-styleable>
+
     <declare-styleable name="TitleBar">
         <attr name="title" />
         <attr name="subtitle" />

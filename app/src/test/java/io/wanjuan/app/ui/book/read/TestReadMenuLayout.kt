@@ -23,30 +23,26 @@ class TestReadMenuLayout {
     }
 
     @Test
-    fun mainBottomNavigationKeepsCompactSizingAndSeparateSearch() {
+    fun mainBottomNavigationCentersAllDestinationsAndLeavesSearchInTheHeader() {
         val mainLayout = parseXml(repoFile("app/src/main/res/layout/activity_main.xml"))
         val dimens = repoFile("app/src/main/res/values/dimens.xml").readText()
         val mainActivity = repoFile("app/src/main/java/io/wanjuan/app/ui/main/MainActivity.kt").readText()
         val bottomNavigationGlass = mainLayout.elementById("bottom_navigation_glass")
-        val searchButtonContainer = mainLayout.elementById("search_button_container")
         val bottomNavigation = mainLayout.elementById("bottom_navigation_view")
         val indicatorContainer = mainLayout.elementById("bottom_navigation_indicator_container")
         val updateIndicator = mainActivity.substringAfter("private fun updateBottomNavigationIndicator(")
             .substringBefore("private fun findBottomNavigationItemView")
 
-        assertEquals("@id/search_button_container", bottomNavigationGlass.appAttr("layout_constraintEnd_toStartOf"))
-        assertEquals("@dimen/main_bottom_bar_gap", bottomNavigationGlass.androidAttr("layout_marginEnd"))
-        assertEquals("@dimen/main_search_button_size", searchButtonContainer.androidAttr("layout_width"))
-        assertEquals("@dimen/main_search_button_size", searchButtonContainer.androidAttr("layout_height"))
-        assertFalse(searchButtonContainer.hasAncestor(bottomNavigationGlass))
-        assertFalse(bottomNavigationGlass.hasAncestor(searchButtonContainer))
+        assertEquals("parent", bottomNavigationGlass.appAttr("layout_constraintEnd_toEndOf"))
+        assertEquals("parent", bottomNavigationGlass.appAttr("layout_constraintStart_toStartOf"))
+        assertFalse(mainLayout.hasElementById("search_button_container"))
+        val shelfHeader = parseXml(repoFile("app/src/main/res/layout/view_shelf_header.xml"))
+        assertEquals("@string/search", shelfHeader.elementById("shelf_search").androidAttr("contentDescription"))
 
         assertEquals("@dimen/main_bottom_bar_height", bottomNavigationGlass.androidAttr("layout_height"))
         assertEquals("@dimen/main_bottom_bar_height", bottomNavigation.androidAttr("minHeight"))
         assertTrue(dimens.contains("<dimen name=\"main_bottom_bar_height\">64dp</dimen>"))
-        assertTrue(dimens.contains("<dimen name=\"main_search_button_size\">60dp</dimen>"))
         assertTrue(dimens.contains("<dimen name=\"main_bottom_bar_corner_radius\">32dp</dimen>"))
-        assertTrue(dimens.contains("<dimen name=\"main_search_button_corner_radius\">30dp</dimen>"))
         assertEquals("@dimen/read_top_bar_icon_size", bottomNavigation.appAttr("itemIconSize"))
         assertEquals("@dimen/read_bottom_nav_horizontal_padding", bottomNavigation.androidAttr("paddingStart"))
         assertEquals("@dimen/read_bottom_nav_horizontal_padding", bottomNavigation.androidAttr("paddingEnd"))
@@ -61,11 +57,11 @@ class TestReadMenuLayout {
         assertTrue(updateIndicator.contains("bottomNavigationIndicatorContainer.isVisible = true"))
         assertTrue(updateIndicator.contains("NavigationBarView.ITEM_ICON_GRAVITY_START"))
         assertTrue(updateIndicator.contains("80.dpToPx()"))
-        assertTrue(updateIndicator.contains("else 68.dpToPx()"))
+        assertTrue(updateIndicator.contains("else 86.dpToPx()"))
         assertEquals("@style/MainNavHorizontalLabel", bottomNavigation.appAttr("horizontalItemTextAppearanceActive"))
         assertEquals("@style/MainNavHorizontalLabel", bottomNavigation.appAttr("horizontalItemTextAppearanceInactive"))
-        assertTrue(updateIndicator.contains("val horizontalInset = 4.dpToPx()"))
-        assertTrue(updateIndicator.contains("val minWidth = 48.dpToPx()"))
+        assertTrue(updateIndicator.contains("val horizontalInset = 2.dpToPx()"))
+        assertTrue(updateIndicator.contains("val minWidth = 44.dpToPx()"))
         assertFalse(updateIndicator.contains("bottomNavigationIndicatorContainer.isVisible = false"))
         assertTrue(mainActivity.contains("bottomNavigationIndicatorContainer.background = createBottomNavigationIndicatorBackground()"))
         assertTrue(mainActivity.contains("cornerRadius = resources.getDimension(R.dimen.main_bottom_indicator_corner_radius)"))
@@ -374,7 +370,7 @@ class TestReadMenuLayout {
         val zhStrings = repoFile("app/src/main/res/values-zh/strings.xml").readText()
 
         val base = repoFile("app/src/main/java/io/wanjuan/app/ui/main/bookshelf/BaseBookshelfFragment.kt").readText()
-        assertTrue(bookshelfFragment.contains("bindBookshelfLayoutToggle(binding.btnBookshelfLayoutToggle)"))
+        assertTrue(bookshelfFragment.contains("bindShelfHeader(binding.shelfHeader, binding.shelfResume)"))
         assertTrue(base.contains("toggle.setOnLongClickListener"))
         assertTrue(base.contains("GridColumnsPopup.show("))
         assertTrue(base.contains("minColumns = GRID_COLUMNS_MIN"))
@@ -466,7 +462,7 @@ class TestReadMenuLayout {
         )
 
         listOf(style1Fragment, style2Fragment).forEach { fragment ->
-            assertTrue(fragment.contains("bindBookshelfLayoutToggle(binding.btnBookshelfLayoutToggle)"))
+            assertTrue(fragment.contains("bindShelfHeader(binding.shelfHeader, binding.shelfResume)"))
         }
         val base = repoFile("app/src/main/java/io/wanjuan/app/ui/main/bookshelf/BaseBookshelfFragment.kt").readText()
         assertTrue(appConfig.contains("appCtx.putPrefInt(PreferKey.bookshelfListLayout, previous)"))
@@ -480,20 +476,16 @@ class TestReadMenuLayout {
     }
 
     @Test
-    fun bookshelfFolderStyleKeepsLayoutTogglePopupAndPrimaryTextOverflow() {
-        val layout = parseXml(repoFile("app/src/main/res/layout/fragment_bookshelf2.xml"))
+    fun bookshelfFolderStyleKeepsLayoutToggleAndColumnSettings() {
+        val layout = parseXml(repoFile("app/src/main/res/layout/view_shelf_resume.xml"))
         val fragment = repoFile("app/src/main/java/io/wanjuan/app/ui/main/bookshelf/style2/BookshelfFragment2.kt").readText()
         val toggle = layout.elementById("btn_bookshelf_layout_toggle")
-
         assertEquals("@string/switchLayout", toggle.androidAttr("contentDescription"))
-        assertEquals("@drawable/ic_lucide_layout_grid", toggle.androidAttr("src"))
-        assertEquals("@color/primaryText", toggle.androidAttr("tint"))
-        assertEquals("@dimen/discover_top_action_button_size", toggle.androidAttr("layout_marginEnd"))
-        assertEquals("parent", toggle.appAttr("layout_constraintEnd_toEndOf"))
-        assertTrue(fragment.contains("import io.wanjuan.app.lib.theme.primaryTextColor"))
-        assertTrue(fragment.contains("binding.titleBar.setColorFilter(primaryTextColor)"))
-        assertTrue(fragment.contains("bindBookshelfLayoutToggle(binding.btnBookshelfLayoutToggle)"))
+        assertEquals("@drawable/ic_lucide_list", toggle.androidAttr("src"))
+        assertTrue(layout.hasElementById("shelf_sort"))
+        assertTrue(fragment.contains("bindShelfHeader(binding.shelfHeader, binding.shelfResume)"))
         val base = repoFile("app/src/main/java/io/wanjuan/app/ui/main/bookshelf/BaseBookshelfFragment.kt").readText()
+        assertTrue(base.contains("bindBookshelfLayoutToggle(resume.btnBookshelfLayoutToggle)"))
         assertTrue(base.contains("toggle.setOnClickListener"))
         assertTrue(base.contains("onColumnsChanging = ::setColumns"))
         assertTrue(base.contains("onColumnsChanged = ::setColumns"))
@@ -504,39 +496,18 @@ class TestReadMenuLayout {
     }
 
     @Test
-    fun bookshelfTopBarsShowAiSeriesShortcutInBothStyles() {
-        val style1Layout = parseXml(repoFile("app/src/main/res/layout/fragment_bookshelf1.xml"))
-        val style2Layout = parseXml(repoFile("app/src/main/res/layout/fragment_bookshelf2.xml"))
-        val style1Fragment = repoFile("app/src/main/java/io/wanjuan/app/ui/main/bookshelf/style1/BookshelfFragment1.kt").readText()
-        val style2Fragment = repoFile("app/src/main/java/io/wanjuan/app/ui/main/bookshelf/style2/BookshelfFragment2.kt").readText()
-        val mainActivity = repoFile("app/src/main/java/io/wanjuan/app/ui/main/MainActivity.kt").readText()
-        val style1AiSeries = style1Layout.elementById("btn_bookshelf_ai_series")
-        val style2AiSeries = style2Layout.elementById("btn_bookshelf_ai_series")
-
-        listOf(style1AiSeries, style2AiSeries).forEach { button ->
-            assertEquals("@string/ai_organize_series", button.androidAttr("contentDescription"))
-            assertEquals("@drawable/ic_bookshelf_ai", button.androidAttr("src"))
-            assertEquals("@color/primaryText", button.androidAttr("tint"))
-            assertEquals("@dimen/discover_top_action_button_size", button.androidAttr("layout_width"))
-            assertEquals("@dimen/discover_top_action_button_size", button.androidAttr("layout_height"))
+    fun bothShelfStylesExposeSeriesOrganizerInTheSharedAddMenu() {
+        for (style in 1..2) {
+            val layout = parseXml(repoFile("app/src/main/res/layout/fragment_bookshelf$style.xml"))
+            assertEquals("@layout/view_shelf_header", layout.elementById("shelf_header").getAttribute("layout"))
         }
-        assertEquals(
-            "@id/btn_bookshelf_ai_series",
-            style1Layout.elementById("title_row").appAttr("layout_constraintEnd_toStartOf")
-        )
-        assertEquals(
-            "@id/btn_bookshelf_layout_toggle",
-            style1AiSeries.appAttr("layout_constraintEnd_toStartOf")
-        )
-        assertEquals(
-            "@id/btn_bookshelf_layout_toggle",
-            style2AiSeries.appAttr("layout_constraintEnd_toStartOf")
-        )
-        assertTrue(style1Fragment.contains("binding.btnBookshelfAiSeries.setOnClickListener"))
-        assertTrue(style2Fragment.contains("binding.btnBookshelfAiSeries.setOnClickListener"))
-        assertTrue(style1Fragment.contains("organizeShelfSeries()"))
-        assertTrue(style2Fragment.contains("organizeShelfSeries()"))
-        assertFalse(mainActivity.contains("R.id.menu_read_record"))
+        val header = parseXml(repoFile("app/src/main/res/layout/view_shelf_header.xml"))
+        assertEquals("@drawable/ic_lucide_plus", header.elementById("shelf_add").androidAttr("src"))
+        assertEquals("@drawable/ic_lucide_more_horizontal", header.elementById("btn_more").androidAttr("src"))
+        val menu = parseXml(repoFile("app/src/main/res/menu/main_bookshelf.xml"))
+        assertEquals("@string/ai_organize_series", menu.elementById("menu_ai_series").androidAttr("title"))
+        val base = repoFile("app/src/main/java/io/wanjuan/app/ui/main/bookshelf/BaseBookshelfFragment.kt").readText()
+        assertTrue(base.contains("R.id.menu_ai_series -> organizeShelfSeries()"))
     }
 
     @Test

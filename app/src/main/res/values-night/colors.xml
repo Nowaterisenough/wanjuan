@@ -50,4 +50,6 @@
     <color name="navigation_bar_bag">#222222</color>
     <color name="action_remove">#FF939D</color>
     <color name="ui_hairline">#20FFFFFF</color>
+    <color name="reader_paper_panel">#25312F</color>
+    <color name="reader_soft_action">#33584E</color>
 </resources>
