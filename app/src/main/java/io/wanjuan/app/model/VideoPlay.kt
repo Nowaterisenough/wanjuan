@@ -79,6 +79,12 @@ object VideoPlay : CoroutineScope by MainScope(){
     const val VIDEO_PREF_NAME = "video_config"
 
     private val videoPrefs: SharedPreferences by lazy { appCtx.getSharedPreferences(VIDEO_PREF_NAME, MODE_PRIVATE) }
+    var autoNextEpisode: Boolean
+        get() = videoPrefs.getBoolean("autoNextEpisode", true)
+        set(value) {
+            videoPrefs.edit { putBoolean("autoNextEpisode", value) }
+        }
+
     /**  是否自动播放  **/
     var autoPlay
         get() = videoPrefs.getBoolean("autoPlay", true)

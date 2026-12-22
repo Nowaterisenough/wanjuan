@@ -198,7 +198,7 @@ class VideoPlayer: StandardGSYVideoPlayer {
 
     override fun onAutoCompletion() { //播放完成
         super.onAutoCompletion()
-        VideoPlay.upDurIndex(1, this)
+        if (VideoPlay.autoNextEpisode) VideoPlay.upDurIndex(1, this)
     }
 
     override fun onCompletion() {
@@ -412,6 +412,15 @@ class VideoPlayer: StandardGSYVideoPlayer {
         choiceEpisodeDialog.show()
     }
 
+    var onRateChanged: ((Float) -> Unit)? = null
+
+    fun selectRate(rate: Float) {
+        playSpeed = rate
+        setVideoSpeed(rate)
+        playbackSpeed?.text = if (rate == 1f) "倍速" else "$rate×"
+        onRateChanged?.invoke(rate)
+    }
+
     private fun showSpeedDialog() {
         if (!mHadPlay) {
             return
@@ -422,14 +431,7 @@ class VideoPlayer: StandardGSYVideoPlayer {
             ChoiceSpeedDialog.OnListItemClickListener {
             @SuppressLint("SetTextI18n")
             override fun onItemClick(value: Float) {
-                playSpeed = value
-                setSpeed(playSpeed, true)
-                if (playSpeed != 1.0f) {
-                    playbackSpeed?.text = "${playSpeed}X"
-                    showOverlayTip("${playSpeed}倍播放中", 2000)
-                } else {
-                    playbackSpeed?.text = "倍速"
-                }
+                selectRate(value)
             }
 
             override fun finishDialog() {
@@ -479,6 +481,7 @@ class VideoPlayer: StandardGSYVideoPlayer {
         val gsyBaseVideoPlayer = super.startWindowFullscreen(context, actionBar, statusBar)
         if (gsyBaseVideoPlayer != null) {
             val gsyVideoPlayer = gsyBaseVideoPlayer as VideoPlayer
+            gsyVideoPlayer.playSpeed = playSpeed
             //对弹幕设置偏移记录
 //            gsyVideoPlayer.mDanmakuView = this.mDanmakuView
             gsyVideoPlayer.mDanmakuStartSeekPosition = this.getCurrentPositionWhenPlaying()
@@ -499,6 +502,7 @@ class VideoPlayer: StandardGSYVideoPlayer {
         super.resolveNormalVideoShow(oldF, vp, gsyVideoPlayer)
         if (gsyVideoPlayer != null) {
             val videoPlayer = gsyVideoPlayer as VideoPlayer
+            selectRate(videoPlayer.playSpeed)
             if (mDanmakuView != null && mDanmakuView!!.isPrepared) {
                 resolveDanmakuSeek(videoPlayer.getCurrentPositionWhenPlaying())
                 resolveDanmakuShow()

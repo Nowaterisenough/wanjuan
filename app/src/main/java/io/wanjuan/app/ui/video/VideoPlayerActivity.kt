@@ -15,6 +15,10 @@ import android.view.View
 import android.view.WindowManager
 import android.view.textclassifier.TextClassifier
 import android.widget.LinearLayout
+import android.widget.TextView
+import android.view.Gravity
+import androidx.core.view.children
+import io.wanjuan.app.lib.theme.WindowStyle
 import androidx.activity.addCallback
 import androidx.activity.viewModels
 import androidx.annotation.OptIn
@@ -28,6 +32,7 @@ import com.bumptech.glide.Glide
 import com.bumptech.glide.request.RequestOptions
 import com.shuyu.gsyvideoplayer.listener.GSYSampleCallBack
 import io.wanjuan.app.R
+import io.wanjuan.app.lib.theme.GlassStyle
 import io.wanjuan.app.base.VMBaseActivity
 import io.wanjuan.app.constant.BookType
 import io.wanjuan.app.constant.EventBus
@@ -250,12 +255,18 @@ class VideoPlayerActivity : VMBaseActivity<ActivityVideoPlayerBinding, VideoPlay
     private fun initView() {
         viewModel.upStarMenuData.observe(this) { upStarMenu() }
         binding.root.setBackgroundColor(backgroundColor)
+        binding.bottomPanel.background = GlassStyle.surface(this, 26)
+        binding.bottomPanelCollapsedBar.background = GlassStyle.surface(this, 24)
+        binding.detailTabs.background = GlassStyle.surface(this, 24)
+        GlassStyle.pressFeedback(binding.btnExpandBottomPanelCollapse)
+        GlassStyle.pressFeedback(binding.btnCollapsedFloatWindow)
         val book = VideoPlay.book
         if (book == null) {
             binding.bottomPanelContainer.invisible()
             return
         }
         binding.bottomPanelContainer.visible()
+        binding.autoNextEpisode.visibility = if (VideoPlay.episodes.orEmpty().size > 1) View.VISIBLE else View.GONE
         setBottomPanelExpanded(isBottomPanelExpanded)
         showBook(book)
         if (VideoPlay.episodes.isNullOrEmpty()) {
@@ -274,12 +285,43 @@ class VideoPlayerActivity : VMBaseActivity<ActivityVideoPlayerBinding, VideoPlay
         updateCollapsedEpisodeText()
     }
 
+    private fun setupRates() = with(binding) {
+        playbackRates.background = GlassStyle.surface(this@VideoPlayerActivity, 22)
+        fun select(rate: Float) {
+            playbackRates.children.forEach { child ->
+                val label = child as TextView
+                val selected = label.tag == rate
+                label.isSelected = selected
+                label.background = if (selected) WindowStyle.filledBackground(accentColor, 20f.dpToPx()) else null
+                label.setTextColor(if (selected) WindowStyle.onFill(accentColor) else primaryTextColor)
+            }
+        }
+        listOf(.75f, 1f, 1.25f, 1.5f, 2f).forEach { rate ->
+            val label = TextView(this@VideoPlayerActivity).apply {
+                tag = rate
+                text = rate.toString().removeSuffix(".0") + "×"
+                textSize = 14f
+                gravity = Gravity.CENTER
+                GlassStyle.pressFeedback(this)
+                setOnClickListener { playerView.selectRate(rate) }
+            }
+            playbackRates.addView(label, LinearLayout.LayoutParams(0, -1, 1f))
+        }
+        playerView.onRateChanged = ::select
+        select(1f)
+        autoNextEpisode.isChecked = VideoPlay.autoNextEpisode
+        autoNextEpisode.setOnCheckedChangeListener { _, checked -> VideoPlay.autoNextEpisode = checked }
+    }
+
     private fun setupBottomPanel() {
+        setupRates()
         binding.collapsedStatusBarSpacer.layoutParams =
             binding.collapsedStatusBarSpacer.layoutParams.apply {
                 height = statusBarHeight
             }
-        setBottomPanelExpanded(false)
+        val showDetails = resources.configuration.screenHeightDp >= 600 &&
+            (intent.hasExtra("bookUrl") || intent.getBooleanExtra(EXTRA_PREPARE_BOOK_INFO, false))
+        setBottomPanelExpanded(showDetails)
         binding.bottomPanelCollapsedBar.setOnClickListener {
             setBottomPanelExpanded(true)
         }
@@ -374,7 +416,8 @@ class VideoPlayerActivity : VMBaseActivity<ActivityVideoPlayerBinding, VideoPlay
         tabs.forEachIndexed { tabIndex, tab ->
             val selected = tabIndex == detailTabIndex
             tab.isSelected = selected
-            tab.setTextColor(if (selected) accentColor else secondaryTextColor)
+            tab.background = if (selected) WindowStyle.filledBackground(accentColor, 20f.dpToPx()) else null
+            tab.setTextColor(if (selected) WindowStyle.onFill(accentColor) else secondaryTextColor)
         }
     }
 

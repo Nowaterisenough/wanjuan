@@ -37,5 +37,6 @@
     <string name="manga_color_grey">灰度</string>
     <string name="manga_color_mode_value">显示模式 · %1$s</string>
     <string name="rss_article_history">订阅浏览历史</string>
+    <string name="video_auto_next">自动连播</string>
     <string name="shelf_no_matches">没有符合筛选条件的书籍</string>
 </resources>
