@@ -63,6 +63,7 @@ import io.wanjuan.app.utils.gone
 import io.wanjuan.app.utils.NetworkUtils
 import io.wanjuan.app.utils.setEdgeEffectColor
 import io.wanjuan.app.utils.startActivity
+import io.wanjuan.app.ui.book.source.manage.BookSourceActivity
 import io.wanjuan.app.utils.toastOnUi
 import io.wanjuan.app.utils.visible
 import io.wanjuan.app.utils.viewbindingdelegate.viewBinding
@@ -317,7 +318,8 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
     private fun initDiscoverRecycler() {
         binding.rvDiscoverTags.useUnderlineStyle()
         binding.tvDiscoverEmpty.setOnClickListener {
-            if (!discoverLoading && !discoverCurrentUrl.isNullOrBlank()) loadDiscoverBooks(reset = true)
+            if (discoverSources.isEmpty()) startActivity<BookSourceActivity>()
+            else if (!discoverLoading && !discoverCurrentUrl.isNullOrBlank()) loadDiscoverBooks(reset = true)
         }
         binding.rvDiscoverTags.setOnTagClickListener { index ->
             val item = discoverTagItems.getOrNull(index) ?: return@setOnTagClickListener
@@ -552,7 +554,7 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
                         clearDiscoverBooksToEmpty(getString(R.string.explore_empty))
                         renderDiscoverTags(emptyList(), -1)
                         renderDiscoverMajorGroups()
-                        binding.tvDiscoverSourceSelect.text = getString(R.string.explore_empty)
+                        binding.tvDiscoverSourceSelect.text = getString(R.string.book_source_manage)
                         updateDiscoverLoginButtonState()
                         updateDiscoverTagFilterButtonState()
                         clearDiscoverLoading()
@@ -604,7 +606,10 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
     }
 
     private fun showDiscoverSourceMenu() {
-        if (discoverSources.isEmpty()) return
+        if (discoverSources.isEmpty()) {
+            startActivity<BookSourceActivity>()
+            return
+        }
         SourceSelectDialog.show(
             context = requireContext(),
             title = getString(R.string.book_source),
@@ -703,7 +708,22 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
             clearDiscoverBooksToEmpty(getString(R.string.explore_empty))
             return
         }
-        applyDiscoverTagFilterAndSelect(preferredUrl = discoverCurrentUrl)
+        val saved = categoryPrefs.getString(source.bookSourceUrl, null)
+            ?.let { runCatching { org.json.JSONArray(it) }.getOrNull() }
+        val preferred = saved?.let { state ->
+            val major = state.optString(0).orEmpty()
+            val sub = state.optString(1).orEmpty()
+            val tag = state.optString(2).orEmpty()
+            val matching = items.filter { it.group.orEmpty() == major && it.subgroup.orEmpty() == sub }
+            matching.firstOrNull { it.text == tag && !it.kind.url.isNullOrBlank() }
+        }
+        selectedDiscoverMajorGroup = preferred?.group
+        viewModel.subgroup = preferred?.subgroup
+        applyDiscoverTagFilterAndSelect(preferredUrl = preferred?.kind?.url ?: discoverCurrentUrl)
+    }
+
+    private val categoryPrefs by lazy {
+        requireContext().applicationContext.getSharedPreferences("discover_categories", 0)
     }
 
     private fun buildDiscoverTagItems(
@@ -1057,6 +1077,10 @@ class ExploreFragment() : VMBaseFragment<ExploreViewModel>(R.layout.fragment_exp
         recordUse: Boolean = false
     ) {
         val url = item.kind.url?.takeIf { it.isNotBlank() } ?: return
+        selectedDiscoverSourcePart?.let { source ->
+            val selection = listOf(item.group.orEmpty(), item.subgroup.orEmpty(), item.text)
+            categoryPrefs.edit().putString(source.bookSourceUrl, org.json.JSONArray(selection).toString()).apply()
+        }
         if (executeDiscoverUrlScriptIfNeeded(item, url)) {
             return
         }

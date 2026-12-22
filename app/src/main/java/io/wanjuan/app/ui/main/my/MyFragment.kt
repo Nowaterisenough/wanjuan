@@ -205,6 +205,8 @@ class MyFragment() : BaseFragment(R.layout.fragment_my_config), MainFragmentInte
                 guide(R.string.pt_hide_status_bar, PreferKey.hideStatusBar, R.string.settings_path_screen),
                 guide(R.string.settings_area, "clickRegionalConfig", R.string.settings_path_screen, "九宫格 左右手"),
                 guide(R.string.text_full_justify, PreferKey.textFullJustify, R.string.settings_path_layout, "左对齐"),
+                guide(R.string.reader_minimap_setting, PreferKey.showChapterMinimap, R.string.settings_path_menu, "缩略图 进度条"),
+                guide(R.string.reader_warmth_setting, PreferKey.readWarmth, R.string.settings_path_light, "色温 暖色"),
                 guide(R.string.settings_reader_font, "readerFont", R.string.settings_path_type),
                 guide(R.string.settings_reader_spacing, "readerSpacing", R.string.settings_path_layout),
                 guide(R.string.settings_reader_background, "readerBackground", R.string.settings_path_background),
