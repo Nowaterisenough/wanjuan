@@ -4,6 +4,11 @@
     tools:context=".ui.main.MainActivity"
     tools:ignore="AlwaysShowAction">
 
+    <item android:id="@+id/menu_linked_media"
+        android:title="@string/reader_link_media" app:showAsAction="never" />
+    <item android:id="@+id/menu_edit_media_link"
+        android:title="@string/reader_edit_link" app:showAsAction="never" />
+
     <item
         android:id="@+id/menu_read_ai"
         android:icon="@drawable/ic_bottom_ai_assistant"

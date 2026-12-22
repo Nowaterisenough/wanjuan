@@ -180,7 +180,7 @@ object VideoPlay : CoroutineScope by MainScope(){
             }
             return
         }
-        durChapterPos.takeIf { it > 0 }?.toLong()?.let { player.seekOnStart = it }
+        player.seekOnStart = durChapterPos.coerceAtLeast(0).toLong()
         (source as? RssSource)?.let { s ->
             val rssArticle = rssStar?.toRssArticle() ?: rssRecord?.toRssArticle()
             if (rssArticle == null) {
@@ -595,7 +595,30 @@ object VideoPlay : CoroutineScope by MainScope(){
         episodes = toc.subList(startInt + 1, endInt)
     }
 
-    fun upDurIndex(offset: Int, player: StandardGSYVideoPlayer): Boolean {
+    private fun episodeKey(): String? {
+        val owner = book ?: return null
+        val item = episodes?.getOrNull(chapterInVolumeIndex) ?: return null
+        return "episode_" + MD5Utils.md5Encode(owner.bookUrl + "\n" + item.url)
+    }
+
+    fun rememberEpisode(completed: Boolean = false) {
+        val key = episodeKey() ?: return
+        val time = videoManager.currentPosition.toInt().coerceAtLeast(0)
+        if (completed || time > 0) videoPrefs.edit { putInt(key, if (completed) 0 else time) }
+    }
+
+    fun resumeEpisode(explicit: Int = 0) {
+        val saved = episodeKey()?.let { videoPrefs.getInt(it, 0) } ?: 0
+        saveRead(if (explicit > 0) explicit else saved)
+    }
+
+    fun selectEpisode(index: Int) {
+        rememberEpisode()
+        chapterInVolumeIndex = index
+        resumeEpisode()
+    }
+
+    fun upDurIndex(offset: Int, player: StandardGSYVideoPlayer, completed: Boolean = false): Boolean {
         val episodes = episodes ?: return false
         val index = chapterInVolumeIndex + offset
         if (index < 0) {
@@ -606,8 +629,10 @@ object VideoPlay : CoroutineScope by MainScope(){
             appCtx.toastOnUi("已播放完")
             return false
         }
-        chapterInVolumeIndex = index
-        saveRead(0)
+        if (completed) {
+            chapterInVolumeIndex = index
+            resumeEpisode()
+        } else selectEpisode(index)
         startPlay(player)
         postEvent(EventBus.UP_VIDEO_INFO, arrayListOf(1)) //更新选集视图
         return true
@@ -618,7 +643,8 @@ object VideoPlay : CoroutineScope by MainScope(){
         val rssStar = rssStar
         val rssRecord = rssRecord
         val durPos = durPos ?: videoManager.currentPosition.toInt()
-        durChapterPos = durPos
+        durChapterPos = durPos.coerceAtLeast(0)
+        if (durPos > 0) episodeKey()?.let { key -> videoPrefs.edit { putInt(key, durPos) } }
         if (book == null && rssStar == null && rssRecord == null) {
             videoUrl?.let { videoUrl ->
                 CacheManager.put(VIDEO_POS_NAME + videoUrl, durPos, VIDEO_POS_SAVE_TIME)

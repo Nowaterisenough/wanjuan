@@ -22,6 +22,8 @@ import io.wanjuan.app.utils.dpToPx
 import io.wanjuan.app.base.VMBaseFragment
 import io.wanjuan.app.constant.EventBus
 import io.wanjuan.app.data.appDb
+import io.wanjuan.app.model.localBook.LocalComic
+import io.wanjuan.app.utils.startActivityForBook
 import io.wanjuan.app.data.entities.Book
 import io.wanjuan.app.data.entities.BookGroup
 import io.wanjuan.app.databinding.DialogBookshelfConfigBinding
@@ -95,6 +97,21 @@ abstract class BaseBookshelfFragment(layoutId: Int) : VMBaseFragment<BookshelfVi
             } finally {
                 wait.dismiss()
             }
+        }
+    }
+
+    private val comicPicker = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        if (uris.isEmpty()) return@registerForActivityResult
+        val ctx = requireContext().applicationContext
+        val target = groupId
+        viewLifecycleOwner.lifecycleScope.launch {
+            ctx.toastOnUi("正在导入漫画")
+            val comic = runCatching {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { LocalComic.import(ctx, uris, target) }
+            }.getOrElse { ctx.toastOnUi(it.localizedMessage ?: "漫画导入失败"); return@launch }
+            if (isAdded) startActivityForBook(comic)
         }
     }
 
@@ -294,6 +311,7 @@ abstract class BaseBookshelfFragment(layoutId: Int) : VMBaseFragment<BookshelfVi
             R.id.menu_book_tag_manage -> startActivity<BookshelfTagManageActivity> {
                 putExtra("groupId", groupId)
             }
+            R.id.menu_add_comic -> comicPicker.launch(arrayOf("*/*"))
             R.id.menu_add_local -> startActivity<ImportBookActivity>()
             R.id.menu_add_url -> showAddBookByUrlAlert()
             R.id.menu_bookshelf_manage -> startActivity<BookshelfManageActivity> {

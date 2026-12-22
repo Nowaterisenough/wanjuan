@@ -246,7 +246,7 @@ class ReadMangaViewModel(application: Application) : BaseViewModel(application) 
 
     private fun checkLocalBookFileExist(book: Book): Boolean {
         try {
-            LocalBook.getBookInputStream(book)
+            LocalBook.getBookInputStream(book).close()
             return true
         } catch (_: Throwable) {
             return false
@@ -255,6 +255,7 @@ class ReadMangaViewModel(application: Application) : BaseViewModel(application) 
 
     fun openChapter(index: Int, durChapterPos: Int = 0) {
         if (index in 0 until ReadManga.chapterSize) {
+            ReadManga.book?.readConfig?.mangaAnchor = null
             ReadManga.durChapterIndex = index
             ReadManga.durChapterPos = durChapterPos
             ReadManga.saveRead()

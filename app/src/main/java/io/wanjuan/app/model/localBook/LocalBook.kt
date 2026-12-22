@@ -122,6 +122,7 @@ object LocalBook {
     @Throws(TocEmptyException::class)
     fun getChapterList(book: Book): ArrayList<BookChapter> {
         val chapters = when {
+            LocalComic.owns(book) -> LocalComic.chapters(book)
             book.isEpub -> {
                 EpubFile.getChapterList(book)
             }
@@ -175,6 +176,7 @@ object LocalBook {
     fun getContent(book: Book, chapter: BookChapter, throwOnError: Boolean = false): String? {
         var content = try {
             when {
+                LocalComic.owns(book) -> LocalComic.content(book, chapter)
                 book.isEpub -> {
                     EpubFile.getContent(book, chapter)
                 }
@@ -492,6 +494,13 @@ object LocalBook {
     fun deleteBook(book: Book, deleteOriginal: Boolean) {
         kotlin.runCatching {
             BookHelp.clearCache(book)
+            if (LocalComic.owns(book)) {
+                val dir = File(book.bookUrl).canonicalFile.parentFile
+                if (deleteOriginal && dir?.parentFile == File(appCtx.externalFiles, "comics").canonicalFile) {
+                    dir.deleteRecursively()
+                }
+                return
+            }
             if (!book.coverUrl.isNullOrEmpty()) {
                 FileUtils.delete(book.coverUrl!!)
             }

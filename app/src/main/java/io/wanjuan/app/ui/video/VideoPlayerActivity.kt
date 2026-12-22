@@ -37,6 +37,7 @@ import com.bumptech.glide.Glide
 import com.bumptech.glide.request.RequestOptions
 import com.shuyu.gsyvideoplayer.listener.GSYSampleCallBack
 import io.wanjuan.app.R
+import io.wanjuan.app.ui.book.LinkedMedia
 import io.wanjuan.app.lib.theme.GlassStyle
 import io.wanjuan.app.base.VMBaseActivity
 import io.wanjuan.app.constant.BookType
@@ -197,12 +198,12 @@ class VideoPlayerActivity : VMBaseActivity<ActivityVideoPlayerBinding, VideoPlay
     private val tocActivityResult = registerForActivityResult(TocActivityResult()) {
         it?.let {
             if (it[2] as Boolean) {
-                VideoPlay.chapterInVolumeIndex = it[0] as Int
+                VideoPlay.rememberEpisode()
                 val durChapterPos = it[1] as Int
                 VideoPlay.durVolumeIndex = it[3] as Int
                 VideoPlay.chapterInVolumeIndex = it[4] as Int
                 VideoPlay.upEpisodes()
-                VideoPlay.saveRead(durChapterPos)
+                VideoPlay.resumeEpisode(durChapterPos)
                 if (VideoPlay.episodes.isNullOrEmpty()) {
                     binding.chapters.visibility = View.GONE
                 } else {
@@ -246,7 +247,7 @@ class VideoPlayerActivity : VMBaseActivity<ActivityVideoPlayerBinding, VideoPlay
                 return
             } else {
                 VideoPlay.startPlay(playerView)
-                VideoPlay.saveRead()
+                VideoPlay.saveRead(VideoPlay.durChapterPos)
                 initView()
             }
         } else {
@@ -518,7 +519,7 @@ class VideoPlayerActivity : VMBaseActivity<ActivityVideoPlayerBinding, VideoPlay
             initView()
             upView()
             VideoPlay.startPlay(playerView)
-            VideoPlay.saveRead()
+            VideoPlay.saveRead(VideoPlay.durChapterPos)
         }
         bookInfoViewModel.initData(intent)
     }
@@ -701,8 +702,7 @@ class VideoPlayerActivity : VMBaseActivity<ActivityVideoPlayerBinding, VideoPlay
             isCached = { chapter -> ExoPlayerHelper.isMediaCached(chapter.resourceUrl) }
         ) { chapter, index ->
             if (index != VideoPlay.chapterInVolumeIndex) {
-                VideoPlay.chapterInVolumeIndex = index
-                VideoPlay.saveRead(0)
+                VideoPlay.selectEpisode(index)
                 upEpisodesView()
                 VideoPlay.startPlay(playerView)
             }
@@ -721,6 +721,7 @@ class VideoPlayerActivity : VMBaseActivity<ActivityVideoPlayerBinding, VideoPlay
             isVolume = true
         ) { chapter, index ->
             if (index != VideoPlay.durVolumeIndex) {
+                VideoPlay.rememberEpisode()
                 VideoPlay.durVolumeIndex = index
                 VideoPlay.chapterInVolumeIndex = 0
                 VideoPlay.upEpisodes()
@@ -731,8 +732,8 @@ class VideoPlayerActivity : VMBaseActivity<ActivityVideoPlayerBinding, VideoPlay
                     val adapter = binding.chapters.adapter as? ChapterAdapter
                     adapter?.updateData(VideoPlay.episodes)
                 }
-                VideoPlay.saveRead(0)
-                upVolumesView()
+                VideoPlay.resumeEpisode()
+                upView()
                 VideoPlay.startPlay(playerView)
             }
         }
@@ -767,8 +768,8 @@ class VideoPlayerActivity : VMBaseActivity<ActivityVideoPlayerBinding, VideoPlay
         VideoPlay.upEpisodes()
         initView()
         upView()
+        VideoPlay.resumeEpisode(book.durChapterPos)
         VideoPlay.startPlay(playerView)
-        VideoPlay.saveRead()
     }
 
     private fun upView() {
@@ -962,6 +963,7 @@ class VideoPlayerActivity : VMBaseActivity<ActivityVideoPlayerBinding, VideoPlay
     }
 
     private fun updateVideoMenu(menu: Menu) {
+        LinkedMedia.update(this, menu, VideoPlay.book)
         val hasBook = VideoPlay.book != null
         val source = VideoPlay.source
         menu.setGroupVisible(R.id.video_detail_actions, hasBook)
@@ -980,6 +982,10 @@ class VideoPlayerActivity : VMBaseActivity<ActivityVideoPlayerBinding, VideoPlay
 
     override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
+            R.id.menu_linked_media, R.id.menu_edit_media_link -> {
+                LinkedMedia.open(this, VideoPlay.book, item.itemId == R.id.menu_edit_media_link)
+                return true
+            }
             R.id.menu_video_intro -> selectVideoDetailTab(0)
             R.id.menu_video_info -> selectVideoDetailTab(2)
             R.id.menu_video_collapse -> setBottomPanelExpanded(false)

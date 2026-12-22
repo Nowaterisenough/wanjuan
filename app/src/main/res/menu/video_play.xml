@@ -4,6 +4,11 @@
     xmlns:tools="http://schemas.android.com/tools"
     tools:ignore="AlwaysShowAction">
 
+    <item android:id="@+id/menu_linked_media"
+        android:title="@string/reader_link_media" app:showAsAction="never" />
+    <item android:id="@+id/menu_edit_media_link"
+        android:title="@string/reader_edit_link" app:showAsAction="never" />
+
     <group android:id="@+id/video_detail_actions">
         <item
             android:id="@+id/menu_video_intro"

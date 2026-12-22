@@ -580,7 +580,8 @@ class VideoPlayService : BaseService() {
                 }
             }
             override fun onAutoComplete(url: String?, vararg objects: Any?) {
-                if (!VideoPlay.upDurIndex(1, playerView)) {
+                VideoPlay.rememberEpisode(completed = true)
+                if (!VideoPlay.autoNextEpisode || !VideoPlay.upDurIndex(1, playerView, completed = true)) {
                     stop()
                 }
             }

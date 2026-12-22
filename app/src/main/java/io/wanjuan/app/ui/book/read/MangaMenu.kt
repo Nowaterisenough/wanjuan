@@ -136,6 +136,7 @@ class MangaMenu @JvmOverloads constructor(
                 runMenuOut(anim = false)
                 callBack.skipToChapter(chapter.index)
             })
+        panel.manga = book
         chapterPanel = panel
         binding.bottomMenu.removeAllViews()
         val availableHeight = rootView.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
@@ -146,7 +147,13 @@ class MangaMenu @JvmOverloads constructor(
         chapterListJob = activity?.lifecycleScope?.launch {
             runCatching { withContext(Dispatchers.IO) { appDb.bookChapterDao.getChapterList(book.bookUrl) } }
                 .onSuccess {
-                    if (chapterPanel === panel && ReadManga.book?.bookUrl == book.bookUrl) panel.submitChapters(it)
+                    if (chapterPanel === panel && ReadManga.book?.bookUrl == book.bookUrl) {
+                        panel.submitChapters(it)
+                        val shortHeight = (158 + it.size.coerceAtMost(4) * 78).dpToPx()
+                        if (it.size <= 3 && shortHeight < height) {
+                            panel.layoutParams = panel.layoutParams.apply { this.height = shortHeight }
+                        }
+                    }
                 }
                 .onFailure {
                     if (it !is kotlinx.coroutines.CancellationException && chapterPanel === panel) panel.showLoadError()

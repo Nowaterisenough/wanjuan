@@ -684,7 +684,7 @@ class BookInfoActivity :
         llToc.isVisible = started && title.isNotBlank()
         dividerToc?.isVisible = llToc.isVisible
         if (llToc.isVisible) {
-            val position = if (manga && !value.isLocal && AppConfig.showMangaUi) {
+            val position = if (manga && (value.isLocal || AppConfig.showMangaUi)) {
                 getString(R.string.manga_position, title, value.durChapterPos.coerceAtLeast(0) + 1)
             } else title
             tvToc.text = getString(R.string.detail_read_until, position)
@@ -1637,7 +1637,7 @@ class BookInfoActivity :
                 Intent(
                     this,
                     when {
-                        !book.isLocal && book.isImage && AppConfig.showMangaUi -> ReadMangaActivity::class.java
+                        book.isImage && (book.isLocal || AppConfig.showMangaUi) -> ReadMangaActivity::class.java
                         else -> ReadBookActivity::class.java
                     }
                 )

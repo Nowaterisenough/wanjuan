@@ -12,6 +12,12 @@
             app:showAsAction="never" />
 
         <item
+            android:id="@+id/menu_add_comic"
+            android:icon="@drawable/ic_image"
+            android:title="@string/reader_import_comic"
+            app:showAsAction="never" />
+
+        <item
             android:id="@+id/menu_remote"
             android:icon="@drawable/ic_lucide_plus"
             android:title="@string/add_remote_book"

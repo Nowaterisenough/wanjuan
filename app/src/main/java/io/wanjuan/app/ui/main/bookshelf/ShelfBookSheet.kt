@@ -87,6 +87,7 @@ class ShelfBookSheet : BottomSheetDialogFragment() {
             }
             if (toc && chapters.isNotEmpty()) {
                 val panel = ReaderChapterListPanel(ctx, book.durChapterIndex, { dismiss() }) { read(book, it) }
+                panel.manga = book
                 root.addView(panel, LayoutParams(full, (resources.displayMetrics.heightPixels * .76f).toInt()))
                 panel.submitChapters(chapters)
             } else if (toc) {

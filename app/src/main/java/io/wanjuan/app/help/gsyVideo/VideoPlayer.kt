@@ -198,7 +198,8 @@ class VideoPlayer: StandardGSYVideoPlayer {
 
     override fun onAutoCompletion() { //播放完成
         super.onAutoCompletion()
-        if (VideoPlay.autoNextEpisode) VideoPlay.upDurIndex(1, this)
+        VideoPlay.rememberEpisode(completed = true)
+        if (VideoPlay.autoNextEpisode) VideoPlay.upDurIndex(1, this, completed = true)
     }
 
     override fun onCompletion() {
@@ -400,8 +401,7 @@ class VideoPlayer: StandardGSYVideoPlayer {
         choiceEpisodeDialog.initList(VideoPlay.episodes!!, object :
             ChoiceEpisodeDialog.OnListItemClickListener {
             override fun onItemClick(position: Int) {
-                VideoPlay.chapterInVolumeIndex = position
-                VideoPlay.saveRead(0)
+                VideoPlay.selectEpisode(position)
                 VideoPlay.startPlay(this@VideoPlayer)
             }
 
