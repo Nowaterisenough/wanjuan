@@ -1,5 +1,6 @@
 package io.wanjuan.app.ui.book.read
 
+import android.graphics.Typeface
 import android.text.TextUtils
 import android.view.Gravity
 import android.widget.LinearLayout
@@ -10,6 +11,7 @@ import io.wanjuan.app.help.config.ReadBookConfig
 import io.wanjuan.app.lib.theme.GlassStyle
 import io.wanjuan.app.ui.book.read.ReadMenuWorkbench.Advanced
 import io.wanjuan.app.ui.book.read.ReadMenuWorkbench.Page
+import io.wanjuan.app.ui.book.read.page.provider.ChapterProvider
 import io.wanjuan.app.ui.font.ReaderFontLibrary
 import io.wanjuan.app.utils.toastOnUi
 import kotlinx.coroutines.Dispatchers
@@ -27,7 +29,9 @@ internal fun ReadMenuWorkbench.fontOptions(body: LinearLayout) {
         kaiFont.containsMatchIn(current) -> 2
         else -> -1
     }
-    segmentedOption(body, "字体", listOf("宋体", "黑体", "楷体", "等宽"), selected) { index ->
+    segmentedOption(body, "字体", listOf("宋体", "黑体", "楷体", "等宽"), selected,
+        typefaces = listOf(Typeface.SERIF, Typeface.DEFAULT, ChapterProvider.typeface.takeIf { selected == 2 },
+            Typeface.MONOSPACE)) { index ->
         if (index != 2) {
             applyFont("", codes[index])
         } else {
@@ -59,7 +63,8 @@ private fun ReadMenuWorkbench.applyFont(path: String, system: Int = 0) {
 internal fun ReadMenuWorkbench.buildFonts(body: LinearLayout) {
     val current = ReadBookConfig.textFont
     val system = systemFonts.indexOfFirst { it.second == ReadBookConfig.systemTypeface }
-    segmentedOption(body, "系统字体", systemFonts.map { it.first }, if (current.isBlank()) system else -1) {
+    segmentedOption(body, "系统字体", systemFonts.map { it.first }, if (current.isBlank()) system else -1,
+        typefaces = listOf(Typeface.SERIF, Typeface.DEFAULT, Typeface.MONOSPACE)) {
         applyFont("", systemFonts[it].second)
     }
     val header = control(body, false)

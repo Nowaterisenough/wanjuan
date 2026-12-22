@@ -148,7 +148,17 @@ class ContentTextView(context: Context, attrs: AttributeSet?) : View(context, at
                 return
             }
         }
-        check(!visibleRect.isEmpty) { "visibleRect 为空" }
+        drawReadingContent(canvas)
+    }
+
+    internal fun drawPreview(canvas: Canvas) {
+        drawScrollFollowBackground(canvas)
+        drawPaperEffect(canvas)
+        drawReadingContent(canvas)
+    }
+
+    private fun drawReadingContent(canvas: Canvas) {
+        if (visibleRect.isEmpty) return
         if (!textPage.hasEpubBackground()) {
             canvas.clipRect(visibleRect)
         }

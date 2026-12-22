@@ -71,6 +71,7 @@
         tools:ignore="TouchTargetSizeCheck" />
 
     <LinearLayout
+        android:id="@+id/underline_row"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
@@ -84,11 +85,13 @@
             android:text="@string/text_underline"
             android:textColor="@color/primaryText" />
 
-        <androidx.appcompat.widget.AppCompatSpinner
-            android:id="@+id/sp_underline"
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:id="@+id/underline_options"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:theme="@style/Spinner" />
+            android:layout_weight="2"
+            android:gravity="center_vertical"
+            android:orientation="horizontal" />
     </LinearLayout>
 
     <LinearLayout

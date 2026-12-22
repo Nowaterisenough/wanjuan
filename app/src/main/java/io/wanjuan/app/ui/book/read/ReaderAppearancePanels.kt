@@ -10,7 +10,6 @@ import io.wanjuan.app.R
 import io.wanjuan.app.constant.PageAnim
 import io.wanjuan.app.constant.PreferKey
 import io.wanjuan.app.help.book.isImage
-import io.wanjuan.app.help.config.BuiltInReadFonts
 import io.wanjuan.app.help.config.ReadBookConfig
 import io.wanjuan.app.model.ReadBook
 import io.wanjuan.app.ui.book.read.ReadMenuWorkbench.Advanced
@@ -47,28 +46,32 @@ internal fun ReadMenuWorkbench.buildAppearanceTab(index: Int, body: LinearLayout
             sizeRow.addView(sizeStep("增大字号", 1), LayoutParams(dp(44), dp(44)))
             fontOptions(body)
             val lineSpacings = listOf(160, 185, 215)
-            segmentedOption(body, "行距", listOf("紧凑", "标准", "宽松"),
-                lineSpacings.indexOf(ReadBookConfig.lineHeightPercent)) {
+            val selected = lineSpacings.indexOf(ReadBookConfig.lineHeightPercent)
+            val lineLabel = if (selected >= 0) "行距" else "行距\n" + lineHeightLabel(ReadBookConfig.lineHeightPercent)
+            segmentedOption(body, lineLabel, listOf("紧凑", "标准", "宽松"),
+                selected, diagrams = List(3) { Diagram.Leading }) {
                 ReadBookConfig.lineHeightPercent = lineSpacings[it]
                 changed(true)
             }
-            option(body, "文字细节", "字重、字距、行距") { showTypographySheet() }
+            option(body, "文字细节", "字重、字距、下划线") { showTypographySheet() }
         }
         1 -> {
             val preview = layoutShortcuts(body)
-            rangeOption(body, "首行缩进", ReadBookConfig.paragraphIndentSize, 0..8, format = { "$it 格" }) {
+            rangeOption(body, "首行缩进", ReadBookConfig.paragraphIndentSize, 0..8, format = { "$it 格" },
+                diagram = Diagram.Indent) {
                 ReadBookConfig.paragraphIndentSize = it
                 preview()
                 changed()
             }
             marginOption(body, update = preview)
-            rangeOption(body, "段间距", ReadBookConfig.paragraphSpacing, 0..40) {
+            rangeOption(body, "段间距", ReadBookConfig.paragraphSpacing, 0..maxOf(40, ReadBookConfig.paragraphSpacing),
+                diagram = Diagram.ParagraphGap) {
                 ReadBookConfig.paragraphSpacing = it
                 preview()
                 changed()
             }
             segmentedOption(body, "对齐", listOf("左对齐", "两端对齐"),
-                if (ReadBookConfig.textFullJustify) 1 else 0) {
+                if (ReadBookConfig.textFullJustify) 1 else 0, diagrams = listOf(Diagram.Start, Diagram.Justify)) {
                 ReadBookConfig.textFullJustify = it == 1
                 changed(true)
             }
@@ -135,17 +138,11 @@ private fun ReadMenuWorkbench.applyReaderColors(paper: String, ink: String) {
 }
 
 internal fun ReadMenuWorkbench.buildTypography(body: LinearLayout) {
-    slider(body, context.getString(R.string.read_style_font_weight), BuiltInReadFonts.targetWeight(ReadBookConfig.textWeight), 300, 900) {
-        ReadBookConfig.textWeight = if (it <= 400) (it - 300) / 2 else 50 + (it - 400) / 10
-        ReadBookConfig.textBold = 0
-        changed()
-    }
-    spacingControls(body, detailed = true)
-
+    typographyControls(body, detailed = true, updateSample = typographySample(body))
 }
 
 internal fun ReadMenuWorkbench.buildLayoutDetails(body: LinearLayout) {
-    layoutShortcuts(body, large = true)
+    layoutOverview(body)
     option(body, "统一边距", "上下、左右") { showPageSheet() }
 }
 

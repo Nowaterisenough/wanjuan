@@ -1,5 +1,6 @@
 package io.wanjuan.app.ui.book.read
 
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Build
@@ -9,14 +10,17 @@ import android.view.View
 import android.widget.LinearLayout
 import android.widget.LinearLayout.LayoutParams
 import android.widget.ScrollView
+import android.widget.TextView
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import io.wanjuan.app.R
+import io.wanjuan.app.help.book.isImage
 import io.wanjuan.app.help.config.AppConfig
 import io.wanjuan.app.help.config.BuiltInReadFonts
 import io.wanjuan.app.help.config.ReadBookConfig
 import io.wanjuan.app.help.config.ReadTipConfig
 import io.wanjuan.app.model.ReadBook
+import io.wanjuan.app.ui.book.read.page.drawReaderUnderlines
 import io.wanjuan.app.ui.book.read.page.provider.ChapterProvider
 import io.wanjuan.app.ui.book.read.ReadMenuWorkbench.Advanced
 import io.wanjuan.app.ui.book.read.ReadMenuWorkbench.Page
@@ -77,8 +81,22 @@ internal fun ReadMenuWorkbench.showScopeSheet() = quickSheet("外观范围", { s
     })
 }
 
-internal fun ReadMenuWorkbench.showTypographySheet() = quickSheet("文字细节", { show(Page.TYPOGRAPHY) }) { body, _ ->
-    val sample = text("山光悦鸟性，潭影空人心。\n万籁此都寂，但余钟磬音。", 17).apply {
+internal fun ReadMenuWorkbench.typographySample(body: LinearLayout): () -> Unit {
+    val full = "山光悦鸟性，潭影空人心。\n万籁此都寂，但余钟磬音。"
+    val short = "山光悦鸟性\n潭影空人心"
+    val sample = object : TextView(context) {
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val saved = canvas.save()
+            canvas.translate(totalPaddingLeft.toFloat(), totalPaddingTop.toFloat())
+            layout?.drawReaderUnderlines(canvas)
+            canvas.restoreToCount(saved)
+        }
+    }.apply {
+        text = full
+        textSize = ReadBookConfig.textSize.coerceIn(14, 21).toFloat()
+        includeFontPadding = false
+        setTextColor(palette.text)
         gravity = Gravity.CENTER
         setPadding(dp(10), dp(10), dp(10), dp(10))
         background = rounded(palette.well, 16)
@@ -89,30 +107,52 @@ internal fun ReadMenuWorkbench.showTypographySheet() = quickSheet("文字细节"
         sample.typeface = if (Build.VERSION.SDK_INT >= 28) Typeface.create(ChapterProvider.typeface, weight, false)
         else Typeface.create(ChapterProvider.typeface, if (weight >= 600) Typeface.BOLD else Typeface.NORMAL)
         sample.letterSpacing = ReadBookConfig.letterSpacing
-        sample.setLineSpacing(0f, ReadBookConfig.lineHeightPercent / 100f)
+        val available = if (sample.width == 0) (resources.displayMetrics.widthPixels - dp(76))
+            else sample.width - sample.paddingLeft - sample.paddingRight
+        val poem = if (sample.paint.measureText(full.substringBefore('\n')) <= available) full else short
+        if (sample.text != poem) sample.text = poem
+        sample.invalidate()
+        val lineHeight = sample.textSize * ReadBookConfig.lineHeightPercent / 100f
+        sample.setLineSpacing((lineHeight - sample.paint.fontSpacing).coerceAtLeast(0f), 1f)
     }
     updateSample()
-    val weight = BuiltInReadFonts.targetWeight(ReadBookConfig.textWeight)
-    rangeOption(body, "字重", weight / 100, 3..9, false, { (it * 100).toString() }, numeric = false) {
-        ReadBookConfig.textWeight = if (it <= 4) (it - 3) * 50 else 50 + (it - 4) * 10
-        ReadBookConfig.textBold = 0
-        updateSample()
-        changed(flags = arrayListOf(2, 5, 6, 9, 11))
+    sample.addOnLayoutChangeListener { _, l, _, r, _, oldL, _, oldR, _ ->
+        if (r - l != oldR - oldL) updateSample()
     }
-    spacingControls(body, detailed = false, updateSample = ::updateSample)
+    return ::updateSample
+}
+
+internal fun ReadMenuWorkbench.showTypographySheet() = quickSheet("文字细节", { show(Page.TYPOGRAPHY) }) { body, _ ->
+    val updateSample = typographySample(body)
+    typographyControls(body, detailed = false, updateSample = updateSample)
 }
 
 internal fun lineHeightLabel(percent: Int) =
     String.format(Locale.ROOT, "%.2f", percent / 100f).trimEnd('0').trimEnd('.') + "×"
 
-internal fun ReadMenuWorkbench.spacingControls(
-    body: LinearLayout, detailed: Boolean, updateSample: () -> Unit = {}
+internal fun ReadMenuWorkbench.typographyControls(
+    body: LinearLayout, detailed: Boolean, updateSample: () -> Unit
 ) {
+    val weight = BuiltInReadFonts.targetWeight(ReadBookConfig.textWeight)
+    val increment = if (detailed || weight % 100 != 0) 1 else 100
+    // The stored control devotes half its travel to the lighter weights (300–400).
+    fun weightProgress(value: Int): Int {
+        val target = value * increment
+        return if (target <= 400) (target - 300 + 1) / 2 else 50 + (target - 400 + 5) / 10
+    }
+    rangeOption(body, "字重", weight / increment, (300 / increment)..(900 / increment),
+        false, { BuiltInReadFonts.targetWeight(weightProgress(it)).toString() },
+        numeric = detailed, diagram = Diagram.Weight) {
+        ReadBookConfig.textWeight = weightProgress(it)
+        ReadBookConfig.textBold = 0
+        updateSample()
+        changed(flags = arrayListOf(2, 5, 6, 9, 11))
+    }
     val size = ReadBookConfig.textSize.coerceAtLeast(1)
     val spacing = (ReadBookConfig.letterSpacing * size * 10).roundToInt()
     val height = ReadBookConfig.lineHeightPercent
     rangeOption(body, "字距", spacing, 0..maxOf(spacing, if (detailed) 100 else 60),
-        false, { String.format(Locale.ROOT, "%.1f", it / 10f) }, numeric = false) {
+        false, { String.format(Locale.ROOT, "%.1f", it / 10f) }, numeric = false, diagram = Diagram.Tracking) {
         ReadBookConfig.letterSpacing = it / (10f * size)
         updateSample()
         changed(flags = arrayListOf(2, 5, 6, 9, 11))
@@ -120,46 +160,64 @@ internal fun ReadMenuWorkbench.spacingControls(
     val step = if (detailed || height % 5 != 0) 1 else 5
     val limits = if (detailed) 100..300 else 130..250
     rangeOption(body, "行高", height / step, minOf(height, limits.first) / step..maxOf(height, limits.last) / step,
-        false, { lineHeightLabel(it * step) }, numeric = false) {
+        false, { lineHeightLabel(it * step) }, numeric = false, diagram = Diagram.Leading) {
         ReadBookConfig.lineHeightPercent = it * step
         updateSample()
         changed(flags = arrayListOf(2, 5, 6, 9, 11))
+    }
+    if (ReadBook.book?.isImage != true) {
+        segmentedOption(body, "下划线", underlineLabels, ReadBookConfig.underlineMode, divider = false,
+            diagrams = underlineLabels.map { Diagram.Underline }) {
+            ReadBookConfig.underlineMode = it
+            updateSample()
+            changed(flags = arrayListOf(6, 9, 11))
+        }
     }
 }
 
 internal fun ReadMenuWorkbench.showPageSheet() = quickSheet("页面细节", { show(Page.LAYOUT_DETAILS) }) { body, dialog ->
     val preview = layoutShortcuts(body) { dialog.dismiss() }
-    rangeOption(body, "上下边距", ReadBookConfig.paddingTop, 0..48, false) {
+    rangeOption(body, "上下边距", ReadBookConfig.paddingTop, 0..maxOf(48, ReadBookConfig.paddingTop),
+        false, pairedValue = ReadBookConfig.paddingBottom, diagram = Diagram.VerticalInsets) {
         ReadBookConfig.paddingTop = it
         ReadBookConfig.paddingBottom = it
         preview()
         changed()
     }
     marginOption(body, false, preview)
-    rangeOption(body, "标题字号", ReadBookConfig.textSize + ReadBookConfig.titleSize, 18..38, false) {
+    val titleSize = ReadBookConfig.textSize + ReadBookConfig.titleSize
+    rangeOption(body, "标题字号", titleSize, minOf(18, titleSize)..maxOf(38, titleSize), false,
+        diagram = Diagram.TitleSize) {
         ReadBookConfig.titleSize = it - ReadBookConfig.textSize
         preview()
         changed()
     }
-    rangeOption(body, "标题间距", ReadBookConfig.titleBottomSpacing, 0..45, false) {
+    rangeOption(body, "标题间距", ReadBookConfig.titleBottomSpacing, 0..maxOf(45, ReadBookConfig.titleBottomSpacing),
+        false, diagram = Diagram.TitleGap) {
         ReadBookConfig.titleBottomSpacing = it
         preview()
         changed()
     }
-    toggleOption(body, "阅读页眉", ReadTipConfig.headerMode != 2, false) {
-        ReadTipConfig.headerMode = if (it) 1 else 2
-        preview()
-        changed()
+    for (header in listOf(true, false)) {
+        val modes = tipDisplayModes(header)
+        val display = if (header) ReadTipConfig::headerMode else ReadTipConfig::footerMode
+        val label = if (header) R.string.read_menu_header else R.string.read_menu_footer
+        segmentedOption(body, context.getString(label), tipDisplayLabels(context), modes.indexOf(display.get()),
+            divider = false, diagrams = List(3) { if (header) Diagram.Header else Diagram.Footer }) {
+            display.set(modes[it])
+            preview()
+            changed(flags = arrayListOf(2, 5))
+        }
     }
-    toggleOption(body, "阅读页脚", ReadTipConfig.footerMode != 1, false) {
-        ReadTipConfig.footerMode = if (it) 0 else 1
-        preview()
-        changed()
+    option(body, context.getString(R.string.settings_reader_display), "双页、中文换行") {
+        dialog.dismiss()
+        show(Page.ADVANCED_SETTINGS)
     }
 }
 
 internal fun ReadMenuWorkbench.marginOption(body: LinearLayout, divider: Boolean = true, update: () -> Unit) =
-    rangeOption(body, "左右边距", ReadBookConfig.paddingLeft, 8..52, divider) {
+    rangeOption(body, "左右边距", ReadBookConfig.paddingLeft, 0..maxOf(52, ReadBookConfig.paddingLeft),
+        divider, pairedValue = ReadBookConfig.paddingRight, diagram = Diagram.HorizontalInsets) {
         ReadBookConfig.paddingLeft = it
         ReadBookConfig.paddingRight = it
         update()

@@ -640,6 +640,7 @@ class ReadMenu @JvmOverloads constructor(
     }
 
     interface CallBack {
+        fun drawPagePreview(canvas: android.graphics.Canvas, width: Int, height: Int)
         fun finishReading()
         fun autoPage()
         fun updateAutoPageConfig(resetTimer: Boolean)

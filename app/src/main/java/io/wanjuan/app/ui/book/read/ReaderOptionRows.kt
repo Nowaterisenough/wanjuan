@@ -48,7 +48,8 @@ internal fun ReadMenuWorkbench.option(parent: LinearLayout, title: String, summa
 
 internal fun ReadMenuWorkbench.segmentedOption(
     parent: LinearLayout, title: String, choices: List<String>, selected: Int,
-    divider: Boolean = true, change: (Int) -> Unit
+    divider: Boolean = true, diagrams: List<Diagram>? = null,
+    typefaces: List<android.graphics.Typeface?>? = null, change: (Int) -> Unit
 ) {
     val line = control(parent, divider)
     line.addView(text(title, 15), LayoutParams(0, -2, 1f))
@@ -61,18 +62,26 @@ internal fun ReadMenuWorkbench.segmentedOption(
                 change(next)
             }
         }
-        options.children.forEach {
+        if (diagrams != null) options.illustrate(diagrams, index)
+        options.children.forEachIndexed { position, it ->
             (it as android.widget.TextView).apply {
-                textSize = if (compact) 12f else 14f
+                typefaces?.getOrNull(position)?.let { face -> setTypeface(face, typeface.style) }
+                textSize = if (compact || diagrams != null) 12f else 14f
                 maxLines = 1
             }
         }
     }
     bind(selected)
-    val width = choices.sumOf { maxOf(1, it.length) * (if (compact) 12 else 14) +
+    val width = if (diagrams != null) maxOf(180, choices.size * 73) else choices.sumOf { maxOf(1, it.length) * (if (compact) 12 else 14) +
         (if (compact) 15 else 24) } + 6
-    val limit = (resources.configuration.screenWidthDp * .85f).toInt() - maxOf(64, title.length * 16)
-    line.addView(options, LayoutParams(dp(width.coerceAtMost(limit.coerceAtLeast(104))), dp(40)))
+    val limit = (resources.configuration.screenWidthDp * .85f).toInt() - maxOf(64, title.lines().maxOf { it.length } * 16)
+    val height = if (diagrams != null) LayoutParams.WRAP_CONTENT else dp(40)
+    line.addView(options, LayoutParams(dp(width.coerceAtMost(limit.coerceAtLeast(104))), height).apply {
+        if (diagrams != null) {
+            topMargin = dp(5)
+            bottomMargin = dp(5)
+        }
+    })
 }
 
 internal fun ReadMenuWorkbench.toggleOption(
@@ -131,24 +140,35 @@ internal fun ReadMenuWorkbench.toggleOption(
 
 internal fun ReadMenuWorkbench.rangeOption(
     parent: LinearLayout, title: String, value: Int, range: IntRange,
-    divider: Boolean = true, format: (Int) -> String = { it.toString() }, numeric: Boolean = true, change: (Int) -> Unit
+    divider: Boolean = true, format: (Int) -> String = { it.toString() }, numeric: Boolean = true,
+    diagram: Diagram? = null, pairedValue: Int? = null, change: (Int) -> Unit
 ) {
     val line = control(parent, divider)
     val label = text(title, 15)
+    fun fraction(n: Int) = (n - range.first).toFloat() / (range.last - range.first).coerceAtLeast(1)
+    val sample = diagram?.let { ReaderDiagram(context, it, fraction(value)) }
+    if (sample != null) {
+        label.setCompoundDrawablesRelative(sample, null, null, null)
+        label.compoundDrawablePadding = dp(9)
+    }
     line.addView(label, LayoutParams(-2, dp(48)).apply { marginEnd = dp(4) })
-    val number = text(format(value), 14, palette.accentText).apply {
-        minWidth = dp(40)
+    val initial = if (pairedValue != null && pairedValue != value) "$value / $pairedValue" else format(value)
+    val number = text(initial, 14, palette.accentText).apply {
+        minWidth = maxOf(dp(40), paint.measureText(initial).toInt() + 1)
         gravity = Gravity.END or Gravity.CENTER_VERTICAL
     }
-    val seek = readerSlider(title, value, range.first, range.last,
-        preview = { number.text = format(it) }, change = change)
+    fun display(n: Int) {
+        number.text = format(n)
+        sample?.fraction = fraction(n)
+    }
+    val seek = readerSlider(title, value, range.first, range.last, preview = ::display, change = change)
     line.addView(seek, LayoutParams(0, dp(48), 1f))
     line.addView(number, LayoutParams(-2, dp(48)))
     if (numeric) {
         val enter = View.OnClickListener {
             numberDialog(title, seek.progress + range.first, range.first, range.last) {
                 seek.progress = it - range.first
-                number.text = format(it)
+                display(it)
                 change(it)
             }
         }

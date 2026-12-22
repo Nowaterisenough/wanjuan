@@ -2114,7 +2114,12 @@ class ReadBookActivity : BaseReadBookActivity(),
         val rail = if (chapterProgressMinimapPanel.isVisible) {
             resources.getDimensionPixelSize(R.dimen.reader_minimap_width) + 14.dpToPx()
         } else 0
-        val gap = if (panelTop - toolbar.bottom >= 210.dpToPx()) 46 else 20
+        val available = panelTop - toolbar.bottom
+        val gap = when {
+            available >= 210.dpToPx() -> 46
+            available >= 100.dpToPx() -> 20
+            else -> 6
+        }
         readView.curPage.fitMenu(toolbar.bottom + gap.dpToPx(), panelTop - 4.dpToPx(), rail, readMenu.isExpandedPanelVisible)
     }
 
@@ -2132,6 +2137,10 @@ class ReadBookActivity : BaseReadBookActivity(),
         binding.readView.autoPager.resume()
         binding.chapterProgressMinimap.clearPinnedProgressRatio()
         binding.chapterProgressMinimapPanel.gone()
+    }
+
+    override fun drawPagePreview(canvas: android.graphics.Canvas, width: Int, height: Int) {
+        binding.readView.curPage.drawPreview(canvas, width, height)
     }
 
     override fun onReadMenuExpandedPanelVisibilityChanged(isVisible: Boolean) {

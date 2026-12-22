@@ -35,6 +35,7 @@ import io.wanjuan.app.lib.dialogs.alert
 import io.wanjuan.app.lib.theme.dialogSurfaceBackground
 import io.wanjuan.app.model.ReadBook
 import io.wanjuan.app.ui.book.read.ReadMenu
+import io.wanjuan.app.ui.book.read.page.provider.ChapterProvider
 import io.wanjuan.app.ui.code.CodeEditActivity
 import io.wanjuan.app.ui.file.HandleFileContract
 import io.wanjuan.app.utils.dpToPx
@@ -119,7 +120,6 @@ class AdvancedTitleConfigDialog : DialogFragment() {
         val globalRule = AdvancedTitleConfig.globalRule
         val bookRule = AdvancedTitleConfig.bookRule(book)
         val startRule = bookRule ?: globalRule
-        val emptyText = getString(R.string.empty)
 
         val root = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -182,22 +182,47 @@ class AdvancedTitleConfigDialog : DialogFragment() {
                 startRule.delimiter
             }
         )
-        val sampleEdit = edit(getString(R.string.advanced_title_sample_default))
+        fun updateRuleHint() {
+            if (!useRegexCheck.isChecked && ruleEdit.text?.toString() == " ") {
+                ruleEdit.setText("")
+            }
+            ruleEdit.hint = if (useRegexCheck.isChecked) startRule.regex else "空格"
+        }
+        updateRuleHint()
+        val sampleEdit = edit(ReadBook.curTextChapter?.title?.takeIf(String::isNotBlank)
+            ?: getString(R.string.advanced_title_sample_default))
         val heightFactorEdit = edit(AdvancedTitleConfig.heightFactor.toString()).apply {
             hint = getString(R.string.advanced_title_height_factor_hint)
         }
-        val titleSizeProgress = ReadBookConfig.titleSize.coerceIn(0, 20)
+        val titleSizeProgress = (ReadBookConfig.textSize + ReadBookConfig.titleSize).coerceAtLeast(1)
+        val minimumSize = minOf(18, titleSizeProgress)
+        val preview = TextView(context).apply {
+            gravity = Gravity.CENTER
+            textSize = titleSizeProgress.toFloat()
+            typeface = ChapterProvider.titlePaint.typeface
+            letterSpacing = ReadBookConfig.letterSpacing
+            maxLines = 3
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            val colors = ReaderSheetStyle.textReader(context)
+            setTextColor(colors.textColor)
+            background = ReaderUiStyle.rounded(context, colors.panel, 14)
+            val inset = 10.dpToPx()
+            setPadding(inset, inset, inset, inset)
+        }
         val titleSizeValue = TextView(context).apply {
             text = titleSizeProgress.toString()
             gravity = Gravity.END
             setTextColor(ContextCompat.getColor(context, R.color.primaryText))
         }
         val titleSizeSeekBar = SeekBar(context).apply {
-            max = 20
-            progress = titleSizeProgress
+            max = maxOf(38, titleSizeProgress) - minimumSize
+            progress = titleSizeProgress - minimumSize
+            contentDescription = getString(R.string.title_font_size)
+            ReaderUiStyle.styleSlider(this)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                    titleSizeValue.text = progress.toString()
+                    titleSizeValue.text = (minimumSize + progress).toString()
+                    preview.textSize = (minimumSize + progress).toFloat()
                 }
 
                 override fun onStartTrackingTouch(seekBar: SeekBar) = Unit
@@ -208,9 +233,6 @@ class AdvancedTitleConfigDialog : DialogFragment() {
         val openEditorButton = button(getString(R.string.advanced_title_open_editor)).apply {
             setOnClickListener { openJsonEditor() }
         }
-        val preview = TextView(context).apply {
-            setPadding(0, 8.dpToPx(), 0, 0)
-        }
 
         fun buildRule(): AdvancedTitleConfig.SplitRule {
             return AdvancedTitleConfig.SplitRule(
@@ -219,7 +241,7 @@ class AdvancedTitleConfigDialog : DialogFragment() {
                 } else {
                     AdvancedTitleConfig.SPLIT_DELIMITER
                 },
-                delimiter = if (useRegexCheck.isChecked) startRule.delimiter else ruleEdit.text?.toString().orEmpty(),
+                delimiter = if (useRegexCheck.isChecked) startRule.delimiter else ruleEdit.text?.toString().orEmpty().ifEmpty { " " },
                 regex = if (useRegexCheck.isChecked) ruleEdit.text?.toString().orEmpty() else startRule.regex
             )
         }
@@ -228,11 +250,7 @@ class AdvancedTitleConfigDialog : DialogFragment() {
             val rule = buildRule()
             preview.text = runCatching {
                 val parts = AdvancedTitleConfig.split(sampleEdit.text?.toString().orEmpty(), rule)
-                getString(
-                    R.string.advanced_title_preview_template,
-                    parts.s1.ifBlank { emptyText },
-                    parts.s2.ifBlank { emptyText }
-                )
+                listOf(parts.s1, parts.s2).filter { it.isNotBlank() }.joinToString("\n")
             }.getOrElse {
                 getString(R.string.advanced_title_rule_error, it.localizedMessage.orEmpty())
             }
@@ -243,6 +261,7 @@ class AdvancedTitleConfigDialog : DialogFragment() {
         }
         useRegexCheck.setOnCheckedChangeListener { _, isChecked ->
             ruleEdit.setText(if (isChecked) startRule.regex else startRule.delimiter)
+            updateRuleHint()
             ruleEdit.setSelection(ruleEdit.text?.length ?: 0)
             updatePreview()
         }
@@ -250,8 +269,11 @@ class AdvancedTitleConfigDialog : DialogFragment() {
         root.addView(TextView(context).apply {
             text = getString(R.string.advanced_title_dialog_title)
             textSize = 18f
+            setTextColor(ContextCompat.getColor(context, R.color.primaryText))
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
             setPadding(0, 2.dpToPx(), 0, 8.dpToPx())
         })
+        root.addView(preview, LinearLayout.LayoutParams(-1, -2))
         root.addView(label(getString(R.string.title_font_size)))
         root.addView(LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -267,9 +289,7 @@ class AdvancedTitleConfigDialog : DialogFragment() {
         root.addView(useRegexCheck)
         root.addView(ruleEdit)
         root.addView(sectionGap())
-        root.addView(label(getString(R.string.preview)))
         root.addView(sampleEdit)
-        root.addView(preview)
         root.addView(sectionGap())
         root.addView(label(getString(R.string.advanced_title_height_factor_label)))
         root.addView(heightFactorEdit)
@@ -369,7 +389,7 @@ class AdvancedTitleConfigDialog : DialogFragment() {
                     AdvancedTitleConfig.lottieJson = json
                     AdvancedTitleConfig.lottiePath = null
                     ReadBookConfig.titleMode = AdvancedTitleConfig.TITLE_MODE_ADVANCED
-                    ReadBookConfig.titleSize = titleSizeSeekBar.progress.coerceIn(0, titleSizeSeekBar.max)
+                    ReadBookConfig.titleSize = minimumSize + titleSizeSeekBar.progress - ReadBookConfig.textSize
                     ReadBookConfig.save()
                     val parsedHeight = heightFactorEdit.text?.toString()?.trim()?.toIntOrNull()
                     AdvancedTitleConfig.heightFactor = (parsedHeight

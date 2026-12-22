@@ -3,6 +3,8 @@ package io.wanjuan.app.ui.book.read.page
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import androidx.core.view.children
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
@@ -121,6 +123,9 @@ class PageView(context: Context) : FrameLayout(context) {
     }
 
     fun upStyle() = binding.run {
+        // A style change replaces the text paints even when the same chapter stays open.
+        contentTextView.menuPage?.invalidateLayout()
+        contentTextView.invalidate()
         upTipStyle()
         ReadBookConfig.let {
             val textColor = it.textColor
@@ -214,16 +219,8 @@ class PageView(context: Context) : FrameLayout(context) {
         tvFooterMiddle.tag = null
         tvFooterRight.tag = null
         // ContentTextView owns the remaining viewport, including native EPUB layout.
-        llHeader.isGone = when (ReadTipConfig.headerMode) {
-            1 -> false
-            2 -> true
-            else -> !ReadBookConfig.hideStatusBar
-        }
-        llFooter.isGone = when (ReadTipConfig.footerMode) {
-            1 -> true
-            2 -> !ReadBookConfig.hideStatusBar
-            else -> false
-        }
+        llHeader.isGone = !ReadTipConfig.headerVisible
+        llFooter.isGone = !ReadTipConfig.footerVisible
         ReadTipConfig.apply {
             tvHeaderLeft.isGone = tipHeaderLeft == none
             tvHeaderRight.isGone = tipHeaderRight == none
@@ -528,8 +525,32 @@ class PageView(context: Context) : FrameLayout(context) {
         return binding.contentTextView.selectText(x - imgBgPaddingStart, y - headerHeight, select)
     }
 
+    /** Draw the same laid-out page without moving the reader, its selection or the menu. */
+    internal fun drawPreview(canvas: Canvas, targetWidth: Int, targetHeight: Int) {
+        val page = binding.vwRoot
+        if (page.width == 0 || page.height == 0) return
+        val scale = minOf(targetWidth.toFloat() / page.width, targetHeight.toFloat() / page.height)
+        val saved = canvas.save()
+        canvas.translate((targetWidth - page.width * scale) / 2f, (targetHeight - page.height * scale) / 2f)
+        canvas.scale(scale, scale)
+        canvas.clipRect(0, 0, page.width, page.height)
+        page.background?.draw(canvas)
+        // Drawing a child directly bypasses the temporary alpha applied to header/footer by fitMenu.
+        for (child in page.children) {
+            if (child.visibility != VISIBLE || child.width == 0 || child.height == 0) continue
+            val layer = canvas.save()
+            canvas.translate(child.x, child.y)
+            canvas.clipRect(0, 0, child.width, child.height)
+            if (child === binding.contentTextView) binding.contentTextView.drawPreview(canvas)
+            else child.draw(canvas)
+            canvas.restoreToCount(layer)
+        }
+        canvas.restoreToCount(saved)
+    }
+
     internal fun fitMenu(top: Int, bottom: Int, rail: Int, fade: Boolean = false) = binding.run {
-        val enabled = bottom > top && !isScroll
+        // The zero bounds are the explicit menu dismissal. An open, tall sheet can leave no space.
+        val enabled = (top != 0 || bottom != 0) && !isScroll
         llHeader.alpha = if (enabled) 0f else 1f
         llFooter.alpha = llHeader.alpha
         val rect = android.graphics.Rect(
@@ -538,8 +559,8 @@ class PageView(context: Context) : FrameLayout(context) {
             contentTextView.width - maxOf(ChapterProvider.paddingRight, rail),
             (bottom - contentTextView.top).coerceAtMost(contentTextView.height)
         )
-        contentTextView.menuPage = if (enabled && rect.width() > 80.dpToPx() && rect.height() > 60.dpToPx()) {
-            MenuPageLayout(rect, fade)
+        contentTextView.menuPage = if (enabled) {
+            MenuPageLayout(rect, fade && rect.height() > 60.dpToPx())
         } else null
         contentTextView.invalidate()
     }
@@ -703,9 +724,7 @@ class PageView(context: Context) : FrameLayout(context) {
     }
 
     private fun advancedTitleTextSizeSp(): Float {
-        return with(ReadBookConfig) {
-            (textSize + titleSize * ADVANCED_TITLE_SIZE_FACTOR).coerceAtLeast(1f)
-        }
+        return with(ReadBookConfig) { (textSize + titleSize).coerceAtLeast(1).toFloat() }
     }
 
     private fun advancedTitleScale(): Float {
@@ -835,7 +854,6 @@ class PageView(context: Context) : FrameLayout(context) {
     val selectStartPos get() = binding.contentTextView.selectStart
 
     private companion object {
-        const val ADVANCED_TITLE_SIZE_FACTOR = 1.25f
         const val MAX_STYLED_LOTTIE_CACHE_SIZE = 6
         const val MAX_LOTTIE_IMAGE_CACHE_SIZE = 4
     }

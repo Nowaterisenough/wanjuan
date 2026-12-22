@@ -9,8 +9,6 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
-import android.widget.AdapterView
-import android.widget.ArrayAdapter
 import android.widget.SeekBar
 import androidx.appcompat.widget.TooltipCompat
 import androidx.core.graphics.toColorInt
@@ -36,6 +34,9 @@ import io.wanjuan.app.lib.theme.bottomBackground
 import io.wanjuan.app.lib.theme.getPrimaryTextColor
 import io.wanjuan.app.lib.theme.getSecondaryTextColor
 import io.wanjuan.app.model.ReadBook
+import io.wanjuan.app.ui.book.read.Diagram
+import io.wanjuan.app.ui.book.read.illustrate
+import io.wanjuan.app.ui.book.read.underlineLabels
 import io.wanjuan.app.ui.book.read.ReadBookActivity
 import io.wanjuan.app.ui.file.HandleFileContract
 import io.wanjuan.app.ui.widget.seekbar.SeekBarChangeListener
@@ -72,7 +73,6 @@ import androidx.lifecycle.lifecycleScope
 import io.wanjuan.app.help.http.addHeaders
 import io.wanjuan.app.help.http.newCallResponse
 import io.wanjuan.app.model.analyzeRule.AnalyzeUrl
-import io.wanjuan.app.utils.setSelectionSafely
 import kotlinx.coroutines.launch
 
 class BgTextConfigDialog : BaseDialogFragment(R.layout.dialog_read_bg_text) {
@@ -126,9 +126,10 @@ class BgTextConfigDialog : BaseDialogFragment(R.layout.dialog_read_bg_text) {
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
         (activity as ReadBookActivity).bottomDialog++
         initView()
+        ReaderUiStyle.styleLabels(view)
+        binding.dsbTextShadow.styleForPreview()
         initData()
         initEvent()
-        ReaderUiStyle.styleLabels(view)
     }
 
     override fun onDismiss(dialog: DialogInterface) {
@@ -158,52 +159,7 @@ class BgTextConfigDialog : BaseDialogFragment(R.layout.dialog_read_bg_text) {
         dsbTextShadow.valueFormat = {
             if (it == 0) getString(R.string.jf_convert_o) else "$it%"
         }
-        if (ReadBook.book?.isImage == true) {
-            spUnderline.isGone = true
-        } else {
-            val textStyles = arrayOf("关闭", "实线", "虚线")
-            val adapter = object : ArrayAdapter<String>(requireContext(), R.layout.item_text_common, textStyles) {
-                override fun getView(position: Int, convertView: View?, parent: ViewGroup): View =
-                    super.getView(position, convertView, parent).apply {
-                        if (this is android.widget.TextView) {
-                            setTextColor(palette.selectedTextColor)
-                            minHeight = ReaderUiStyle.dp(context, ReaderUiStyle.CONTROL_NORMAL)
-                            val inset = ReaderUiStyle.dp(context, ReaderUiStyle.GAP)
-                            setPadding(inset, 0, inset, 0)
-                            ReaderUiStyle.disclosure(this, dropdown = true)
-                        }
-                    }
-
-                override fun getDropDownView(
-                    position: Int,
-                    convertView: View?,
-                    parent: ViewGroup
-                ): View {
-                    val view = super.getDropDownView(position, convertView, parent)
-                    if (view is android.widget.TextView) {
-                        view.setBackgroundColor(bg) // 设置下拉列表项的背景色
-                        view.setTextColor(primaryTextColor) // 设置下拉列表项的文本颜色
-                    }
-                    return view
-                }
-            }
-            adapter.setDropDownViewResource(R.layout.item_spinner_dropdown)
-            spUnderline.background = ReaderUiStyle.rounded(requireContext(), palette.panelStrong)
-            spUnderline.setPadding(0, 0, 0, 0)
-            spUnderline.adapter = adapter
-            spUnderline.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-                var isInitializing = true
-                override fun onItemSelected(parent: AdapterView<*>, view: View?, position: Int, id: Long) {
-                    if (isInitializing) { //忽略初始化选择
-                        isInitializing = false
-                        return
-                    }
-                    ReadBookConfig.underlineMode = position
-                    postEvent(EventBus.UP_CONFIG, arrayListOf(6, 9, 11))
-                }
-                override fun onNothingSelected(parent: AdapterView<*>) { }
-            }
-        }
+        underlineRow.isGone = ReadBook.book?.isImage == true
         recyclerView.adapter = adapter
         adapter.addHeaderView {
             ItemBgImageBinding.inflate(layoutInflater, it, false).apply {
@@ -223,12 +179,24 @@ class BgTextConfigDialog : BaseDialogFragment(R.layout.dialog_read_bg_text) {
         }
     }
 
+    private fun showUnderlineOptions() {
+        val selected = ReadBookConfig.underlineMode
+        ReaderUiStyle.segments(binding.underlineOptions, underlineLabels, selected) { mode ->
+            if (mode != selected) {
+                ReadBookConfig.underlineMode = mode
+                showUnderlineOptions()
+                postEvent(EventBus.UP_CONFIG, arrayListOf(6, 9, 11))
+            }
+        }
+        binding.underlineOptions.illustrate(underlineLabels.map { Diagram.Underline }, selected)
+    }
+
     @SuppressLint("InflateParams")
     private fun initData() = with(ReadBookConfig.durConfig) {
         binding.tvName.text = name.ifBlank { "文字" }
         binding.swDarkStatusIcon.isChecked = curStatusIconDark()
         binding.swScrollFollowBg.isChecked = curReadScrollFollowBackground()
-        binding.spUnderline.setSelectionSafely(ReadBookConfig.underlineMode)
+        if (!binding.underlineRow.isGone) showUnderlineOptions()
         binding.sbBgAlpha.progress = bgAlpha
         binding.dsbTextShadow.progress = ReadBookConfig.paperInkStrength
     }

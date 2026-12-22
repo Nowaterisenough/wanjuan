@@ -82,6 +82,7 @@ class ReadMenuWorkbench(
     val expanded get() = page != Page.MAIN
     internal var detailDialog: android.app.Dialog? = null
     private var detailParent = Page.LAYOUT
+    private var displayParent = Page.TOOLS
     internal var scopeParent = Page.LAYOUT
     private var settingsScrollY = 0
     private var appearanceTab = 0
@@ -162,6 +163,12 @@ class ReadMenuWorkbench(
         if (next == Page.TOOLS && previous !in detailPages) settingsScrollY = 0
         if (next in detailPages && previous !in detailPages) detailParent = previous
         if (next == Page.SCOPE) scopeParent = previous
+        if (next == Page.ADVANCED_SETTINGS && previous != next) {
+            displayParent = when (previous) {
+                Page.LAYOUT, Page.SETTINGS -> previous
+                else -> Page.TOOLS
+            }
+        }
         if (next != Page.FONTS) managingFonts = false
         sheet.animate().cancel()
         sheet.translationY = 0f
@@ -448,7 +455,8 @@ class ReadMenuWorkbench(
         Page.TOC -> 0
         Page.BRIGHTNESS -> 1
         Page.ALOUD, Page.ALOUD_DETAILS -> 2
-        Page.SETTINGS, Page.TOOLS, Page.ADVANCED_SETTINGS, Page.TOUCH -> 4
+        Page.SETTINGS, Page.TOOLS, Page.TOUCH -> 4
+        Page.ADVANCED_SETTINGS -> if (displayParent == Page.LAYOUT) 3 else 4
         Page.TURN, Page.THEME, Page.LAYOUT_DETAILS, Page.THEME_LIBRARY, Page.SAVE, Page.AUTO, Page.BACKGROUND, Page.BACKGROUND_DETAILS ->
             if (detailParent == Page.SETTINGS || detailParent == Page.TOOLS) 4 else 3
         Page.SCOPE -> if (scopeParent == Page.SETTINGS || scopeParent == Page.TOOLS) 4 else 3
@@ -646,7 +654,7 @@ class ReadMenuWorkbench(
             Page.SEARCH to "全文搜索", Page.ALOUD to "朗读", Page.SETTINGS to "设置", Page.TOOLS to "更多设置",
             Page.SCOPE to context.getString(R.string.settings_reader_scope), Page.SAVE to "保存为主题", Page.AUTO to context.getString(R.string.auto_next_page),
             Page.TOUCH to "点击区域", Page.FONTS to context.getString(R.string.text_font), Page.TYPOGRAPHY to "文字细节",
-            Page.LAYOUT_DETAILS to "页面细节", Page.TURN to "翻页",
+            Page.LAYOUT_DETAILS to "版式预览", Page.TURN to "翻页",
             Page.BACKGROUND to "纸张与图片", Page.BACKGROUND_DETAILS to "背景设置",
             Page.THEME to "阅读主题", Page.THEME_LIBRARY to context.getString(R.string.read_menu_theme_mine), Page.ALOUD_DETAILS to "播放选项",
             Page.ADVANCED_SETTINGS to context.getString(R.string.settings_reader_display),
@@ -719,7 +727,8 @@ class ReadMenuWorkbench(
             Page.FONTS -> 475
             Page.BACKGROUND -> 548
             Page.TURN -> 490
-            Page.LAYOUT_DETAILS -> 410
+            Page.LAYOUT_DETAILS -> 413
+            Page.TYPOGRAPHY -> 398
             Page.SEARCH -> 350
             Page.TOC -> if (library.tocExpanded) 900 else 438
             Page.LAYOUT -> appearanceHeights[appearanceTab]
@@ -838,7 +847,8 @@ class ReadMenuWorkbench(
         Page.COMMENT_COLORS -> commentColorParent
         Page.THEME_LIBRARY, Page.SAVE -> Page.THEME
         Page.ALOUD_DETAILS -> Page.ALOUD
-        Page.ADVANCED_SETTINGS, Page.TOUCH -> Page.TOOLS
+        Page.ADVANCED_SETTINGS -> displayParent
+        Page.TOUCH -> Page.TOOLS
         Page.TOOLS -> Page.SETTINGS
         Page.SCOPE -> scopeParent
         Page.PROGRESS -> Page.MAIN
@@ -925,7 +935,7 @@ class ReadMenuWorkbench(
 
     companion object {
         const val AUTO_STOP_MINUTES = "readerAutoStopMinutes"
-        private val appearanceHeights = intArrayOf(397, 540, 540)
+        private val appearanceHeights = intArrayOf(419, 562, 540)
         private val appearancePages = listOf(Page.LAYOUT, Page.TURN, Page.BACKGROUND, Page.THEME)
         private val detailPages = listOf(Page.TOOLS, Page.SCOPE, Page.SAVE, Page.AUTO, Page.TOUCH, Page.FONTS, Page.LAYOUT_DETAILS, Page.BACKGROUND_DETAILS, Page.COMMENT_COLORS, Page.THEME_LIBRARY, Page.ALOUD_DETAILS, Page.ADVANCED_SETTINGS, Page.PROGRESS, Page.TYPOGRAPHY, Page.TURN, Page.BACKGROUND, Page.THEME)
     }

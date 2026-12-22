@@ -77,6 +77,18 @@ object ReadTipConfig {
             ReadBookConfig.config.footerMode = value
         }
 
+    val headerVisible: Boolean get() = when (headerMode) {
+        1 -> true
+        2 -> false
+        else -> ReadBookConfig.hideStatusBar
+    }
+
+    val footerVisible: Boolean get() = when (footerMode) {
+        1 -> false
+        2 -> ReadBookConfig.hideStatusBar
+        else -> true
+    }
+
     var tipColor: Int
         get() = ReadBookConfig.config.tipColor
         set(value) {
