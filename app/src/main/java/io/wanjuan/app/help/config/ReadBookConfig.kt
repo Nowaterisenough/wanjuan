@@ -323,19 +323,8 @@ object ReadBookConfig {
     }
 
     fun clearBgAndCache() {
-        val bgs = hashSetOf<String>()
-        configList.forEach { config ->
-            repeat(3) {
-                config.getBgPath(it)?.let { path ->
-                    bgs.add(path)
-                }
-            }
-        }
-        appCtx.externalFiles.getFile("bg").listFiles()?.forEach {
-            if (!bgs.contains(it.absolutePath)) {
-                it.delete()
-            }
-        }
+        // The background library is shared by saved themes and inactive per-book profiles.
+        // Only exported temporary files can be discarded without consulting those owners.
         FileUtils.delete(appCtx.externalCache.getFile("readConfig"))
         val configZipPath = FileUtils.getPath(appCtx.externalCache, "readConfig.zip")
         FileUtils.delete(configZipPath)
@@ -455,21 +444,21 @@ object ReadBookConfig {
     }
 
     var bgAlpha: Int
-        get() = config.bgAlpha
+        get() = durConfig.bgAlpha
         set(value) {
-            config.bgAlpha = value
+            durConfig.bgAlpha = value
         }
 
     var bgBrightness: Int
-        get() = config.bgBrightness
+        get() = durConfig.bgBrightness
         set(value) {
-            config.bgBrightness = value.coerceIn(0, 100)
+            durConfig.bgBrightness = value.coerceIn(0, 100)
         }
 
     var bgSaturation: Int
-        get() = config.bgSaturation
+        get() = durConfig.bgSaturation
         set(value) {
-            config.bgSaturation = value.coerceIn(0, 100)
+            durConfig.bgSaturation = value.coerceIn(0, 100)
         }
 
     var pageAnim: Int

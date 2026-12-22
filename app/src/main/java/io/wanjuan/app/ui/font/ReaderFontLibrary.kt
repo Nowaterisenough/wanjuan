@@ -83,6 +83,8 @@ object ReaderFontLibrary {
         context.putPrefStringSet(HIDDEN, (context.getPrefStringSet(HIDDEN).orEmpty() + path).toMutableSet())
     }
 
+    fun hasHiddenFonts(context: Context) = !context.getPrefStringSet(HIDDEN).isNullOrEmpty()
+
     fun restoreHidden(context: Context) = context.putPrefStringSet(HIDDEN, mutableSetOf())
 
     private fun validateFont(file: File) {
