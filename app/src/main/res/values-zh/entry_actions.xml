@@ -17,6 +17,9 @@
     <string name="search_original_text">搜索替换前的原文</string>
     <string name="expression_invalid">正则表达式无效</string>
     <string name="reader_search_failed">搜索失败，请重试</string>
+    <string name="manga_rail_chapters">章节</string>
+    <string name="manga_single_page">单页</string>
+    <string name="manga_continuous">连续</string>
     <string name="shelf_reading">在读</string>
     <string name="shelf_unread">未读</string>
     <string name="shelf_finished">读完</string>

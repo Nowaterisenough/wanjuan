@@ -7,6 +7,9 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
 import android.util.AttributeSet
+import android.view.View
+import android.widget.TextView
+import androidx.core.view.isInvisible
 import androidx.core.graphics.ColorUtils
 import com.bumptech.glide.Glide
 import com.bumptech.glide.Priority
@@ -29,6 +32,9 @@ class MangaProgressMinimapView @JvmOverloads constructor(
     var onProgressDragFinished: (() -> Unit)? = null
     var onThumbnailReady: ((pageIndex: Int, imageUrl: String) -> Unit)? = null
 
+    internal var dragPreview: TextView? = null
+    private var previewPage = -1
+    private val previewLocation = IntArray(2)
     private val pageRect = RectF()
     private val pagePaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
@@ -252,6 +258,39 @@ class MangaProgressMinimapView @JvmOverloads constructor(
         }
     }
 
+    override fun onDragPreview(ratio: Float?) {
+        val preview = dragPreview ?: return
+        if (ratio == null) {
+            preview.isInvisible = true
+            previewPage = -1
+            preview.setCompoundDrawables(null, null, null, null)
+            return
+        }
+        val page = pageForRatio(ratio)
+        if (previewPage != page) {
+            previewPage = page
+            preview.text = "${page + 1} / $pageCount"
+            updatePreviewImage()
+        }
+        getLocationInWindow(previewLocation)
+        val trackTop = previewLocation[1]
+        (preview.parent as View).getLocationInWindow(previewLocation)
+        val center = height / 2f + (ratio - .5f) * (height - thumbHeight(height.toFloat()))
+        preview.y = trackTop - previewLocation[1] + center - preview.height / 2f
+        preview.isInvisible = false
+    }
+
+    private fun updatePreviewImage() {
+        val preview = dragPreview ?: return
+        // Use a separate drawable so the strip can keep changing the original's bounds.
+        val image = thumbnailDrawables[previewPage]?.constantState?.newDrawable(resources)?.mutate()
+        if (image != null && image.intrinsicWidth > 0 && image.intrinsicHeight > 0) {
+            val scale = minOf(88f.dpToPx() / image.intrinsicWidth, 110f.dpToPx() / image.intrinsicHeight)
+            image.setBounds(0, 0, (image.intrinsicWidth * scale).roundToInt(), (image.intrinsicHeight * scale).roundToInt())
+        }
+        preview.setCompoundDrawables(null, image, null, null)
+    }
+
     override fun drawContent(canvas: Canvas) {
         val contentInsetX = 3f.dpToPx()
         val contentInsetY = 7f.dpToPx()
@@ -444,6 +483,7 @@ class MangaProgressMinimapView @JvmOverloads constructor(
                 }
                 thumbnailCacheRecoveryKeys.remove(index)
                 thumbnailDrawables[index] = resource.mutate()
+                if (previewPage == index) updatePreviewImage()
                 thumbnailRecoveryState.markThumbnailReady(key)
                 thumbnailLoadingIndexes.remove(index)
                 invalidate()
@@ -511,6 +551,7 @@ class MangaProgressMinimapView @JvmOverloads constructor(
     }
 
     private fun clearThumbnailTargets() {
+        onDragPreview(null)
         val targets = thumbnailTargets.values.toList()
         val cacheRecoveryKeys = thumbnailCacheRecoveryKeys.values.toList()
         thumbnailTargets.clear()

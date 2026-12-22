@@ -17,6 +17,9 @@
     <string name="search_original_text">Search before replacements</string>
     <string name="expression_invalid">Invalid regular expression</string>
     <string name="reader_search_failed">Search failed. Try again.</string>
+    <string name="manga_rail_chapters">Chapters</string>
+    <string name="manga_single_page">Page</string>
+    <string name="manga_continuous">Scroll</string>
     <string name="shelf_reading">Reading</string>
     <string name="shelf_unread">Unread</string>
     <string name="shelf_finished">Finished</string>

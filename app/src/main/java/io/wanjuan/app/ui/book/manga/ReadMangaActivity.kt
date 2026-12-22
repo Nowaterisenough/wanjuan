@@ -18,6 +18,7 @@ import android.widget.LinearLayout
 import androidx.activity.viewModels
 import androidx.appcompat.app.AlertDialog
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnPreDraw
 import androidx.core.view.isGone
@@ -66,7 +67,8 @@ import io.wanjuan.app.ui.book.read.ReadAiFloatingPanel
 import io.wanjuan.app.help.ai.AiReadingImages
 import io.wanjuan.app.ui.book.read.MangaMenu
 import io.wanjuan.app.ui.book.read.ReadBookActivity.Companion.RESULT_DELETED
-import io.wanjuan.app.ui.book.read.applyMinimapChapterNavigationStyle
+import io.wanjuan.app.ui.book.read.config.ReaderSheetStyle
+import io.wanjuan.app.lib.theme.GlassStyle
 import io.wanjuan.app.ui.browser.WebViewActivity
 import io.wanjuan.app.ui.widget.number.NumberPickerDialog
 import io.wanjuan.app.ui.widget.recycler.LoadMoreView
@@ -733,6 +735,7 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
     }
 
     private fun bindMangaProgressMinimap() {
+        binding.mangaProgressMinimap.dragPreview = binding.mangaDragPreview
         binding.mangaProgressMinimap.onProgressChanging = ::previewMangaProgressMinimap
         binding.mangaProgressMinimap.onProgressChanged = ::commitMangaProgressMinimap
         binding.mangaProgressMinimap.onThumbnailReady = ::reloadMangaProgressPageIfCurrent
@@ -748,6 +751,9 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
             clearCommittedMangaProgressMinimapRatio()
             ReadManga.moveToNextChapter(true)
         }
+        binding.btnMangaLayout.setOnClickListener {
+            changeMangaLayout(!mangaHorizontalScroll)
+        }
         binding.btnMangaDoubleColumn.setOnClickListener {
             setDoubleColumnLayout(!doubleColumnEnabled, save = true)
         }
@@ -755,16 +761,27 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
 
     private fun setupMangaMinimapAppearance() = binding.run {
         mangaProgressMinimap.refreshPalette()
-        btnMangaMinimapPrevious.applyMinimapChapterNavigationStyle(tvMangaMinimapPrevious)
-        btnMangaMinimapCurrent.applyMinimapChapterNavigationStyle(tvMangaMinimapCurrent)
-        btnMangaMinimapNext.applyMinimapChapterNavigationStyle(tvMangaMinimapNext)
+        val palette = ReaderSheetStyle.manga(this@ReadMangaActivity)
+        mangaDragPreview.background = GlassStyle.surface(this@ReadMangaActivity, 16, palette.surface)
+        mangaDragPreview.setTextColor(palette.textColor)
+        mangaMinimapRail.background = GlassStyle.surface(this@ReadMangaActivity, tint = palette.surface)
+        mangaProgressMinimapControls.background = GlassStyle.surface(this@ReadMangaActivity, tint = palette.surface)
+        styleMangaAction(tvMangaMinimapPrevious, R.drawable.ic_lucide_chevron_up, palette)
+        styleMangaAction(tvMangaMinimapNext, R.drawable.ic_lucide_chevron_down, palette, below = true)
+        styleMangaAction(tvMangaMinimapCurrent, R.drawable.ic_lucide_list, palette)
+        val label = if (mangaHorizontalScroll) R.string.manga_continuous else R.string.manga_single_page
+        tvMangaLayout.setText(label)
+        btnMangaLayout.contentDescription = getString(label)
+        val icon = if (mangaHorizontalScroll) R.drawable.ic_lucide_layout_list else R.drawable.ic_lucide_book_open_text
+        styleMangaAction(tvMangaLayout, icon, palette)
+        updateMangaMinimapCurrentChapterButton()
         btnMangaMinimapPrevious.isEnabled = ReadManga.durChapterIndex > 0
         btnMangaMinimapNext.isEnabled = ReadManga.durChapterIndex < ReadManga.chapterSize - 1
         btnMangaMinimapPrevious.alpha = if (btnMangaMinimapPrevious.isEnabled) 1f else .45f
         btnMangaMinimapNext.alpha = if (btnMangaMinimapNext.isEnabled) 1f else .45f
         btnMangaDoubleColumn.isVisible = isPad
         if (isPad) {
-            btnMangaDoubleColumn.applyMinimapChapterNavigationStyle(tvMangaDoubleColumn)
+            styleMangaAction(tvMangaDoubleColumn, R.drawable.ic_lucide_layout_grid, palette)
             tvMangaDoubleColumn.setText(
                 if (doubleColumnEnabled) R.string.manga_single_column
                 else R.string.manga_double_column
@@ -790,15 +807,16 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
     }
 
     private fun updateVisibleMangaProgress() {
+        binding.mangaMenu.updatePageNumber(ReadManga.durChapterPos, currentMangaPageCount())
         binding.mangaProgressMinimap.updateProgress(
             currentMangaPageCount(), ReadManga.durChapterPos, currentMangaScrollProgressRatio()
         )
     }
 
     private fun updateMangaProgressMinimap(show: Boolean = binding.mangaMenu.isVisible) {
-        updateMangaMinimapCurrentChapterButton()
-        val shouldShow = show && !binding.mangaMenu.isExpandedPanelVisible && currentMangaPageCount() > 1
+        val shouldShow = show && !binding.mangaMenu.isExpandedPanelVisible && currentMangaPageCount() > 0
         binding.mangaProgressMinimapPanel.gone(!shouldShow)
+        if (!shouldShow) binding.mangaDragPreview.visibility = View.INVISIBLE
         if (!shouldShow) {
             return
         }
@@ -864,11 +882,14 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
             controls = binding.mangaProgressMinimapControls,
             host = binding.mangaProgressMinimapHost,
             track = binding.mangaProgressMinimap,
-            controlsWidth = binding.mangaProgressMinimapPanel.width,
+            controlsWidth = resources.getDimensionPixelSize(R.dimen.reader_minimap_width),
+            railButtonsHeight = binding.btnMangaMinimapPrevious.layoutParams.height +
+                binding.btnMangaMinimapNext.layoutParams.height,
             fallbackBottom = ViewCompat.getRootWindowInsets(root)
                 ?.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
                 ?.bottom ?: 0
         ) { maxHeight ->
+            if (currentMangaPageCount() <= 1) return@constrainProgressMinimapPanel 0
             val desiredHeight = resources.getDimensionPixelSize(R.dimen.manga_minimap_max_height)
             val height = binding.mangaProgressMinimap.desiredHeightWithin(maxHeight.coerceAtMost(desiredHeight))
             binding.mangaProgressMinimap.setMaxAvailableHeight(maxHeight)
@@ -879,12 +900,9 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
     private fun updateMangaMinimapCurrentChapterButton() {
         val chapterTitle = ReadManga.curMangaChapter?.chapter?.title.orEmpty()
         val chapterNumber = getString(R.string.reader_chapter_number, ReadManga.durChapterIndex + 1)
-        binding.tvMangaMinimapCurrent.text = chapterNumber
-        binding.btnMangaMinimapCurrent.contentDescription = if (chapterTitle.isBlank()) {
-            chapterNumber
-        } else {
-            "$chapterNumber: $chapterTitle"
-        }
+        binding.btnMangaMinimapCurrent.contentDescription =
+            "${getString(R.string.manga_rail_chapters)} · ${chapterTitle.ifBlank { chapterNumber }}"
+        binding.mangaMenu.updatePageNumber(ReadManga.durChapterPos, currentMangaPageCount())
     }
 
     private fun previewMangaProgressMinimap(ratio: Float) {
@@ -1518,18 +1536,7 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
             }
 
             R.id.menu_enable_horizontal_scroll -> {
-                item.isChecked = !item.isChecked
-                if (doubleColumnEnabled) {
-                    setDoubleColumnLayout(false, save = true)
-                }
-                updateBookMangaReadConfig {
-                    mangaPageAnim = null
-                    mangaHorizontalScroll = item.isChecked
-                }
-                mMenu?.findItem(R.id.menu_disable_horizontal_page_snap)?.isVisible =
-                    item.isChecked && !mangaDisablePageAnim
-                setHorizontalScroll(item.isChecked)
-                activeMangaAdapter().notifyDataSetChanged()
+                changeMangaLayout(!mangaHorizontalScroll)
             }
 
             R.id.menu_manga_color_filter -> {
@@ -1608,6 +1615,9 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
 
     override fun upSystemUiVisibility(menuIsVisible: Boolean) {
         toggleSystemBar(menuIsVisible)
+        if (menuIsVisible && !AppConfig.isEInkMode) {
+            WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false
+        }
         if (!menuIsVisible) {
             binding.mangaProgressMinimap.clearPinnedProgressRatio()
         }
@@ -1689,6 +1699,26 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
     private fun updatePageSnap(horizontal: Boolean) {
         val snap = autoMode.usePageSnap(horizontal, mangaDisableHorizontalPageSnap, mangaDisablePageAnim)
         mPagerSnapHelper.attachToRecyclerView(if (snap) binding.recyclerView else null)
+    }
+
+    private fun changeMangaLayout(horizontal: Boolean) {
+        val anchor = currentVisibleMangaPage() ?: currentMangaPageAt(ReadManga.durChapterPos)
+        binding.recyclerView.stopScroll()
+        binding.recyclerViewDoubleRight.stopScroll()
+        clearCommittedMangaProgressMinimapRatio()
+        binding.mangaProgressMinimap.clearPinnedProgressRatio()
+        if (doubleColumnEnabled) setDoubleColumnLayout(false, save = false)
+        updateBookMangaReadConfig {
+            mangaDoubleColumn = false
+            mangaPageAnim = null
+            mangaHorizontalScroll = horizontal
+        }
+        setHorizontalScroll(horizontal)
+        mAdapter.notifyDataSetChanged()
+        val position = anchor?.let { mAdapter.getItems().indexOf(it) } ?: -1
+        if (position >= 0) scrollToMangaPagePosition(position)
+        mMenu?.let { upMenu(it) }
+        binding.recyclerView.doOnPreDraw { updateMangaProgressMinimap() }
     }
 
     private fun setHorizontalScroll(enable: Boolean) {

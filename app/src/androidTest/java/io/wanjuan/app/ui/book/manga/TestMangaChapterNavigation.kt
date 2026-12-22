@@ -235,6 +235,25 @@ class TestMangaChapterNavigation {
             page.findViewById<ImageView>(R.id.image)?.drawable != null
     }
 
+    @Test fun railChangesLayoutAndOpensChaptersWithoutLosingTheCurrentPage() {
+        cache(0)
+        cache(1)
+        ActivityScenario.launch<ReadMangaActivity>(intent()).use { scenario ->
+            scenario.await { pageReady() && ReadManga.nextMangaChapter != null }
+            scenario.onActivity { it.findViewById<MangaMenu>(R.id.manga_menu).runMenuIn(anim = false) }
+            scenario.await { findViewById<View>(R.id.manga_progress_minimap).height > 0 }
+            onView(withId(R.id.btn_manga_layout)).perform(click())
+            scenario.await { reader.layoutManager?.canScrollHorizontally() == true && at(0, 0) }
+            onView(withId(R.id.btn_manga_layout)).perform(click())
+            scenario.await { reader.layoutManager?.canScrollVertically() == true && at(0, 0) }
+            onView(withId(R.id.btn_manga_minimap_next)).perform(click())
+            scenario.await { at(1, 0) }
+            onView(withId(R.id.btn_manga_minimap_current)).perform(click())
+            onView(withText("1  Chapter 0")).perform(click())
+            scenario.await { at(0, 0) }
+        }
+    }
+
     @Test fun scrollingWithinAPageDoesNotRewriteHiddenMenuLabels() {
         cache(0)
         cache(1)

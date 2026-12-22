@@ -49,7 +49,17 @@ object ReaderSheetStyle {
         )
     }
 
-    /** Neutral text-reader surfaces. Comic controls keep the shared palette. */
+    fun manga(context: Context): Palette {
+        val colors = resolve(context)
+        if (AppConfig.isEInkMode) return colors
+        return colors.copy(
+            surface = 0xff16282e.toInt(), stroke = 0x50ffffff,
+            textColor = Color.WHITE, secondaryTextColor = 0xffc1cfce.toInt(),
+            accentColor = 0xff9eeacd.toInt()
+        )
+    }
+
+    /** Neutral surfaces for the text reader. */
     fun textReader(context: Context): Palette {
         if (AppConfig.isEInkMode) return resolve(context)
         val accent = WindowStyle.accent(context)

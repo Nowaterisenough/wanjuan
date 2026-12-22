@@ -22,7 +22,7 @@ class ProgressMinimapStyle(private val context: Context, private val textReader:
         }
     }
 
-    private fun colors() = if (textReader) ReaderSheetStyle.textReader(context) else ReaderSheetStyle.resolve(context)
+    private fun colors() = if (textReader) ReaderSheetStyle.textReader(context) else ReaderSheetStyle.manga(context)
 
     var palette = colors()
         private set

@@ -30,7 +30,6 @@ import io.wanjuan.app.help.config.AppConfig
 import io.wanjuan.app.help.source.getSourceType
 import io.wanjuan.app.lib.dialogs.alert
 import io.wanjuan.app.lib.theme.bottomBackground
-import io.wanjuan.app.lib.theme.getPrimaryTextColor
 import io.wanjuan.app.model.ReadManga
 import io.wanjuan.app.ui.browser.WebViewActivity
 import io.wanjuan.app.utils.ColorUtils
@@ -171,14 +170,16 @@ class MangaMenu @JvmOverloads constructor(
 
     private fun initView() = binding.run {
         initAnimation()
-        val textColor = context.getPrimaryTextColor(ColorUtils.isColorLight(bgColor))
+        val textColor = if (AppConfig.isEInkMode) Color.BLACK else Color.WHITE
         val secondaryTextColor = ColorUtils.withAlpha(textColor, 0.78f)
-        toolbarIconColor = Color.WHITE
+        toolbarIconColor = textColor
         configureCompactMangaToolbar()
         setupTopBarLoginAction()
         titleBar.setTextColor(textColor)
         titleBar.setColorFilter(toolbarIconColor)
-        tvChapterName.setTextColor(secondaryTextColor)
+        tvChapterName.setTextColor(textColor)
+        tvMangaPage.setTextColor(secondaryTextColor)
+        tvSourceAction.setRadius(18)
         tvChapterUrl.setTextColor(secondaryTextColor)
         if (AppConfig.isEInkMode) {
             titleBarGlassView.gone()
@@ -188,7 +189,7 @@ class MangaMenu @JvmOverloads constructor(
             titleBarAddition.background = null
             llTitleInfo.background = null
         } else {
-            titleBar.setBackgroundColor(Color.TRANSPARENT)
+            titleBar.setBackgroundColor(0x66101b20)
             titleBar.toolbar.background = null
             titleBarAddition.background = null
             llTitleInfo.background = null
@@ -238,7 +239,7 @@ class MangaMenu @JvmOverloads constructor(
     }
 
     fun refreshMenuColorFilter() {
-        toolbarIconColor = Color.WHITE
+        toolbarIconColor = if (AppConfig.isEInkMode) Color.BLACK else Color.WHITE
         binding.titleBar.setColorFilter(toolbarIconColor)
         syncToolbarActionIconSize()
     }
@@ -347,6 +348,13 @@ class MangaMenu @JvmOverloads constructor(
         tvChapterUrl.setOnClickListener(chapterViewClickListener)
         tvChapterUrl.setOnLongClickListener(chapterViewLongClickListener)
 
+    }
+
+    fun updatePageNumber(index: Int, count: Int) {
+        val label = binding.tvMangaPage
+        label.isVisible = count > 0
+        val value = "${(index + 1).coerceAtMost(count)}/$count"
+        if (label.text != value) label.text = value
     }
 
     fun upBookView() = binding.run {

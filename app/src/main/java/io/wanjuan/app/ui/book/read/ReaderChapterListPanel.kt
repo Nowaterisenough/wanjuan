@@ -12,6 +12,7 @@ import androidx.core.widget.doAfterTextChanged
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import io.wanjuan.app.R
+import io.wanjuan.app.lib.theme.GlassStyle
 import io.wanjuan.app.data.entities.BookChapter
 import io.wanjuan.app.ui.book.read.config.ReaderSheetStyle
 import io.wanjuan.app.ui.book.read.config.ReaderUiStyle as Ui
@@ -37,7 +38,7 @@ class ReaderChapterListPanel(
 
     init {
         orientation = VERTICAL
-        background = Ui.rounded(context, colors.surface, Ui.RADIUS_SHEET, colors.stroke)
+        background = GlassStyle.surface(context, 28, colors.surface)
         clipToOutline = true
         isClickable = true
         setPadding(dp(Ui.INSET), dp(Ui.GAP), dp(Ui.INSET), dp(Ui.GAP))
@@ -45,7 +46,7 @@ class ReaderChapterListPanel(
             LayoutParams(dp(24), dp(3)).apply { gravity = Gravity.CENTER_HORIZONTAL })
         addView(LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
-            addView(label("目录", Ui.TEXT_TITLE).apply { setTypeface(typeface, Typeface.BOLD) },
+            addView(label(context.getString(R.string.manga_rail_chapters), Ui.TEXT_TITLE).apply { setTypeface(typeface, Typeface.BOLD) },
                 LayoutParams(0, dp(Ui.CONTROL_NORMAL), 1f))
             addView(label("定位当前", Ui.TEXT_CAPTION).apply {
                 gravity = Gravity.CENTER
@@ -130,6 +131,8 @@ class ReaderChapterListPanel(
             holder.title.text = "${chapter.index + 1}  ${chapter.title}"
             holder.title.setTextColor(if (selected) colors.selectedTextColor else colors.textColor)
             holder.detail.isVisible = selected
+            holder.root.isSelected = selected
+            holder.title.setTypeface(Typeface.DEFAULT, if (selected) Typeface.BOLD else Typeface.NORMAL)
             holder.root.background = if (selected) Ui.rounded(context, colors.panelStrong) else null
             holder.root.setOnClickListener { if (!chapter.isVolume) select(chapter) }
         }
