@@ -66,7 +66,8 @@ data class ReadMenuThemeSuite(
     val createdAt: Long = System.currentTimeMillis(),
     val includeTypography: Boolean? = null,
     val includeBackground: Boolean? = null,
-    val includeTurning: Boolean? = null
+    val includeTurning: Boolean? = null,
+    val fullJustify: Boolean? = null
 ) {
 
     // Themes saved before paragraph indentation was configurable used two full-width spaces.
@@ -83,6 +84,7 @@ data class ReadMenuThemeSuite(
                 bgBrightness == other.bgBrightness && bgSaturation == other.bgSaturation &&
                 bgAlpha == other.bgAlpha && paperInkStrength == other.paperInkStrength)) &&
                 (includeTypography == false || (
+                (fullJustify == null || fullJustify == other.fullJustify) &&
                 textSize == other.textSize &&
                 textWeight == other.textWeight &&
                 textBold == other.textBold &&
@@ -139,6 +141,7 @@ data class ReadMenuThemeSuite(
             ReadBookConfig.lineSpacingExtra = lineSpacingExtra
         }
         if ((entire || section == AppearanceReset.LAYOUT) && includeTypography != false) {
+            fullJustify?.let { ReadBookConfig.textFullJustify = it }
             ReadBookConfig.paragraphSpacing = paragraphSpacing
             ReadBookConfig.paragraphIndent = resolvedParagraphIndent
             ReadBookConfig.paddingTop = paddingTop
@@ -189,6 +192,7 @@ data class ReadMenuThemeSuite(
                 textColor = ReadBookConfig.durConfig.curTextColor(),
                 bgType = bgType,
                 bgValue = bgValue,
+                fullJustify = ReadBookConfig.textFullJustify,
                 textSize = ReadBookConfig.textSize,
                 textWeight = ReadBookConfig.textWeight,
                 textBold = ReadBookConfig.textBold,
@@ -234,6 +238,7 @@ data class ReadMenuThemeSuite(
                 textColor = preset.textColor,
                 bgType = preset.bgType,
                 bgValue = preset.bgValue,
+                fullJustify = true,
                 textSize = preset.textSize,
                 textWeight = preset.textWeight,
                 textBold = preset.textBold,

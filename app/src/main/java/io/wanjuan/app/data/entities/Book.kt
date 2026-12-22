@@ -480,6 +480,7 @@ data class Book(
         var mangaPageAnim: Int? = null,
         var mangaDoubleColumn: Boolean? = null,
         var readerAppearance: String? = null,
+        var savedReaderAppearance: String? = null,
         var mangaScrollSpeed: Int? = null
     ) : Parcelable
 

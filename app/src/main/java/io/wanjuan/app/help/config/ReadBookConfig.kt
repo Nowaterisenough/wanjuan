@@ -84,12 +84,33 @@ object ReadBookConfig {
             if (local == null) AppConfig.pageAnimationSpeed = value else local.animationSpeedOverride = value.coerceIn(0, 2000)
         }
 
+    /** The quick scope switch keeps the other profile intact, including across sessions. */
+    fun switchAppearanceScope(bookOnly: Boolean) {
+        val book = ReadBook.book ?: return
+        if (bookOnly == hasBookAppearance || isComic) return
+        if (!bookOnly) {
+            book.config.savedReaderAppearance = book.config.readerAppearance
+            useDefaultAppearance()
+        } else {
+            val saved = book.config.savedReaderAppearance
+            if (saved == null) {
+                useBookAppearance()
+            } else {
+                book.config.readerAppearance = saved
+                book.config.savedReaderAppearance = null
+                book.setPageAnim(null)
+                ReadBook.saveRead()
+            }
+        }
+    }
+
     fun useBookAppearance() {
         val book = ReadBook.book ?: return
         if (hasBookAppearance || isComic) return
         val local = config.withAppearanceFrom(durConfig).apply {
             systemTypefaceOverride = AppConfig.systemTypefaces
             animationSpeedOverride = AppConfig.pageAnimationSpeed
+            justifyOverride = textFullJustify
             setCurPageAnim(book.getPageAnim())
         }
         book.config.readerAppearance = GSON.toJson(local)
@@ -107,6 +128,8 @@ object ReadBookConfig {
             book.config.readerAppearance = null
             typeface?.let { AppConfig.systemTypefaces = it }
             animationSpeed?.let { AppConfig.pageAnimationSpeed = it }
+            local.justifyOverride?.let { appCtx.putPrefBoolean(PreferKey.textFullJustify, it) }
+            local.justifyOverride = null
             local.systemTypefaceOverride = null
             local.animationSpeedOverride = null
             if (shareLayout) shareConfig = local.copy()
@@ -190,7 +213,7 @@ object ReadBookConfig {
             bgAlpha = 90, bgBrightness = 45, bgSaturation = 45,
             darkStatusIconNight = true, textColor = "#3E3D3B", textColorNight = "#3E3D3B",
             textAccentColor = "#E53935", textAccentColorNight = "#FE4D55",
-            textSize = 17, letterSpacing = 0f, lineSpacingExtra = 13, paragraphSpacing = 8,
+            pageAnim = 0, textSize = 17, letterSpacing = 0f, lineSpacingExtra = 13, paragraphSpacing = 8,
             titleSize = 15, titleBottomSpacing = 0, paddingTop = 10, paddingBottom = 5,
             paddingLeft = 20, paddingRight = 20
         )
@@ -376,7 +399,13 @@ object ReadBookConfig {
     /**
      * 两端对齐
      */
-    val textFullJustify get() = appCtx.getPrefBoolean(PreferKey.textFullJustify, true)
+    var textFullJustify: Boolean
+        get() = bookConfig?.justifyOverride ?: appCtx.getPrefBoolean(PreferKey.textFullJustify, true)
+        set(value) {
+            val local = bookConfig
+            if (local == null) appCtx.putPrefBoolean(PreferKey.textFullJustify, value)
+            else local.justifyOverride = value
+        }
 
     /**
      * 底部对齐
@@ -396,23 +425,29 @@ object ReadBookConfig {
         val shared: Config,
         val typeface: Int,
         val animationSpeed: Int,
-        val bookPageAnim: Int?
+        val bookPageAnim: Int?,
+        val savedReaderAppearance: String?,
+        val justify: Boolean
     )
 
     fun captureAppearance() = AppearanceSnapshot(
         ReadBook.book?.bookUrl, bookConfig?.copy(), configList.map { it.copy() },
-        shareConfig.copy(), appCtx.getPrefInt(PreferKey.systemTypefaces),
-        appCtx.getPrefInt(PreferKey.pageAnimationSpeed, 300), ReadBook.book?.readConfig?.pageAnim
+        shareConfig.copy(), AppConfig.systemTypefaces,
+        appCtx.getPrefInt(PreferKey.pageAnimationSpeed, 300), ReadBook.book?.readConfig?.pageAnim,
+        ReadBook.book?.readConfig?.savedReaderAppearance,
+        appCtx.getPrefBoolean(PreferKey.textFullJustify, true)
     )
 
     fun restoreAppearance(snapshot: AppearanceSnapshot) {
         val book = ReadBook.book ?: return
         if (snapshot.bookUrl != book.bookUrl) return
         book.config.readerAppearance = snapshot.local?.let(GSON::toJson)
+        book.config.savedReaderAppearance = snapshot.savedReaderAppearance
         book.setPageAnim(snapshot.bookPageAnim)
         configList.clear()
         configList.addAll(snapshot.defaults.map { it.copy() })
         shareConfig = snapshot.shared.copy()
+        appCtx.putPrefBoolean(PreferKey.textFullJustify, snapshot.justify)
         appCtx.putPrefInt(PreferKey.systemTypefaces, snapshot.typeface)
         appCtx.putPrefInt(PreferKey.pageAnimationSpeed, snapshot.animationSpeed)
         save()
@@ -823,7 +858,8 @@ object ReadBookConfig {
         var headerMode: Int = 0,
         var footerMode: Int = 0,
         var systemTypefaceOverride: Int? = null,
-        var animationSpeedOverride: Int? = null
+        var animationSpeedOverride: Int? = null,
+        var justifyOverride: Boolean? = null
     ) {
 
         // Shared layout and per-style day/night colors must both survive scope changes.

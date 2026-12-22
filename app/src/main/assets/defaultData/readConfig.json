@@ -19,7 +19,7 @@
     "textAccentColor": "#176457",
     "textAccentColorNight": "#8CDECA",
     "textAccentColorEInk": "#000000",
-    "pageAnim": 0,
+    "pageAnim": 1,
     "pageAnimEInk": 0,
     "textFont": "",
     "textBold": 0,

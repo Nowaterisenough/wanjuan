@@ -558,8 +558,11 @@ class ReadView(context: Context, attrs: AttributeSet) :
                 pageDelegate = LinkedCoverPageDelegate(this)
             }
 
-            PageAnim.slidePageAnim -> if (pageDelegate !is SlidePageDelegate) {
-                pageDelegate = SlidePageDelegate(this)
+            PageAnim.slidePageAnim, PageAnim.fadePageAnim -> {
+                val fade = ReadBook.pageAnim() == PageAnim.fadePageAnim
+                if ((pageDelegate as? SlidePageDelegate)?.fade != fade) {
+                    pageDelegate = SlidePageDelegate(this, fade)
+                }
             }
 
             PageAnim.simulationPageAnim -> if (pageDelegate !is SimulationPageDelegate) {
