@@ -194,18 +194,19 @@ internal fun ReadMenuWorkbench.buildTurning(body: LinearLayout) {
     body.addView(options)
 }
 
+internal val readerPageAnimations = listOf(
+    "无动画" to PageAnim.noAnim, "平移" to PageAnim.slidePageAnim,
+    "淡入" to PageAnim.fadePageAnim, "滑盖" to PageAnim.coverPageAnim,
+    "联动" to PageAnim.linkedCoverPageAnim, "仿真" to PageAnim.simulationPageAnim,
+    "滚动" to PageAnim.scrollPageAnim
+)
+
 internal fun ReadMenuWorkbench.turningOptions(body: LinearLayout, current: Int, change: (Int) -> Unit) {
-    val choices = listOf(
-        "无动画" to PageAnim.noAnim, "平移" to PageAnim.slidePageAnim,
-        "淡入" to PageAnim.fadePageAnim, "滑盖" to PageAnim.coverPageAnim,
-        "联动" to PageAnim.linkedCoverPageAnim, "仿真" to PageAnim.simulationPageAnim,
-        "滚动" to PageAnim.scrollPageAnim
-    )
     val panels = column()
     body.addView(panels)
     fun render(selected: Int) {
         panels.removeAllViews()
-        choices.chunked(4).forEach { group ->
+        readerPageAnimations.chunked(4).forEach { group ->
             val line = row()
             group.forEachIndexed { index, (name, mode) ->
                 val active = mode == selected

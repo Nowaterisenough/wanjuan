@@ -9,7 +9,8 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
-import android.widget.SeekBar
+import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.appcompat.widget.TooltipCompat
 import androidx.core.graphics.toColorInt
 import androidx.core.view.isGone
@@ -35,11 +36,16 @@ import io.wanjuan.app.lib.theme.getPrimaryTextColor
 import io.wanjuan.app.lib.theme.getSecondaryTextColor
 import io.wanjuan.app.model.ReadBook
 import io.wanjuan.app.ui.book.read.Diagram
+import io.wanjuan.app.ui.book.read.ReadMenuThemeSuite
+import io.wanjuan.app.ui.book.read.ReaderSampleView
+import io.wanjuan.app.ui.book.read.ReaderExcerpt
+import io.wanjuan.app.lib.theme.GlassStyle
+import io.wanjuan.app.utils.observeEvent
+import io.wanjuan.app.utils.dpToPx
 import io.wanjuan.app.ui.book.read.illustrate
 import io.wanjuan.app.ui.book.read.underlineLabels
 import io.wanjuan.app.ui.book.read.ReadBookActivity
 import io.wanjuan.app.ui.file.HandleFileContract
-import io.wanjuan.app.ui.widget.seekbar.SeekBarChangeListener
 import io.wanjuan.app.utils.ColorUtils
 import io.wanjuan.app.utils.FileDoc
 import io.wanjuan.app.utils.FileUtils
@@ -84,6 +90,7 @@ class BgTextConfigDialog : BaseDialogFragment(R.layout.dialog_read_bg_text) {
     }
 
     private val binding by viewBinding(DialogReadBgTextBinding::bind)
+    private var after: ReaderSampleView? = null
     private val configFileName = "readConfig.zip"
     private val adapter by lazy { BgAdapter(requireContext(), secondaryTextColor) }
     private var primaryTextColor = 0
@@ -119,15 +126,15 @@ class BgTextConfigDialog : BaseDialogFragment(R.layout.dialog_read_bg_text) {
             attr.dimAmount = 0.0f
             attr.gravity = Gravity.BOTTOM
             attributes = attr
-            setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            val height = (resources.displayMetrics.heightPixels * .86f).toInt().coerceAtMost(760.dpToPx())
+            setLayout(ViewGroup.LayoutParams.MATCH_PARENT, height)
         }
     }
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
         (activity as ReadBookActivity).bottomDialog++
-        initView()
         ReaderUiStyle.styleLabels(view)
-        binding.dsbTextShadow.styleForPreview()
+        initView()
         initData()
         initEvent()
     }
@@ -138,24 +145,87 @@ class BgTextConfigDialog : BaseDialogFragment(R.layout.dialog_read_bg_text) {
         (activity as ReadBookActivity).bottomDialog--
     }
 
+    override fun onDestroyView() {
+        after = null
+        super.onDestroyView()
+    }
+
+    override fun observeLiveBus() {
+        observeEvent<ArrayList<Int>>(EventBus.UP_CONFIG) { flags ->
+            if (view == null) return@observeEvent
+            // Shadow and underline changes already update both the slider and the sample locally.
+            if (1 in flags || (2 in flags && (9 !in flags || 11 in flags))) refreshPreview()
+        }
+    }
+
+    private fun refreshPreview() = with(binding) {
+        val style = ReadMenuThemeSuite.captureCurrent("")
+        after?.bind(style)
+        val colors = ReaderSheetStyle.textReader(requireContext())
+        fun swatch(button: TextView, color: Int) {
+            val chip = ReaderUiStyle.rounded(button.context, color, 9, colors.stroke).apply {
+                setBounds(0, 0, 17.dpToPx(), 17.dpToPx())
+            }
+            val inset = if (resources.configuration.screenWidthDp < 365) 5.dpToPx() else 10.dpToPx()
+            button.setPadding(inset, 0, inset, 0)
+            button.setCompoundDrawablesRelative(chip, null, null, null)
+            button.compoundDrawablePadding = 5.dpToPx()
+        }
+        swatch(tvTextColor, style.textColor)
+        swatch(tvBgColor, style.backgroundColor)
+        swatch(tvTextAccentColor, style.textAccent ?: style.textColor)
+        sbBgAlpha.progress = style.bgAlpha
+    }
+
+    private fun refreshEffects() {
+        after?.setEffects(ReadBookConfig.bgAlpha, ReadBookConfig.paperInkStrength, ReadBookConfig.underlineMode)
+    }
+
     private fun initView() = binding.run {
-        val palette = ReaderSheetStyle.resolve(requireContext())
-        val bg = palette.surface
+        val palette = ReaderSheetStyle.textReader(requireContext())
         primaryTextColor = palette.textColor
         secondaryTextColor = palette.secondaryTextColor
-        rootView.background = ReaderSheetStyle.topSheetDrawable(ReaderSheetStyle.resolve(requireContext(), bg))
+        rootView.background = ReaderSheetStyle.topSheetDrawable(palette)
         rootView.clipToOutline = true
-        tvNameTitle.setTextColor(primaryTextColor)
-        tvName.setTextColor(secondaryTextColor)
+        styleTitle.textSize = 19f
+        beforeLabel.textSize = 13f
+        afterLabel.textSize = 13f
+        listOf(styleTitle, tvNameTitle, tvName, swDarkStatusIcon, swScrollFollowBg, tvBgImage)
+            .forEach { it.setTextColor(palette.textColor) }
+        beforeLabel.setTextColor(palette.secondaryTextColor)
+        afterLabel.setTextColor(palette.accentTextColor)
         ivEdit.setColorFilter(secondaryTextColor, PorterDuff.Mode.SRC_IN)
-        tvRestore.setTextColor(primaryTextColor)
-        swDarkStatusIcon.setTextColor(primaryTextColor)
-        swScrollFollowBg.setTextColor(primaryTextColor)
-        ivImport.setColorFilter(primaryTextColor, PorterDuff.Mode.SRC_IN)
-        ivExport.setColorFilter(primaryTextColor, PorterDuff.Mode.SRC_IN)
-        ivDelete.setColorFilter(primaryTextColor, PorterDuff.Mode.SRC_IN)
-        tvBgAlpha.setTextColor(primaryTextColor)
-        tvBgImage.setTextColor(primaryTextColor)
+        tvRestore.setTextColor(palette.secondaryTextColor)
+        done.setTextColor(palette.accentTextColor)
+        done.setOnClickListener { dismiss() }
+        val excerpt = ReaderExcerpt.current()
+        val initial = ReadMenuThemeSuite.captureCurrent("")
+        val compact = resources.configuration.screenHeightDp < 600
+        previewRow.layoutParams = previewRow.layoutParams.apply { height = (if (compact) 76 else 115).dpToPx() }
+        repeat(2) { side ->
+            val sample = ReaderSampleView(requireContext(), viewLifecycleOwner.lifecycleScope, excerpt,
+                ReaderSampleView.Mode.Paper, initial)
+            previewRow.addView(sample, LinearLayout.LayoutParams(0, -1, 1f).apply {
+                if (side == 1) marginStart = 10.dpToPx()
+            })
+            if (side == 1) after = sample
+        }
+        listOf(tvTextColor, tvBgColor, tvTextAccentColor, ivImport, ivExport, ivDelete).forEach {
+            it.background = ReaderUiStyle.rounded(it.context, palette.panel, 15)
+            it.setTextColor(palette.textColor)
+            it.textSize = if (resources.configuration.screenWidthDp < 365) 12f else 14f
+            GlassStyle.pressFeedback(it)
+        }
+        sbBgAlpha.styleForPreview()
+        sbBgAlpha.valueFormat = { "$it%" }
+        dsbTextShadow.styleForPreview()
+        listOf(dsbTextShadow, sbBgAlpha).forEach { slider ->
+            slider.findViewById<TextView>(R.id.tv_seek_title).setTextColor(palette.textColor)
+            slider.findViewById<TextView>(R.id.tv_seek_value).setTextColor(palette.accentTextColor)
+            listOf(R.id.iv_seek_plus, R.id.iv_seek_reduce).forEach {
+                slider.findViewById<android.widget.ImageView>(it).setColorFilter(palette.textColor)
+            }
+        }
         dsbTextShadow.valueFormat = {
             if (it == 0) getString(R.string.jf_convert_o) else "$it%"
         }
@@ -184,6 +254,7 @@ class BgTextConfigDialog : BaseDialogFragment(R.layout.dialog_read_bg_text) {
         ReaderUiStyle.segments(binding.underlineOptions, underlineLabels, selected) { mode ->
             if (mode != selected) {
                 ReadBookConfig.underlineMode = mode
+                refreshEffects()
                 showUnderlineOptions()
                 postEvent(EventBus.UP_CONFIG, arrayListOf(6, 9, 11))
             }
@@ -199,14 +270,15 @@ class BgTextConfigDialog : BaseDialogFragment(R.layout.dialog_read_bg_text) {
         if (!binding.underlineRow.isGone) showUnderlineOptions()
         binding.sbBgAlpha.progress = bgAlpha
         binding.dsbTextShadow.progress = ReadBookConfig.paperInkStrength
+        refreshPreview()
     }
 
     @SuppressLint("InflateParams")
-    private fun initEvent() = with(ReadBookConfig.durConfig) {
+    private fun initEvent() {
         binding.ivEdit.setOnClickListener {
             alert(R.string.style_name) {
                 val alertBinding = DialogEditTextBinding.inflate(layoutInflater).apply {
-                    editView.hint = "name"
+                    editView.hint = getString(R.string.style_name)
                     editView.setText(ReadBookConfig.durConfig.name)
                 }
                 customView { alertBinding.root }
@@ -231,7 +303,7 @@ class BgTextConfigDialog : BaseDialogFragment(R.layout.dialog_read_bg_text) {
             }
         }
         binding.swDarkStatusIcon.setOnCheckedChangeListener { _, isChecked ->
-            setCurStatusIconDark(isChecked)
+            ReadBookConfig.durConfig.setCurStatusIconDark(isChecked)
             (activity as? ReadBookActivity)?.upSystemUiVisibility()
         }
         binding.swScrollFollowBg.setOnCheckedChangeListener { _, isChecked ->
@@ -240,13 +312,14 @@ class BgTextConfigDialog : BaseDialogFragment(R.layout.dialog_read_bg_text) {
         }
         val updateTextShadow: (Int) -> Unit = {
             ReadBookConfig.paperInkStrength = it
+            refreshEffects()
             postEvent(EventBus.UP_CONFIG, arrayListOf(2, 9, 6))
         }
         binding.dsbTextShadow.onChanging = updateTextShadow
         binding.dsbTextShadow.onChanged = updateTextShadow
         binding.tvTextColor.setOnClickListener {
             ColorPickerDialog.newBuilder()
-                .setColor(curTextColor())
+                .setColor(ReadBookConfig.textColor)
                 .setShowAlphaSlider(false)
                 .setDialogType(ColorPickerDialog.TYPE_CUSTOM)
                 .setDialogId(TEXT_COLOR)
@@ -254,16 +327,16 @@ class BgTextConfigDialog : BaseDialogFragment(R.layout.dialog_read_bg_text) {
         }
         binding.tvTextAccentColor.setOnClickListener {
             ColorPickerDialog.newBuilder()
-                .setColor(curTextAccentColor())
+                .setColor(ReadBookConfig.textAccentColor)
                 .setShowAlphaSlider(false)
                 .setDialogType(ColorPickerDialog.TYPE_CUSTOM)
                 .setDialogId(TEXT_ACCENT_COLOR)
                 .show(requireActivity())
         }
         binding.tvBgColor.setOnClickListener {
-            val bgColor =
-                if (curBgType() == 0) curBgStr().toColorInt()
-                else "#015A86".toColorInt()
+            val bgColor = with(ReadBookConfig.durConfig) {
+                if (curBgType() == 0) curBgStr().toColorInt() else ReadBookConfig.bgMeanColor
+            }
             ColorPickerDialog.newBuilder()
                 .setColor(bgColor)
                 .setShowAlphaSlider(false)
@@ -292,19 +365,16 @@ class BgTextConfigDialog : BaseDialogFragment(R.layout.dialog_read_bg_text) {
                 postEvent(EventBus.UP_CONFIG, arrayListOf(1, 2, 5))
                 dismissAllowingStateLoss()
             } else {
-                toastOnUi("数量已是最少,不能删除.")
+                toastOnUi("至少保留一种样式")
             }
         }
-        binding.sbBgAlpha.setOnSeekBarChangeListener(object : SeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                ReadBookConfig.bgAlpha = progress
-                postEvent(EventBus.UP_CONFIG, arrayListOf(3))
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                postEvent(EventBus.UP_CONFIG, arrayListOf(3))
-            }
-        })
+        val updateOpacity: (Int) -> Unit = {
+            ReadBookConfig.bgAlpha = it
+            refreshEffects()
+            postEvent(EventBus.UP_CONFIG, arrayListOf(3))
+        }
+        binding.sbBgAlpha.onChanging = updateOpacity
+        binding.sbBgAlpha.onChanged = updateOpacity
     }
 
     private fun exportConfig(uri: Uri) {
@@ -414,6 +484,7 @@ class BgTextConfigDialog : BaseDialogFragment(R.layout.dialog_read_bg_text) {
             ReadBookConfig.import(byteArray)
         }.onSuccess {
             ReadBookConfig.durConfig = it
+            if (view != null) initData()
             postEvent(EventBus.UP_CONFIG, arrayListOf(1, 2, 5))
             toastOnUi("导入成功")
         }.onError {

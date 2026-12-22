@@ -1936,4 +1936,8 @@ Selected text or question:
     <string name="login_ui_v2_save_error">Failed to save login info</string>
     <string name="bookmark_auto_md">Automatically update Markdown excerpts</string>
     <string name="search_current_chapter">Current chapter</string>
+    <string name="reader_advanced_style">Advanced style</string>
+    <string name="reader_before_edit">Before</string>
+    <string name="reader_after_edit">Current</string>
+    <string name="reader_paper_opacity">Opacity</string>
 </resources>

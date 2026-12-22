@@ -268,6 +268,7 @@ object ReadBookConfig {
     }
 
     fun upBg(width: Int, height: Int) {
+        isNineBgImg = durConfig.curBgStr().endsWith(".9.png")
         val drawable = durConfig.curBgDrawable(width, height)
         if (drawable is BitmapDrawable && drawable.bitmap != null) {
             bgMeanColor = drawable.bitmap.getMeanColor()
@@ -1084,7 +1085,7 @@ object ReadBookConfig {
 
         fun curBgDrawable(width: Int, height: Int): Drawable {
             val curBgStr = curBgStr()
-            isNineBgImg = curBgStr.endsWith(".9.png")
+            val isNineBgImg = curBgStr.endsWith(".9.png")
             if (width == 0 || height == 0) {
                 return appCtx.getCompatColor(R.color.background).toDrawable()
             }

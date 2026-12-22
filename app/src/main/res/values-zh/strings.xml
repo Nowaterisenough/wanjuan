@@ -1830,4 +1830,8 @@
     <string name="login_ui_v2_save_error">登录信息保存失败</string>
     <string name="bookmark_auto_md">自动更新 Markdown 摘录</string>
     <string name="search_current_chapter">仅当前章</string>
+    <string name="reader_advanced_style">高级样式</string>
+    <string name="reader_before_edit">调整前</string>
+    <string name="reader_after_edit">当前</string>
+    <string name="reader_paper_opacity">不透明度</string>
 </resources>

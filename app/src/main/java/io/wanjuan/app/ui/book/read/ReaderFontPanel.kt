@@ -69,6 +69,14 @@ internal fun ReadMenuWorkbench.buildFonts(body: LinearLayout) {
     }
     val header = control(body, false)
     header.addView(text("我的字体", 15, bold = true), LayoutParams(0, -2, 1f))
+    val compare = text("对比", 14, palette.accentText).apply {
+        gravity = Gravity.CENTER
+        isFocusable = true
+        isVisible = !managingFonts
+        contentDescription = "字体对比"
+        setOnClickListener { compareFonts() }
+    }
+    header.addView(compare, LayoutParams(dp(50), dp(46)))
     val manage = text(if (managingFonts) "完成" else "管理", 14, palette.accentText).apply {
         gravity = Gravity.CENTER
         setOnClickListener { managingFonts = !managingFonts; refresh() }
@@ -153,4 +161,76 @@ private fun ReadMenuWorkbench.fontRow(font: ReaderFontLibrary.Font, selected: Bo
         }
     }
     return card
+}
+
+private data class FontChoice(val name: String, val path: String = "", val system: Int = 0) {
+    fun active(style: ReadMenuThemeSuite) =
+        path == style.textFont.orEmpty() && (path.isNotEmpty() || system == style.systemTypeface)
+}
+
+private fun ReadMenuWorkbench.compareFonts() {
+    val owner = content
+    val current = ReadMenuThemeSuite.captureCurrent("当前外观")
+    scope.launch {
+        val files = withContext(Dispatchers.IO) { ReaderFontLibrary.list(context, current.textFont.orEmpty()) }
+        if (page != Page.FONTS || content !== owner) return@launch
+        val choices = files.map { FontChoice(it.name, it.path) } +
+            systemFonts.map { (name, code) -> FontChoice(name, system = code) }
+        quickSheet("字体对比") { body, dialog ->
+            val excerpt = ReaderExcerpt.current()
+            val pair = row()
+            val first = choices.firstOrNull { it.active(current) } ?: choices.first()
+            val selected = mutableListOf(first, choices.first { it != first })
+            selected.indices.forEach { side ->
+                val card = column()
+                val name = disclosureText("", 14, palette.text, dropdown = true).apply {
+                    isFocusable = true
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                    gravity = Gravity.CENTER
+                }
+                val sample = ReaderSampleView(context, scope, excerpt, ReaderSampleView.Mode.Font, current)
+                val action = text("", 14, palette.accentText, true).apply {
+                    isFocusable = true
+                    gravity = Gravity.CENTER
+                    setOnClickListener {
+                        val font = selected[side]
+                        applyFont(font.path, font.system)
+                        dialog.dismiss()
+                    }
+                }
+                GlassStyle.pressFeedback(action)
+                fun render(font: FontChoice) {
+                    selected[side] = font
+                    name.text = font.name
+                    name.contentDescription = (if (side == 0) "左侧字体" else "右侧字体") + "，" + font.name
+                    action.isEnabled = false
+                    fun ready(available: Boolean) {
+                        val active = font.active(current)
+                        action.text = when {
+                            !available -> "字体不可用"
+                            active -> "正在使用"
+                            else -> "使用此字体"
+                        }
+                        action.isEnabled = available && !active
+                        action.setTextColor(if (action.isEnabled) palette.accentText else palette.secondary)
+                        action.background = rounded(if (action.isEnabled) palette.selected else palette.well, 22)
+                        action.contentDescription = action.text.toString() + "，" + font.name
+                    }
+                    sample.onAvailability = ::ready
+                    sample.bind(current.copy(textFont = font.path, systemTypeface = font.system))
+                }
+                name.setOnClickListener {
+                    val candidates = choices.filter { it !in selected }
+                    choose("选择字体", candidates.map { it.name }) { render(candidates[it]) }
+                }
+                card.addView(name, LayoutParams(-1, dp(45)))
+                card.addView(sample, LayoutParams(-1, dp(245)))
+                card.addView(action, LayoutParams(-1, dp(44)).apply { topMargin = dp(14) })
+                pair.addView(card, LayoutParams(0, -2, 1f).apply { if (side == 1) marginStart = dp(12) })
+                render(selected[side])
+            }
+            body.addView(pair)
+        }
+    }
 }

@@ -722,6 +722,7 @@ class ReadMenuWorkbench(
             Page.ADVANCED_SETTINGS -> 472
             Page.ALOUD_DETAILS -> if (BaseReadAloudService.isRun) 435 else 344
             Page.THEME -> 256
+            Page.THEME_LIBRARY -> 475
             Page.BACKGROUND_DETAILS -> 372
             Page.COMMENT_COLORS -> 380
             Page.FONTS -> 475
@@ -769,13 +770,14 @@ class ReadMenuWorkbench(
             panel.addView(body, LayoutParams(-1, bodyHeight, 1f))
         } else {
             val scroll = ScrollView(context).apply { isFillViewport = false; isVerticalScrollBarEnabled = true; addView(body) }
-            if (page == Page.FONTS) {
-                // The library loads asynchronously. Fit short lists, scroll long ones.
+            if (page == Page.FONTS || page == Page.THEME_LIBRARY) {
+                // Fit short libraries without reserving empty space while assets load.
+                val libraryPage = page
                 body.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
                     val target = (bottom - top + dp(9)).coerceAtMost(bodyHeight)
-                    if (scroll.layoutParams.height != target && page == Page.FONTS && content === body) {
+                    if (scroll.layoutParams.height != target && page == libraryPage && content === body) {
                         scroll.post {
-                            if (page == Page.FONTS && content === body) {
+                            if (page == libraryPage && content === body) {
                                 scroll.layoutParams = LayoutParams(-1, target, 1f)
                                 callbacks.onReadMenuExpandedPanelVisibilityChanged(true)
                             }

@@ -177,7 +177,7 @@ internal fun ReadMenuWorkbench.rangeOption(
     }
 }
 
-internal fun ReadMenuWorkbench.mainAction(parent: LinearLayout, title: String, symbol: Int? = null, action: () -> Unit) {
+internal fun ReadMenuWorkbench.mainAction(parent: LinearLayout, title: String, symbol: Int? = null, action: () -> Unit): View {
     val fill = WindowStyle.selectionFill(context)
     val caption = WindowStyle.onFill(fill)
     val button = row().apply {
@@ -191,4 +191,5 @@ internal fun ReadMenuWorkbench.mainAction(parent: LinearLayout, title: String, s
         addView(text(title, 16, caption, true))
     }
     parent.addView(button, LayoutParams(-1, dp(44)).apply { topMargin = dp(6); bottomMargin = dp(6) })
+    return button
 }

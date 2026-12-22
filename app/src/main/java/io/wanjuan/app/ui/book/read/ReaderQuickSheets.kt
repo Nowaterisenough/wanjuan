@@ -28,7 +28,7 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /** Keep the parent panel and its scroll position while editing a single group. */
-private fun ReadMenuWorkbench.quickSheet(
+internal fun ReadMenuWorkbench.quickSheet(
     title: String, more: (() -> Unit)? = null,
     build: (LinearLayout, BottomSheetDialog) -> Unit
 ) {
@@ -278,6 +278,10 @@ internal fun ReadMenuWorkbench.showColorsSheet() =
         }
         swatch("纸张颜色", paper ?: palette.surface, Advanced.PAPER_COLOR)
         swatch("文字颜色", config.curTextColor(), Advanced.TEXT_COLOR)
+        option(body, "高级样式", "不透明度、文字阴影") {
+            dialog.dismiss()
+            advanced(Advanced.BACKGROUND)
+        }
         val actions = row()
         actions.addView(text("保存当前主题", 15, palette.accentText, true).apply {
             gravity = Gravity.CENTER
@@ -290,11 +294,5 @@ internal fun ReadMenuWorkbench.showColorsSheet() =
             setOnClickListener { dialog.dismiss(); show(Page.THEME_LIBRARY) }
         }, LayoutParams(0, dp(44), 1f))
         body.addView(actions, LayoutParams(-1, -2).apply { topMargin = dp(6) })
-        ReadMenuThemeSuiteStore.load(context).forEach { theme ->
-            option(body, theme.name) {
-                theme.applyToReader()
-                changed()
-                dialog.dismiss()
-            }
-        }
+        themeRows(body, ReadMenuThemeSuiteStore.load(context), manage = false)
     }

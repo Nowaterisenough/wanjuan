@@ -2,6 +2,7 @@ package io.wanjuan.app.ui.book.read
 
 import android.content.Intent
 import android.graphics.Color
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
@@ -11,6 +12,7 @@ import io.wanjuan.app.R
 import io.wanjuan.app.help.config.AppConfig
 import io.wanjuan.app.help.config.ReadBookConfig
 import io.wanjuan.app.help.config.ThemeConfig
+import io.wanjuan.app.lib.theme.GlassStyle
 import io.wanjuan.app.ui.book.read.ReadMenuWorkbench.Advanced
 import io.wanjuan.app.ui.book.read.ReadMenuWorkbench.Page
 import io.wanjuan.app.ui.book.read.config.ReaderUiStyle as Ui
@@ -77,14 +79,99 @@ internal fun ReadMenuWorkbench.buildThemeLibrary(body: LinearLayout) {
     actionRow(body, "保存当前主题", "＋ 新建") { show(Page.SAVE) }
     actionRow(body, "导入主题", "ZIP、JSON") { (callbacks as? ReadBookActivity)?.importTheme() }
     val saved = ReadMenuThemeSuiteStore.load(context)
-    if (saved.isEmpty()) note(body, "还没有保存的主题。调整好外观后，可保存为自己的阅读习惯。")
+    if (saved.isEmpty()) {
+        note(body, "暂无已保存的主题")
+        return
+    }
+    themeRows(body, saved, manage = true)
+}
+
+internal fun ReadMenuWorkbench.themeRows(
+    body: LinearLayout, saved: List<ReadMenuThemeSuite>, manage: Boolean
+) {
+    val current = ReadMenuThemeSuite.captureCurrent("当前外观")
+    val excerpt = ReaderExcerpt.current()
     saved.forEach { suite ->
-        val line = row()
-        line.addView(text(suite.name, Ui.TEXT_BODY).apply { minHeight = dp(Ui.CONTROL_NORMAL); setOnClickListener { suite.applyToReader(); changed(true) } }, LayoutParams(0, -2, 1f))
-        line.addView(text("•••", Ui.TEXT_BODY, palette.secondary).apply { gravity = Gravity.CENTER; contentDescription = "管理${suite.name}"; setOnClickListener { manageTheme(suite) } }, LayoutParams(dp(Ui.CONTROL_NORMAL), dp(Ui.CONTROL_NORMAL)))
-        body.addView(line)
+        val active = suite.matches(current)
+        val item = row()
+        val preview = row().apply {
+            isFocusable = true
+            contentDescription = suite.name + if (active) "，已应用" else "，预览"
+            setOnClickListener { compareTheme(suite) }
+            addView(ReaderSampleView(context, scope, excerpt, ReaderSampleView.Mode.Theme, suite.previewOver(current)),
+                LayoutParams(dp(90), dp(66)).apply { marginEnd = dp(13) })
+            addView(column().apply {
+                addView(text(suite.name, 15, if (active) palette.accentText else palette.text, true).apply {
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                }, LayoutParams(-1, dp(26)))
+                addView(text(if (active) "已应用" else suite.sections(), 12, palette.secondary),
+                    LayoutParams(-1, dp(23)))
+            }, LayoutParams(0, -2, 1f))
+        }
+        GlassStyle.pressFeedback(preview)
+        item.addView(preview, LayoutParams(0, dp(82), 1f))
+        if (manage) {
+            item.addView(icon(R.drawable.ic_lucide_more_horizontal, "管理" + suite.name, palette.secondary, 19) {
+                manageTheme(suite)
+            }, LayoutParams(dp(44), dp(44)))
+        } else {
+            item.addView(icon(R.drawable.ic_lucide_chevron_right, "", palette.secondary, 16).apply {
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                setOnClickListener { preview.performClick() }
+            }, LayoutParams(dp(32), dp(44)))
+        }
+        body.addView(item)
     }
 }
+
+private fun ReadMenuThemeSuite.sections() = listOfNotNull(
+    "排版".takeUnless { includeTypography == false },
+    "纸张".takeUnless { includeBackground == false },
+    "翻页".takeUnless { includeTurning == false }
+).joinToString(" · ")
+
+internal fun ReadMenuWorkbench.compareTheme(suite: ReadMenuThemeSuite) =
+    quickSheet("主题对比") { body, dialog ->
+        val current = ReadMenuThemeSuite.captureCurrent("当前外观")
+        val excerpt = ReaderExcerpt.current()
+        val proposed = suite.previewOver(current)
+        val active = suite.matches(current)
+        fun sample(name: String, value: ReadMenuThemeSuite): ReaderSampleView {
+            val header = row()
+            header.addView(text(name, 15, bold = true).apply {
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+            }, LayoutParams(0, -1, 1f))
+            val lineHeight = lineHeightLabel(value.lineHeightPercent ?: value.lineSpacingExtra * 10)
+            header.addView(text("${value.textSize} 号 · $lineHeight", 12, palette.secondary))
+            body.addView(header, LayoutParams(-1, dp(35)))
+            return ReaderSampleView(context, scope, excerpt, ReaderSampleView.Mode.Theme, value).also {
+                body.addView(it, LayoutParams(-1, dp(163)).apply { bottomMargin = dp(10) })
+            }
+        }
+        sample(current.name, current)
+        val target = sample(suite.name, proposed)
+        if (suite.includeTurning != false) {
+            val caption = readerPageAnimations.firstOrNull { it.second == suite.pageAnim }?.first ?: "默认"
+            body.addView(text("翻页 · $caption", 13, palette.secondary), LayoutParams(-1, dp(29)))
+        }
+        val problem = text("字体不可用，请重新导入", 13, palette.secondary).apply { visibility = View.GONE }
+        body.addView(problem)
+        val apply = mainAction(body, if (active) "完成" else "应用主题") {
+            if (!active) {
+                suite.applyToReader()
+                changed()
+            }
+            dialog.dismiss()
+        }
+        apply.isEnabled = suite.includeTypography == false || active
+        target.onAvailability = { usable ->
+            problem.visibility = if (usable) View.GONE else View.VISIBLE
+            apply.isEnabled = usable || suite.includeTypography == false || active
+            apply.alpha = if (apply.isEnabled) 1f else .45f
+        }
+    }
 
 internal fun ReadMenuWorkbench.buildScope(body: LinearLayout) {
     note(body, "为本书单独保存字体、间距、背景和翻页方式；设为默认时，其他书籍已有的独立外观会保留。")
@@ -131,9 +218,9 @@ internal fun ReadMenuWorkbench.buildSave(body: LinearLayout) {
 }
 
 private fun ReadMenuWorkbench.manageTheme(suite: ReadMenuThemeSuite) {
-    choose(suite.name, listOf("应用", "重命名", "复制", "导出分享", "删除")) { index ->
+    choose(suite.name, listOf("预览", "重命名", "复制", "导出分享", "删除")) { index ->
         when (index) {
-            0 -> { suite.applyToReader(); changed(true) }
+            0 -> compareTheme(suite)
             1 -> {
                 val name = input(context.getString(R.string.read_menu_theme_save_name), suite.name)
                 val dialog = AlertDialog.Builder(context).setTitle(context.getString(R.string.read_menu_theme_rename)).setView(name).setPositiveButton("保存", null).setNegativeButton("取消", null).create()

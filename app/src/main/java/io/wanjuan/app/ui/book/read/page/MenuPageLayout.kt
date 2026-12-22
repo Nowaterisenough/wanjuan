@@ -66,13 +66,7 @@ internal class MenuPageLayout(private val bounds: Rect, fade: Boolean) {
                 if (line.isTitle) heading.append(line.text) else {
                     content.append(line.text)
                     if (line.isParagraphEnd) {
-                        val start = content.length
-                        content.append('\n')
-                        val gap = (ChapterProvider.contentPaint.textSize * ReadBookConfig.paragraphSpacing / 10).toInt()
-                        if (gap > 0) content.setSpan(LineHeightSpan { _, _, _, _, _, metrics ->
-                            metrics.descent += gap
-                            metrics.bottom += gap
-                        }, start, start + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                        content.readerParagraphBreak(ChapterProvider.contentPaint.textSize, ReadBookConfig.paragraphSpacing)
                     }
                 }
             }
@@ -133,9 +127,17 @@ internal class MenuPageLayout(private val bounds: Rect, fade: Boolean) {
     }
 }
 
+internal fun SpannableStringBuilder.readerParagraphBreak(size: Float, spacing: Int) {
+    append('\n')
+    val gap = (size * spacing / 10).toInt()
+    if (gap > 0) setSpan(LineHeightSpan { _, _, _, _, _, metrics ->
+        metrics.descent += gap
+        metrics.bottom += gap
+    }, length - 1, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+}
+
 /** StaticLayout previews bypass TextLine's underline drawing. Keep the rule inside the line box. */
-internal fun Layout.drawReaderUnderlines(canvas: Canvas) {
-    val mode = ReadBookConfig.underlineMode
+internal fun Layout.drawReaderUnderlines(canvas: Canvas, mode: Int = ReadBookConfig.underlineMode) {
     if (mode == 0) return
     val rule = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = paint.color

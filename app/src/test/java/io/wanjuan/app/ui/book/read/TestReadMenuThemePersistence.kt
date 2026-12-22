@@ -21,6 +21,23 @@ class TestReadMenuThemePersistence {
     }
 
     @Test
+    fun previewOnlyReplacesSavedSectionsAndPreservesLegacyOptions() {
+        val current = theme().copy(textSize = 24, textFont = "reader.ttf", underlineMode = 2,
+            fullJustify = true, bgValue = "#ffffff", bgAlpha = 83)
+        val saved = current.copy(textSize = 18, textFont = "", underlineMode = null,
+            fullJustify = null, bgValue = "#003322", bgAlpha = 45)
+        val paper = saved.copy(includeTypography = false).previewOver(current)
+        assertEquals("reader.ttf", paper.textFont)
+        assertEquals(24, paper.textSize)
+        assertEquals(45, paper.bgAlpha)
+        val type = saved.copy(includeBackground = false).previewOver(current)
+        assertEquals("#ffffff", type.bgValue)
+        assertEquals(18, type.textSize)
+        assertEquals(2, type.underlineMode)
+        assertEquals(true, type.fullJustify)
+    }
+
+    @Test
     fun serializedThemeRetainsTheDefaultFontAndIndependentWeight() {
         val original = theme().copy(textFont = "/fonts/imported.ttf", textWeight = 75)
         val json = GSON.toJson(listOf(original))
