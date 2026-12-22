@@ -84,6 +84,16 @@ class TTSReadAloudService : BaseReadAloudService() {
         }
         if (status == TextToSpeech.SUCCESS) {
             textToSpeech?.let {
+                val target = runCatching {
+                    org.json.JSONObject(ReadAloud.ttsEngine.orEmpty()).optString("voice")
+                }.getOrNull()
+                if (!target.isNullOrBlank()) {
+                    val applied = runCatching {
+                        val voice = it.voices.orEmpty().firstOrNull { voice -> voice.name == target }
+                        voice != null && it.setVoice(voice) == TextToSpeech.SUCCESS
+                    }.getOrDefault(false)
+                    if (!applied) toastOnUi("所选音色不可用，已使用引擎默认音色")
+                }
                 it.setOnUtteranceProgressListener(ttsUtteranceListener)
                 ttsInitFinish = true
                 play()
