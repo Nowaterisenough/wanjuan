@@ -27,6 +27,7 @@ import io.wanjuan.app.utils.fromJsonObject
 import io.wanjuan.app.utils.getCompatColor
 import io.wanjuan.app.utils.getFile
 import io.wanjuan.app.utils.getMeanColor
+import io.wanjuan.app.utils.defaultSharedPreferences
 import io.wanjuan.app.utils.getPrefBoolean
 import io.wanjuan.app.utils.getPrefInt
 import io.wanjuan.app.utils.hexString
@@ -90,7 +91,7 @@ object ReadBookConfig {
         if (bookOnly == hasBookAppearance || isComic) return
         if (!bookOnly) {
             book.config.savedReaderAppearance = book.config.readerAppearance
-            useDefaultAppearance()
+            useDefaultAppearance(keepSaved = true)
         } else {
             val saved = book.config.savedReaderAppearance
             if (saved == null) {
@@ -118,8 +119,9 @@ object ReadBookConfig {
         ReadBook.saveRead()
     }
 
-    fun useDefaultAppearance(promoteCurrent: Boolean = false) {
+    fun useDefaultAppearance(promoteCurrent: Boolean = false, keepSaved: Boolean = false) {
         val book = ReadBook.book ?: return
+        if (!keepSaved) book.config.savedReaderAppearance = null
         if (promoteCurrent) {
             val local = bookConfig?.copy() ?: return
             configList[validStyleIndex()] = local
@@ -157,6 +159,18 @@ object ReadBookConfig {
         }
 
     var isComic: Boolean = false
+
+    val readerNight: Boolean
+        get() = if (isComic || AppConfig.isEInkMode) AppConfig.isNightTheme else
+            appCtx.getPrefBoolean("readerNightOverride", AppConfig.isNightTheme)
+
+    fun setReaderNightOverride(night: Boolean?) {
+        val edit = appCtx.defaultSharedPreferences.edit()
+        if (night == null || night == AppConfig.isNightTheme) edit.remove("readerNightOverride")
+        else edit.putBoolean("readerNightOverride", night)
+        edit.apply()
+    }
+
     var bg: Drawable? = null
     var bgMeanColor: Int = 0
     val textColor: Int get() = durConfig.curTextColor()
@@ -213,7 +227,7 @@ object ReadBookConfig {
             bgAlpha = 90, bgBrightness = 45, bgSaturation = 45,
             darkStatusIconNight = true, textColor = "#3E3D3B", textColorNight = "#3E3D3B",
             textAccentColor = "#E53935", textAccentColorNight = "#FE4D55",
-            pageAnim = 0, textSize = 17, letterSpacing = 0f, lineSpacingExtra = 13, paragraphSpacing = 8,
+            pageAnim = 0, lineHeightPercent = null, textSize = 17, letterSpacing = 0f, lineSpacingExtra = 13, paragraphSpacing = 8,
             titleSize = 15, titleBottomSpacing = 0, paddingTop = 10, paddingBottom = 5,
             paddingLeft = 20, paddingRight = 20
         )
@@ -514,10 +528,29 @@ object ReadBookConfig {
             config.letterSpacing = value
         }
 
+    // Older profiles store line height in tenths. Retain their value until it is edited.
+    var lineHeightPercent: Int
+        get() = config.lineHeightPercent ?: (config.lineSpacingExtra * 10)
+        set(value) {
+            config.lineHeightPercent = value
+            config.lineSpacingExtra = value / 10
+        }
+
+    fun changeBodySize(size: Int) {
+        val oldSize = textSize
+        if (oldSize == size) return
+        val title = oldSize + titleSize
+        val spacing = oldSize * letterSpacing
+        textSize = size
+        titleSize = title - size
+        letterSpacing = spacing / size.coerceAtLeast(1)
+    }
+
     var lineSpacingExtra: Int
         get() = config.lineSpacingExtra
         set(value) {
             config.lineSpacingExtra = value
+            config.lineHeightPercent = null
         }
 
     var paragraphSpacing: Int
@@ -668,13 +701,14 @@ object ReadBookConfig {
 
     fun getExportConfig(): Config {
         val exportConfig = durConfig.copy()
-        if (shareLayout) {
+        if (shareLayout && !hasBookAppearance) {
             exportConfig.textFont = shareConfig.textFont
             exportConfig.textBold = shareConfig.textBold
             exportConfig.textWeight = shareConfig.textWeight
             exportConfig.textSize = shareConfig.textSize
             exportConfig.letterSpacing = shareConfig.letterSpacing
             exportConfig.lineSpacingExtra = shareConfig.lineSpacingExtra
+            exportConfig.lineHeightPercent = shareConfig.lineHeightPercent
             exportConfig.paragraphSpacing = shareConfig.paragraphSpacing
             exportConfig.paragraphIndent = paragraphIndent
             exportConfig.paperEffect = shareConfig.paperEffect
@@ -704,6 +738,8 @@ object ReadBookConfig {
             exportConfig.tipFooterMiddle = shareConfig.tipFooterMiddle
             exportConfig.tipFooterRight = shareConfig.tipFooterRight
             exportConfig.tipColor = shareConfig.tipColor
+            exportConfig.tipDividerColor = shareConfig.tipDividerColor
+            exportConfig.underlineMode = shareConfig.underlineMode
             exportConfig.headerMode = shareConfig.headerMode
             exportConfig.footerMode = shareConfig.footerMode
         }
@@ -848,7 +884,8 @@ object ReadBookConfig {
         var footerMode: Int = 0,
         var systemTypefaceOverride: Int? = null,
         var animationSpeedOverride: Int? = null,
-        var justifyOverride: Boolean? = null
+        var justifyOverride: Boolean? = null,
+        var lineHeightPercent: Int? = null
     ) {
 
         // Shared layout and per-style day/night colors must both survive scope changes.
@@ -907,7 +944,7 @@ object ReadBookConfig {
                     textColorIntEInk = color
                 }
 
-                AppConfig.isNightTheme -> {
+                readerNight -> {
                     textColorNight = "#${color.hexString}"
                     textColorIntNight = color
                 }
@@ -925,7 +962,7 @@ object ReadBookConfig {
             }
             return when {
                 AppConfig.isEInkMode -> textColorIntEInk
-                AppConfig.isNightTheme -> textColorIntNight
+                readerNight -> textColorIntNight
                 else -> textColorInt
             }
         }
@@ -937,7 +974,7 @@ object ReadBookConfig {
                     textAccentColorIntEInk = color
                 }
 
-                AppConfig.isNightTheme -> {
+                readerNight -> {
                     textAccentColorNight = "#${color.hexString}"
                     textAccentColorIntNight = color
                 }
@@ -955,7 +992,7 @@ object ReadBookConfig {
             }
             return when {
                 AppConfig.isEInkMode -> textAccentColorIntEInk
-                AppConfig.isNightTheme -> textAccentColorIntNight
+                readerNight -> textAccentColorIntNight
                 else -> textAccentColorInt
             }
         }
@@ -963,7 +1000,7 @@ object ReadBookConfig {
         fun setCurStatusIconDark(isDark: Boolean) {
             when {
                 AppConfig.isEInkMode -> darkStatusIconEInk = isDark
-                AppConfig.isNightTheme -> darkStatusIconNight = isDark
+                readerNight -> darkStatusIconNight = isDark
                 else -> darkStatusIcon = isDark
             }
         }
@@ -971,7 +1008,7 @@ object ReadBookConfig {
         fun curStatusIconDark(): Boolean {
             return when {
                 AppConfig.isEInkMode -> darkStatusIconEInk
-                AppConfig.isNightTheme -> darkStatusIconNight
+                readerNight -> darkStatusIconNight
                 else -> darkStatusIcon
             }
         }
@@ -997,7 +1034,7 @@ object ReadBookConfig {
                     bgStrEInk = bg
                 }
 
-                AppConfig.isNightTheme -> {
+                readerNight -> {
                     bgTypeNight = bgType
                     bgStrNight = bg
                 }
@@ -1012,7 +1049,7 @@ object ReadBookConfig {
         fun curBgStr(): String {
             return when {
                 AppConfig.isEInkMode -> bgStrEInk
-                AppConfig.isNightTheme -> bgStrNight
+                readerNight -> bgStrNight
                 else -> bgStr
             }
         }
@@ -1020,7 +1057,7 @@ object ReadBookConfig {
         fun curBgType(): Int {
             return when {
                 AppConfig.isEInkMode -> bgTypeEInk
-                AppConfig.isNightTheme -> bgTypeNight
+                readerNight -> bgTypeNight
                 else -> bgType
             }
         }
@@ -1028,7 +1065,7 @@ object ReadBookConfig {
         fun curReadScrollFollowBackground(): Boolean {
             return when {
                 AppConfig.isEInkMode -> readScrollFollowBackgroundEInk
-                AppConfig.isNightTheme -> readScrollFollowBackgroundNight
+                readerNight -> readScrollFollowBackgroundNight
                 else -> readScrollFollowBackground
             }
         }
@@ -1036,7 +1073,7 @@ object ReadBookConfig {
         fun setCurReadScrollFollowBackground(value: Boolean) {
             when {
                 AppConfig.isEInkMode -> readScrollFollowBackgroundEInk = value
-                AppConfig.isNightTheme -> readScrollFollowBackgroundNight = value
+                readerNight -> readScrollFollowBackgroundNight = value
                 else -> readScrollFollowBackground = value
             }
         }

@@ -34,7 +34,7 @@ private fun ReadMenuWorkbench.quickSheet(
         val radius = dp(29).toFloat()
         background = rounded(palette.surface, 0).apply {
             cornerRadii = floatArrayOf(radius, radius, radius, radius, 0f, 0f, 0f, 0f)
-            if (!AppConfig.isNightTheme) setStroke(dp(1), Color.WHITE)
+            if (!ReadBookConfig.readerNight) setStroke(dp(1), Color.WHITE)
         }
         setPadding(dp(22), dp(16), dp(22), dp(24))
     }
@@ -89,7 +89,7 @@ internal fun ReadMenuWorkbench.showTypographySheet() = quickSheet("文字细节"
         sample.typeface = if (Build.VERSION.SDK_INT >= 28) Typeface.create(ChapterProvider.typeface, weight, false)
         else Typeface.create(ChapterProvider.typeface, if (weight >= 600) Typeface.BOLD else Typeface.NORMAL)
         sample.letterSpacing = ReadBookConfig.letterSpacing
-        sample.setLineSpacing(0f, ReadBookConfig.lineSpacingExtra / 10f)
+        sample.setLineSpacing(0f, ReadBookConfig.lineHeightPercent / 100f)
     }
     updateSample()
     val weight = BuiltInReadFonts.targetWeight(ReadBookConfig.textWeight)
@@ -99,16 +99,29 @@ internal fun ReadMenuWorkbench.showTypographySheet() = quickSheet("文字细节"
         updateSample()
         changed(flags = arrayListOf(2, 5, 6, 9, 11))
     }
+    spacingControls(body, detailed = false, updateSample = ::updateSample)
+}
+
+internal fun lineHeightLabel(percent: Int) =
+    String.format(Locale.ROOT, "%.2f", percent / 100f).trimEnd('0').trimEnd('.') + "×"
+
+internal fun ReadMenuWorkbench.spacingControls(
+    body: LinearLayout, detailed: Boolean, updateSample: () -> Unit = {}
+) {
     val size = ReadBookConfig.textSize.coerceAtLeast(1)
-    rangeOption(body, "字距", (ReadBookConfig.letterSpacing * size * 10).roundToInt(), 0..60,
+    val spacing = (ReadBookConfig.letterSpacing * size * 10).roundToInt()
+    val height = ReadBookConfig.lineHeightPercent
+    rangeOption(body, "字距", spacing, 0..maxOf(spacing, if (detailed) 100 else 60),
         false, { String.format(Locale.ROOT, "%.1f", it / 10f) }, numeric = false) {
         ReadBookConfig.letterSpacing = it / (10f * size)
         updateSample()
         changed(flags = arrayListOf(2, 5, 6, 9, 11))
     }
-    rangeOption(body, "行高", ReadBookConfig.lineSpacingExtra, 13..25, false,
-        { String.format(Locale.ROOT, "%.1f×", it / 10f) }, numeric = false) {
-        ReadBookConfig.lineSpacingExtra = it
+    val step = if (detailed || height % 5 != 0) 1 else 5
+    val limits = if (detailed) 100..300 else 130..250
+    rangeOption(body, "行高", height / step, minOf(height, limits.first) / step..maxOf(height, limits.last) / step,
+        false, { lineHeightLabel(it * step) }, numeric = false) {
+        ReadBookConfig.lineHeightPercent = it * step
         updateSample()
         changed(flags = arrayListOf(2, 5, 6, 9, 11))
     }
@@ -185,7 +198,7 @@ internal fun ReadMenuWorkbench.showColorsSheet() =
         segmentedOption(body, "背景", listOf("纯色", "山水"), backgroundMode, false) {
             when (it) {
                 0 -> config.setCurBg(0, if (paper != null) String.format(Locale.ROOT, "#%06X", paper and 0xffffff)
-                    else if (AppConfig.isNightTheme) "#1E2524" else "#F8F4E9")
+                    else if (ReadBookConfig.readerNight) "#1E2524" else "#F8F4E9")
                 1 -> config.setCurBg(1, "山水墨影.jpg")
             }
             changed()

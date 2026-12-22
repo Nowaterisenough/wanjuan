@@ -9,6 +9,8 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.LinearLayout.LayoutParams
+import androidx.appcompat.app.AlertDialog
+import io.wanjuan.app.ui.book.read.config.ReaderUiStyle
 import io.wanjuan.app.R
 import io.wanjuan.app.help.config.AppConfig
 import io.wanjuan.app.help.config.ReadBookConfig
@@ -87,7 +89,7 @@ internal fun ReadMenuWorkbench.buildBackground(body: LinearLayout) {
     body.addView(grid)
     when (backgroundCategory) {
         0 -> {
-            val colors = if (AppConfig.isNightTheme) listOf("墨蓝" to "#131C29", "石墨" to "#282D35",
+            val colors = if (ReadBookConfig.readerNight) listOf("墨蓝" to "#131C29", "石墨" to "#282D35",
                 "暖灰" to "#322B25", "静夜" to "#1E2524", "纯黑" to "#000000")
             else listOf("纸白" to "#F5F1E7", "暖纸" to "#F8F4E9", "青庭" to "#E3EEE4",
                 "雾蓝" to "#DCE5E8", "纯白" to "#FFFFFF")
@@ -103,10 +105,20 @@ internal fun ReadMenuWorkbench.buildBackground(body: LinearLayout) {
                 val files = withContext(Dispatchers.IO) { ReaderBackgroundLibrary.files(context) }
                 if (content !== body || page != Page.BACKGROUND) return@launch
                 val selected = File(ReadBookConfig.durConfig.curBgStr()).name
+                val hidden = ReaderBackgroundLibrary.hidden(context)
                 val entries = files.mapIndexed { i, file ->
-                    Background("自选 ${i + 1}", 2, file.name)
-                }.sortedByDescending { it.value == selected }
-                backgroundGrid(imported, entries)
+                    Background(ReaderBackgroundLibrary.label(context, file.name) ?: "自选 ${i + 1}", 2, file.name)
+                }.filter { it.value !in hidden }.sortedByDescending { it.value == selected }
+                if (entries.isNotEmpty()) {
+                    section(imported, "我的图片", "管理") {
+                        choose("管理图片", entries.map { it.label }) { index -> editPaper(entries[index]) }
+                    }
+                    backgroundGrid(imported, entries)
+                }
+                if (hidden.isNotEmpty()) option(imported, "恢复移出的图片") {
+                    ReaderBackgroundLibrary.restore(context)
+                    refresh()
+                }
             }
         }
     }
@@ -133,6 +145,7 @@ private fun ReadMenuWorkbench.backgroundTile(entry: Background, compact: Boolean
         contentDescription = entry.label
         setOnClickListener { applyReaderBackground(entry.type, entry.value) }
     }
+    if (entry.type == 2) tile.setOnLongClickListener { editPaper(entry); true }
     GlassStyle.pressFeedback(tile)
     val frame = FrameLayout(context).apply {
         background = rounded(if (selected) accent else palette.line, 11)
@@ -165,4 +178,28 @@ private fun ReadMenuWorkbench.backgroundTile(entry: Background, compact: Boolean
         ellipsize = TextUtils.TruncateAt.END
     }, LayoutParams(-1, dp(24)))
     return tile
+}
+
+private fun ReadMenuWorkbench.editPaper(entry: Background) {
+    val name = File(entry.value).name
+    choose(entry.label, listOf("重命名", "从图库移出")) { index ->
+        if (index == 0) {
+            val field = input("图片名称", entry.label)
+            val dialog = AlertDialog.Builder(context).setTitle("重命名").setView(field)
+                .setPositiveButton("保存") { _, _ ->
+                    ReaderBackgroundLibrary.rename(context, name, field.text.toString().take(40))
+                    refresh()
+                }.setNegativeButton("取消", null).show()
+            ReaderUiStyle.styleDialog(dialog)
+        } else {
+            val themes = ReadMenuThemeSuiteStore.load(context).count {
+                it.includeBackground != false && it.bgType == 2 && File(it.bgValue).name == name
+            }
+            val usage = if (themes == 0) "" else "已有 $themes 个主题使用这张图片。"
+            confirm("从图库移出？", usage + "保留原文件，已设置的书籍和主题仍可使用。") {
+                ReaderBackgroundLibrary.hide(context, name)
+                refresh()
+            }
+        }
+    }
 }

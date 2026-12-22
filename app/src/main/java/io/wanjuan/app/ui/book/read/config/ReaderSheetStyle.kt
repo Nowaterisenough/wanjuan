@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import io.wanjuan.app.help.config.AppConfig
+import io.wanjuan.app.help.config.ReadBookConfig
 import io.wanjuan.app.lib.theme.UiCorner
 import io.wanjuan.app.lib.theme.WindowStyle
 import io.wanjuan.app.lib.theme.bottomBackground
@@ -62,9 +63,11 @@ object ReaderSheetStyle {
     /** Neutral surfaces for the text reader. */
     fun textReader(context: Context): Palette {
         if (AppConfig.isEInkMode) return resolve(context)
-        val accent = WindowStyle.accent(context)
-        val selected = WindowStyle.selectionFill(context)
-        return if (AppConfig.isNightTheme) Palette(
+        val dark = ReadBookConfig.readerNight
+        val accent = if (dark == AppConfig.isNightTheme) WindowStyle.accent(context)
+            else if (dark) 0xff8cdeca.toInt() else 0xff176457.toInt()
+        val selected = if (dark) 0xff33584e.toInt() else 0xffdce8e2.toInt()
+        return if (dark) Palette(
             0xff25282e.toInt(), 0xff30343b.toInt(), selected,
             0xff3b414b.toInt(), 0xffe6e8ed.toInt(), 0xffb0b7c2.toInt(),
             accent, accent

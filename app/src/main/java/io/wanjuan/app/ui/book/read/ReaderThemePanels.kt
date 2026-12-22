@@ -14,7 +14,11 @@ import io.wanjuan.app.help.config.ThemeConfig
 import io.wanjuan.app.ui.book.read.ReadMenuWorkbench.Advanced
 import io.wanjuan.app.ui.book.read.ReadMenuWorkbench.Page
 import io.wanjuan.app.ui.book.read.config.ReaderUiStyle as Ui
-import io.wanjuan.app.utils.GSON
+import androidx.core.content.FileProvider
+import io.wanjuan.app.constant.AppConst
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import io.wanjuan.app.utils.toastOnUi
 
 internal fun ReadMenuWorkbench.previewLabel(name: String, selected: Boolean) =
@@ -37,13 +41,13 @@ internal fun ReadMenuWorkbench.commentColorRow(body: LinearLayout) {
         ?: context.getString(R.string.theme_color_follow_source)
     actionRow(body, context.getString(R.string.theme_comment_indicator), summary) {
         commentColorParent = page
-        commentColorNight = AppConfig.isNightTheme
+        commentColorNight = ReadBookConfig.readerNight
         show(Page.COMMENT_COLORS)
     }
 }
 
 internal fun ReadMenuWorkbench.buildThemes(body: LinearLayout) {
-    val presets = if (AppConfig.isNightTheme) listOf(Triple("静夜", "#1E2528", "#BEC5C4"), Triple("石墨", "#292E32", "#CDD3D5"), Triple("暖夜", "#322B25", "#CFC1AB"))
+    val presets = if (ReadBookConfig.readerNight) listOf(Triple("静夜", "#1E2528", "#BEC5C4"), Triple("石墨", "#292E32", "#CDD3D5"), Triple("暖夜", "#322B25", "#CFC1AB"))
         else listOf(Triple("暖纸", "#F1EBDD", "#464B44"), Triple("青庭", "#E7EDE5", "#47584A"), Triple("素白", "#F8FAF8", "#303934"))
     val cards = row()
     presets.forEach { (name, bg, ink) ->
@@ -71,6 +75,7 @@ internal fun ReadMenuWorkbench.buildThemes(body: LinearLayout) {
 
 internal fun ReadMenuWorkbench.buildThemeLibrary(body: LinearLayout) {
     actionRow(body, "保存当前主题", "＋ 新建") { show(Page.SAVE) }
+    actionRow(body, "导入主题", "ZIP、JSON") { (callbacks as? ReadBookActivity)?.importTheme() }
     val saved = ReadMenuThemeSuiteStore.load(context)
     if (saved.isEmpty()) note(body, "还没有保存的主题。调整好外观后，可保存为自己的阅读习惯。")
     saved.forEach { suite ->
@@ -85,7 +90,7 @@ internal fun ReadMenuWorkbench.buildScope(body: LinearLayout) {
     note(body, "为本书单独保存字体、间距、背景和翻页方式；设为默认时，其他书籍已有的独立外观会保留。")
     val bookOnly = ReadBookConfig.hasBookAppearance
     button(body, if (bookOnly) "✓ 仅对本书生效" else "仅对本书生效", filled = bookOnly) {
-        ReadBookConfig.useBookAppearance()
+        ReadBookConfig.switchAppearanceScope(true)
         changed(true)
     }
     button(body, if (bookOnly) "设为默认阅读外观" else "✓ 设为默认阅读外观", filled = !bookOnly) {
@@ -96,7 +101,7 @@ internal fun ReadMenuWorkbench.buildScope(body: LinearLayout) {
     actionRow(body, "本书恢复为默认外观") {
         confirm("恢复默认外观？", "只清除本书的独立外观，保留全局默认配置。") { ReadBookConfig.useDefaultAppearance(); changed(true) }
     }
-    note(body, "当前配置\n${ReadBookConfig.textSize} 号字 · 行间距 ${ReadBookConfig.lineSpacingExtra} · 段间距 ${ReadBookConfig.paragraphSpacing}")
+    note(body, "当前配置\n${ReadBookConfig.textSize} 号字 · 行高 ${lineHeightLabel(ReadBookConfig.lineHeightPercent)} · 段间距 ${ReadBookConfig.paragraphSpacing}")
     actionRow(body, "撤销本次菜单中的外观调整") {
         undoConfig?.let {
             ReadBookConfig.restoreAppearance(it)
@@ -107,7 +112,7 @@ internal fun ReadMenuWorkbench.buildScope(body: LinearLayout) {
 }
 
 internal fun ReadMenuWorkbench.buildSave(body: LinearLayout) {
-    note(body, "${ReadBookConfig.textSize} 号字 · 行间距 ${ReadBookConfig.lineSpacingExtra} · 段间距 ${ReadBookConfig.paragraphSpacing}\n保存当前实际配置，之后可重命名、复制或导出。")
+    note(body, "${ReadBookConfig.textSize} 号字 · 行高 ${lineHeightLabel(ReadBookConfig.lineHeightPercent)} · 段间距 ${ReadBookConfig.paragraphSpacing}\n保存当前实际配置，之后可重命名、复制或导出。")
     section(body, context.getString(R.string.read_menu_theme_save_name))
     saveName = input("例如：午后阅读", context.getString(R.string.read_menu_theme_default_name, ReadMenuThemeSuiteStore.load(context).size + 1))
     body.addView(saveName, LayoutParams(-1, dp(Ui.CONTROL_NORMAL)))
@@ -142,7 +147,17 @@ private fun ReadMenuWorkbench.manageTheme(suite: ReadMenuThemeSuite) {
                 Ui.styleDialog(dialog)
             }
             2 -> { ReadMenuThemeSuiteStore.save(context, suite.copy(name = "${suite.name} 副本", createdAt = System.currentTimeMillis())); refresh() }
-            3 -> context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "application/json"; putExtra(Intent.EXTRA_TEXT, GSON.toJson(suite)); putExtra(Intent.EXTRA_SUBJECT, suite.name) }, "导出阅读主题"))
+            3 -> scope.launch {
+                val file = runCatching { withContext(Dispatchers.IO) { ReaderThemeArchive.export(context, suite) } }
+                    .getOrElse { context.toastOnUi(it.localizedMessage ?: "导出失败"); return@launch }
+                val uri = FileProvider.getUriForFile(context, AppConst.authority, file)
+                context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                    type = "application/zip"
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    putExtra(Intent.EXTRA_SUBJECT, suite.name)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }, "导出阅读主题"))
+            }
             4 -> confirm("删除主题？", suite.name) { ReadMenuThemeSuiteStore.delete(context, suite); refresh() }
         }
     }

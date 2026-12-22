@@ -17,6 +17,8 @@ abstract class ProgressMinimapView(
     defStyleAttr: Int,
     textReader: Boolean
 ) : View(context, attrs, defStyleAttr) {
+    var onPreviewStart: (() -> Unit)? = null
+    var onPreviewCancel: (() -> Unit)? = null
     var onProgressChanging: ((progressRatio: Float) -> Unit)? = null
     var onProgressChanged: ((progressRatio: Float) -> Unit)? = null
 
@@ -144,6 +146,7 @@ abstract class ProgressMinimapView(
     }
 
     private fun preview(y: Float) {
+        if (!hasDragged) onPreviewStart?.invoke()
         hasDragged = true
         updateTrackRect()
         val ratio = ratioForY(y)
@@ -164,6 +167,7 @@ abstract class ProgressMinimapView(
         isDragging = false
         dragRatio = null
         onDragPreview(null)
+        if (!commit && hasDragged) onPreviewCancel?.invoke()
         invalidate()
         if (commit && ratio != null) onProgressChanged?.invoke(ratio) else onDragWithoutCommit()
     }

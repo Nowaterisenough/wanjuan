@@ -100,10 +100,15 @@ class ReadMenuWorkbench(
     internal var undoConfig: ReadBookConfig.AppearanceSnapshot? = null
     internal var backgroundCategory = 1
     internal var commentColorParent = Page.BACKGROUND
-    internal var commentColorNight = AppConfig.isNightTheme
+    internal var commentColorNight = ReadBookConfig.readerNight
     internal var touchEditor: TouchAreaEditor? = null
     internal var autoRunning = false
     internal var timerValue: TextView? = null
+    private var previewPageIndex: Int? = null
+    internal fun previewPage(index: Int?) {
+        previewPageIndex = index
+        refreshProgress()
+    }
     private var chapterProgress = false
     private var updateProgressControls: (() -> Unit)? = null
     internal var managingFonts = false
@@ -191,6 +196,8 @@ class ReadMenuWorkbench(
                 }
                 show(Page.LAYOUT)
             }
+            PreferKey.showChapterMinimap -> show(Page.SETTINGS)
+            PreferKey.readWarmth -> show(Page.BRIGHTNESS)
             "readerAnimation" -> openTurning(bookOnly = false)
             "clickRegionalConfig" -> show(Page.TOUCH)
             PreferKey.screenOrientation, PreferKey.keepLight, PreferKey.hideStatusBar -> show(Page.TOOLS)
@@ -200,6 +207,7 @@ class ReadMenuWorkbench(
 
     fun beginSession() {
         undoConfig = null
+        previewPageIndex = null
         chapterProgress = AppConfig.progressBarBehavior == "page"
         show(Page.MAIN, animate = false)
     }
@@ -207,6 +215,11 @@ class ReadMenuWorkbench(
     fun goBack() {
         if (page == Page.TOUCH && touchEditor?.handleBack() == true) return
         show(if (page in detailPages) parentPage() else Page.MAIN)
+    }
+
+    fun showBookmarks() {
+        show(Page.TOC)
+        library.showBookmarkList()
     }
 
     fun showCurrentChapter() {
@@ -236,12 +249,12 @@ class ReadMenuWorkbench(
         val colors = palette
         val border = when {
             AppConfig.isEInkMode -> colors.text
-            AppConfig.isNightTheme -> colors.line
+            ReadBookConfig.readerNight -> colors.line
             else -> Color.WHITE
         }
         val surface = ColorUtils.withAlpha(colors.surface, ReaderSheetStyle.menuOpacity)
         sheet.background = if (AppConfig.isEInkMode) rounded(surface, 24, border)
-        else if (expanded && !AppConfig.isNightTheme) {
+        else if (expanded && !ReadBookConfig.readerNight) {
             GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(
                 ColorUtils.withAlpha(0xfffffdfc.toInt(), ReaderSheetStyle.menuOpacity), surface
             )).apply {
@@ -455,7 +468,7 @@ class ReadMenuWorkbench(
         }
         val stroke = if (AppConfig.isEInkMode) colors.text else Color.TRANSPARENT
         navigation.segmentSelection.bind(navigation, selected, rounded(surface, 32, border),
-            rounded(context.getColor(R.color.reader_soft_action), 26, stroke), colors.accentText, colors.text) { slot, tint ->
+            rounded(colors.selected, 26, stroke), colors.accentText, colors.text) { slot, tint ->
             val tab = (slot as FrameLayout).getChildAt(0) as LinearLayout
             (tab.getChildAt(0) as ImageView).setColorFilter(tint)
             (tab.getChildAt(1) as TextView).setTextColor(tint)
@@ -473,10 +486,11 @@ class ReadMenuWorkbench(
         val values = resources.getStringArray(R.array.theme_mode_v)
         choose(context.getString(R.string.settings_app_theme), labels.toList()) { index ->
             val next = values[index]
+            ReadBookConfig.setReaderNightOverride(null)
             if (AppConfig.themeMode != next) {
                 context.putPrefString(PreferKey.themeMode, next)
                 ThemeConfig.applyDayNight(context)
-            }
+            } else changed(true)
         }
     }
 
@@ -550,7 +564,8 @@ class ReadMenuWorkbench(
     }
 
     private data class ProgressState(
-        val chapter: Int, val chapters: Int, val page: Int, val pages: Int, val inChapter: Boolean
+        val chapter: Int, val chapters: Int, val page: Int, val pages: Int, val inChapter: Boolean,
+        val map: io.wanjuan.app.model.ChapterProgressIndex = ReadBook.progressIndex
     )
 
     private fun progressSlider(
@@ -559,7 +574,7 @@ class ReadMenuWorkbench(
         val extent = 10000
         var rendered: ProgressState? = null
         fun showPercent(value: Int) {
-            val scope = if (chapterProgress) "本章" else "全书"
+            val scope = if (chapterProgress) "本章" else if (ReadBook.progressIndex.estimated) "全书约" else "全书"
             val percent = if (value % 100 == 0) (value / 100).toString()
                 else String.format(Locale.ROOT, "%.1f", value / 100f)
             number.text = "$scope $percent%"
@@ -567,23 +582,21 @@ class ReadMenuWorkbench(
         val slider = readerSlider("阅读进度", 0, 0, extent, preview = { value ->
             rendered = null
             showPercent(value)
-            val total = ReadBook.chapterSize.coerceAtLeast(1)
-            val index = (value / extent.toFloat() * total).toInt().coerceIn(0, total - 1)
-            if (!chapterProgress) chapterLabel?.text = context.getString(R.string.reader_chapter_number, index + 1)
+            if (!chapterProgress) {
+                val index = ReadBook.progressIndex.locate(value.toDouble() / extent).chapter
+                chapterLabel?.text = context.getString(R.string.reader_chapter_number, index + 1)
+            } else {
+                val pages = ReadBook.curTextChapter?.pageSize ?: 0
+                val title = ReadBook.curTextChapter?.title.orEmpty().replace("　", " · ")
+                if (pages > 0) chapterLabel?.text = "$title   ${1 + (value.toFloat() * (pages - 1) / extent).roundToInt()}/$pages"
+            }
         }, commitOnly = true) { value ->
             val target = value / extent.toFloat()
             if (chapterProgress) {
                 val pages = ReadBook.curTextChapter?.pageSize?.coerceAtLeast(1) ?: 1
                 ReadBook.skipToPage((target * (pages - 1)).roundToInt())
             } else {
-                val total = ReadBook.chapterSize.coerceAtLeast(1)
-                val position = target * total
-                val chapter = position.toInt().coerceIn(0, total - 1)
-                ReadBook.openChapter(chapter) {
-                    val count = ReadBook.curTextChapter?.pageSize?.coerceAtLeast(1) ?: 1
-                    ReadBook.skipToPage(((position - chapter) * count).toInt().coerceIn(0, count - 1))
-                    post { refreshProgress() }
-                }
+                ReadBook.seekBook(value.toDouble() / extent)
             }
             post { refreshProgress() }
         }
@@ -593,15 +606,13 @@ class ReadMenuWorkbench(
         }
         updateProgressControls = update@{
             val state = ProgressState(ReadBook.durChapterIndex, ReadBook.chapterSize,
-                ReadBook.durPageIndex, ReadBook.curTextChapter?.pageSize ?: 0, chapterProgress)
+                previewPageIndex ?: ReadBook.durPageIndex, ReadBook.curTextChapter?.pageSize ?: 0, chapterProgress)
             if (state == rendered) return@update
             rendered = state
             val ratio = if (state.inChapter) {
                 state.page.toFloat() / (state.pages - 1).coerceAtLeast(1)
             } else {
-                val withinChapter = if (state.chapter == state.chapters - 1 && state.page == state.pages - 1) 1f
-                    else state.page.toFloat() / state.pages.coerceAtLeast(1)
-                (state.chapter + withinChapter) / state.chapters.coerceAtLeast(1)
+                ReadBook.progressRatio(state.chapter, state.pages, state.page).toFloat()
             }
             slider.progress = (ratio * extent).roundToInt().coerceIn(0, extent)
             showPercent(slider.progress)
@@ -852,7 +863,11 @@ class ReadMenuWorkbench(
             val bundled = io.wanjuan.app.help.DefaultData.readConfigs.first()
             val preset = defaults.copy(bgType = bundled.curBgType(), bgValue = bundled.curBgStr(),
                 textColor = bundled.curTextColor(), pageAnim = bundled.curPageAnim())
-            ReadMenuThemeSuite.fromPreset("默认", preset).applySection(section)
+            ReadMenuThemeSuite.fromPreset("默认", preset).copy(
+                textAccent = bundled.curTextAccentColor(),
+                scrollWithPaper = bundled.curReadScrollFollowBackground(),
+                darkStatusIcons = bundled.curStatusIconDark()
+            ).applySection(section)
             changed(true)
         }
     }

@@ -207,30 +207,22 @@ class PageView(context: Context) : FrameLayout(context) {
      * 更新阅读信息
      */
     private fun upTipStyle(textPage: TextPage? = currentTextPage) = binding.run {
-        val isEpub = ReadBook.book?.isEpub == true
         tvHeaderLeft.tag = null
         tvHeaderMiddle.tag = null
         tvHeaderRight.tag = null
         tvFooterLeft.tag = null
         tvFooterMiddle.tag = null
         tvFooterRight.tag = null
-        llHeader.isGone = if (isEpub) {
-            true
-        } else {
-            when (ReadTipConfig.headerMode) {
-                1 -> false
-                2 -> true
-                else -> !ReadBookConfig.hideStatusBar
-            }
+        // ContentTextView owns the remaining viewport, including native EPUB layout.
+        llHeader.isGone = when (ReadTipConfig.headerMode) {
+            1 -> false
+            2 -> true
+            else -> !ReadBookConfig.hideStatusBar
         }
-        llFooter.isGone = if (isEpub) {
-            true
-        } else {
-            when (ReadTipConfig.footerMode) {
-                1 -> true
-                2 -> !ReadBookConfig.hideStatusBar
-                else -> false
-            }
+        llFooter.isGone = when (ReadTipConfig.footerMode) {
+            1 -> true
+            2 -> !ReadBookConfig.hideStatusBar
+            else -> false
         }
         ReadTipConfig.apply {
             tvHeaderLeft.isGone = tipHeaderLeft == none
@@ -414,6 +406,16 @@ class PageView(context: Context) : FrameLayout(context) {
             resetPageOffset()
         }
         binding.contentTextView.setContent(textPage, resetPageOffset)
+    }
+
+    internal fun capturePreviewRestore(): () -> Unit {
+        val original = textPage
+        val offset = binding.contentTextView.pageOffset
+        return {
+            setContent(original, resetPageOffset = false)
+            binding.contentTextView.setPageOffset(offset)
+            setContentDescription(original.text)
+        }
     }
 
     fun previewChapterProgress(textPage: TextPage, pageOffset: Int) {

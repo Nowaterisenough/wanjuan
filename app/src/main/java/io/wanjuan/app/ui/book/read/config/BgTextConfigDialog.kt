@@ -198,7 +198,7 @@ class BgTextConfigDialog : BaseDialogFragment(R.layout.dialog_read_bg_text) {
                         isInitializing = false
                         return
                     }
-                    ReadBookConfig.durConfig.underlineMode = position
+                    ReadBookConfig.underlineMode = position
                     postEvent(EventBus.UP_CONFIG, arrayListOf(6, 9, 11))
                 }
                 override fun onNothingSelected(parent: AdapterView<*>) { }
@@ -228,7 +228,7 @@ class BgTextConfigDialog : BaseDialogFragment(R.layout.dialog_read_bg_text) {
         binding.tvName.text = name.ifBlank { "文字" }
         binding.swDarkStatusIcon.isChecked = curStatusIconDark()
         binding.swScrollFollowBg.isChecked = curReadScrollFollowBackground()
-        binding.spUnderline.setSelectionSafely(underlineMode)
+        binding.spUnderline.setSelectionSafely(ReadBookConfig.underlineMode)
         binding.sbBgAlpha.progress = bgAlpha
         binding.dsbTextShadow.progress = ReadBookConfig.paperInkStrength
     }

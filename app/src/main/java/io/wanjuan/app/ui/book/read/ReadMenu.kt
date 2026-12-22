@@ -207,6 +207,8 @@ class ReadMenu @JvmOverloads constructor(
         super.onDetachedFromWindow()
     }
 
+    fun showBookmarks() = workbench.showBookmarks()
+
     fun showCurrentChapterList() {
         if (!isVisible) runMenuIn()
         workbench.showCurrentChapter()
@@ -220,6 +222,8 @@ class ReadMenu @JvmOverloads constructor(
     fun updateAloudTimer(minutes: Int) {
         workbench.updateAloudTimer(minutes)
     }
+
+    fun previewPage(index: Int?) = workbench.previewPage(index)
 
     fun refreshProgress() {
         if (isVisible) workbench.refreshProgress()
@@ -508,7 +512,7 @@ class ReadMenu @JvmOverloads constructor(
             titleBarGlassView.gone()
             titleBarShellOverlay.gone()
             titleBarShell.setBackgroundColor(Color.TRANSPARENT)
-            GlassStyle.toolbarButtons(titleBar.toolbar)
+            GlassStyle.toolbarButtons(titleBar.toolbar, tint = ReaderSheetStyle.textReader(context).surface)
             return@run
         }
         if (AppConfig.isEInkMode || !immersiveMenu) {

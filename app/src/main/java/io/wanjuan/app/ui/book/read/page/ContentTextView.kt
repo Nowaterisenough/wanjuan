@@ -70,7 +70,8 @@ class ContentTextView(context: Context, attrs: AttributeSet?) : View(context, at
     //滚动参数
     private val pageFactory get() = callBack.pageFactory
     private val pageDelegate get() = callBack.pageDelegate
-    private var pageOffset = 0
+    internal var pageOffset = 0
+        private set
     internal var menuPage: MenuPageLayout? = null
     private var chapterProgressPreview = false
     private var backgroundScrollOffset = 0
@@ -140,7 +141,13 @@ class ContentTextView(context: Context, attrs: AttributeSet?) : View(context, at
         }
         drawScrollFollowBackground(canvas)
         drawPaperEffect(canvas)
-        if (menuPage?.draw(canvas, textPage, pageOffset) == true) return
+        menuPage?.let { layout ->
+            if (layout.draw(canvas, textPage, pageOffset)) return
+            if (!textPage.isMsgPage) {
+                layout.drawFixedPage(canvas, width, height) { drawPage(canvas) }
+                return
+            }
+        }
         check(!visibleRect.isEmpty) { "visibleRect 为空" }
         if (!textPage.hasEpubBackground()) {
             canvas.clipRect(visibleRect)

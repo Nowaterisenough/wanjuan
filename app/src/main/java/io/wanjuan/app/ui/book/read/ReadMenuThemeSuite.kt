@@ -67,8 +67,33 @@ data class ReadMenuThemeSuite(
     val includeTypography: Boolean? = null,
     val includeBackground: Boolean? = null,
     val includeTurning: Boolean? = null,
-    val fullJustify: Boolean? = null
+    val fullJustify: Boolean? = null,
+    // Null means an older theme did not record these options. Leave the current values intact.
+    val pageInfo: PageInfo? = null,
+    val underlineMode: Int? = null,
+    val textAccent: Int? = null,
+    val scrollWithPaper: Boolean? = null,
+    val darkStatusIcons: Boolean? = null,
+    val lineHeightPercent: Int? = null
 ) {
+
+    @Keep
+    data class PageInfo(
+        val headerLeft: Int, val headerMiddle: Int, val headerRight: Int,
+        val footerLeft: Int, val footerMiddle: Int, val footerRight: Int,
+        val color: Int, val dividerColor: Int
+    ) {
+        fun apply() = with(ReadTipConfig) {
+            tipHeaderLeft = headerLeft
+            tipHeaderMiddle = headerMiddle
+            tipHeaderRight = headerRight
+            tipFooterLeft = footerLeft
+            tipFooterMiddle = footerMiddle
+            tipFooterRight = footerRight
+            tipColor = color
+            tipDividerColor = dividerColor
+        }
+    }
 
     // Themes saved before paragraph indentation was configurable used two full-width spaces.
     private val resolvedParagraphIndent: String get() = paragraphIndent ?: "　　"
@@ -79,19 +104,24 @@ data class ReadMenuThemeSuite(
 
     fun matches(other: ReadMenuThemeSuite): Boolean {
         return (includeBackground == false || (textColor == other.textColor &&
+                (textAccent == null || textAccent == other.textAccent) &&
+                (scrollWithPaper == null || scrollWithPaper == other.scrollWithPaper) &&
+                (darkStatusIcons == null || darkStatusIcons == other.darkStatusIcons) &&
                 bgType == other.bgType &&
                 bgValue.equals(other.bgValue, ignoreCase = true) &&
                 bgBrightness == other.bgBrightness && bgSaturation == other.bgSaturation &&
                 bgAlpha == other.bgAlpha && paperInkStrength == other.paperInkStrength)) &&
                 (includeTypography == false || (
+                (pageInfo == null || pageInfo == other.pageInfo) &&
+                (underlineMode == null || underlineMode == other.underlineMode) &&
                 (fullJustify == null || fullJustify == other.fullJustify) &&
                 textSize == other.textSize &&
                 textWeight == other.textWeight &&
                 textBold == other.textBold &&
                 textFont.orEmpty() == other.textFont.orEmpty() &&
                 systemTypeface == other.systemTypeface &&
-                abs(letterSpacing - other.letterSpacing) < 0.01f &&
-                lineSpacingExtra == other.lineSpacingExtra &&
+                abs(letterSpacing - other.letterSpacing) < 0.0001f &&
+                (lineHeightPercent ?: lineSpacingExtra * 10) == (other.lineHeightPercent ?: other.lineSpacingExtra * 10) &&
                 paragraphSpacing == other.paragraphSpacing &&
                 resolvedParagraphIndent == other.resolvedParagraphIndent &&
                 paddingTop == other.paddingTop &&
@@ -126,19 +156,25 @@ data class ReadMenuThemeSuite(
         if ((entire || section == AppearanceReset.PAPER) && includeBackground != false) {
             ReadBookConfig.durConfig.setCurBg(bgType, bgValue)
             ReadBookConfig.durConfig.setCurTextColor(textColor)
+            textAccent?.let { ReadBookConfig.durConfig.setCurTextAccentColor(it) }
+            scrollWithPaper?.let { ReadBookConfig.durConfig.setCurReadScrollFollowBackground(it) }
+            darkStatusIcons?.let { ReadBookConfig.durConfig.setCurStatusIconDark(it) }
             ReadBookConfig.bgBrightness = bgBrightness
             ReadBookConfig.bgSaturation = bgSaturation
             ReadBookConfig.bgAlpha = bgAlpha
             ReadBookConfig.paperInkStrength = paperInkStrength
         }
         if ((entire || section == AppearanceReset.TEXT) && includeTypography != false) {
+            val originalTitleSize = ReadBookConfig.textSize + ReadBookConfig.titleSize
             ReadBookConfig.textSize = textSize
+            if (!entire) ReadBookConfig.titleSize = originalTitleSize - textSize
+            underlineMode?.let { ReadBookConfig.underlineMode = it }
             ReadBookConfig.textWeight = textWeight
             ReadBookConfig.textBold = textBold
             ReadBookConfig.textFont = textFont.orEmpty()
             ReadBookConfig.systemTypeface = systemTypeface
             ReadBookConfig.letterSpacing = letterSpacing
-            ReadBookConfig.lineSpacingExtra = lineSpacingExtra
+            ReadBookConfig.lineHeightPercent = lineHeightPercent ?: (lineSpacingExtra * 10)
         }
         if ((entire || section == AppearanceReset.LAYOUT) && includeTypography != false) {
             fullJustify?.let { ReadBookConfig.textFullJustify = it }
@@ -150,8 +186,9 @@ data class ReadMenuThemeSuite(
             ReadBookConfig.paddingRight = paddingRight
             ReadBookConfig.titleTopSpacing = titleTopSpacing
             ReadBookConfig.titleBottomSpacing = titleBottomSpacing
-            ReadBookConfig.titleSize = titleSize
+            ReadBookConfig.titleSize = titleSize + textSize - ReadBookConfig.textSize
             ReadBookConfig.titleMode = titleMode
+            pageInfo?.apply()
             ReadTipConfig.headerMode = headerMode
             ReadBookConfig.headerPaddingTop = headerPaddingTop
             ReadBookConfig.headerPaddingBottom = headerPaddingBottom
@@ -190,6 +227,14 @@ data class ReadMenuThemeSuite(
                 name = name,
                 backgroundColor = backgroundColor,
                 textColor = ReadBookConfig.durConfig.curTextColor(),
+                textAccent = ReadBookConfig.durConfig.curTextAccentColor(),
+                scrollWithPaper = ReadBookConfig.durConfig.curReadScrollFollowBackground(),
+                darkStatusIcons = ReadBookConfig.durConfig.curStatusIconDark(),
+                underlineMode = ReadBookConfig.underlineMode,
+                pageInfo = with(ReadTipConfig) {
+                    PageInfo(tipHeaderLeft, tipHeaderMiddle, tipHeaderRight,
+                        tipFooterLeft, tipFooterMiddle, tipFooterRight, tipColor, tipDividerColor)
+                },
                 bgType = bgType,
                 bgValue = bgValue,
                 fullJustify = ReadBookConfig.textFullJustify,
@@ -200,6 +245,7 @@ data class ReadMenuThemeSuite(
                 systemTypeface = ReadBookConfig.systemTypeface,
                 letterSpacing = ReadBookConfig.letterSpacing,
                 lineSpacingExtra = ReadBookConfig.lineSpacingExtra,
+                lineHeightPercent = ReadBookConfig.lineHeightPercent,
                 paragraphSpacing = ReadBookConfig.paragraphSpacing,
                 paragraphIndent = ReadBookConfig.paragraphIndent,
                 paddingTop = ReadBookConfig.paddingTop,
@@ -239,6 +285,9 @@ data class ReadMenuThemeSuite(
                 bgType = preset.bgType,
                 bgValue = preset.bgValue,
                 fullJustify = true,
+                pageInfo = PageInfo(ReadTipConfig.time, ReadTipConfig.none, ReadTipConfig.battery,
+                    ReadTipConfig.chapterTitle, ReadTipConfig.none, ReadTipConfig.totalProgress, 0, -1),
+                underlineMode = 0,
                 textSize = preset.textSize,
                 textWeight = preset.textWeight,
                 textBold = preset.textBold,
@@ -246,6 +295,7 @@ data class ReadMenuThemeSuite(
                 systemTypeface = preset.systemTypeface,
                 letterSpacing = preset.letterSpacing,
                 lineSpacingExtra = preset.lineSpacingExtra,
+                lineHeightPercent = preset.lineHeightPercent,
                 paragraphSpacing = preset.paragraphSpacing,
                 paragraphIndent = preset.paragraphIndent,
                 paddingTop = preset.paddingTop,
@@ -281,7 +331,6 @@ data class ReadMenuThemeSuite(
 
 object ReadMenuThemeSuiteStore {
     private const val PREF_KEY = "readMenuThemeSuites"
-    private const val MAX_SUITES = 12
 
     fun load(context: Context): List<ReadMenuThemeSuite> {
         val raw = context.getPrefString(PREF_KEY).orEmpty()
@@ -318,7 +367,7 @@ object ReadMenuThemeSuiteStore {
             }
         } else {
             suites + suite
-        }.takeLast(MAX_SUITES)
+        }
         context.putPrefString(PREF_KEY, GSON.toJson(updatedSuites))
     }
 

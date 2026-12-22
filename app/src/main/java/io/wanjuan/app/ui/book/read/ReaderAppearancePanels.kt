@@ -16,8 +16,6 @@ import io.wanjuan.app.model.ReadBook
 import io.wanjuan.app.ui.book.read.ReadMenuWorkbench.Advanced
 import io.wanjuan.app.ui.book.read.ReadMenuWorkbench.Page
 import io.wanjuan.app.ui.book.read.config.ReaderUiStyle as Ui
-import java.util.Locale
-import kotlin.math.roundToInt
 
 internal fun ReadMenuWorkbench.buildAppearanceTab(index: Int, body: LinearLayout) {
     when (index) {
@@ -28,30 +26,30 @@ internal fun ReadMenuWorkbench.buildAppearanceTab(index: Int, body: LinearLayout
                 if (amount < 0) R.drawable.ic_reader_minus else R.drawable.ic_reader_plus,
                 label, palette.text
             ) {
-                ReadBookConfig.textSize = (ReadBookConfig.textSize + amount).coerceIn(5, 70)
+                ReadBookConfig.changeBodySize((ReadBookConfig.textSize + amount).coerceIn(5, 70))
                 changed(true)
             }
             sizeRow.addView(sizeStep("减小字号", -1), LayoutParams(dp(44), dp(44)))
             val value = text(size.toString(), color = palette.accentText)
             sizeRow.addView(readerSlider("字号", size, minOf(size, 12), maxOf(size, 40),
                 preview = { value.text = it.toString() }) {
-                ReadBookConfig.textSize = it
+                ReadBookConfig.changeBodySize(it)
                 changed()
             }, LayoutParams(0, dp(46), 1f))
             value.gravity = Gravity.CENTER
             value.setOnClickListener {
                 numberDialog("字号", ReadBookConfig.textSize, 5, 70) {
-                    ReadBookConfig.textSize = it
+                    ReadBookConfig.changeBodySize(it)
                     changed(true, arrayListOf(2, 5, 6, 9, 11))
                 }
             }
             sizeRow.addView(value, LayoutParams(dp(34), dp(46)))
             sizeRow.addView(sizeStep("增大字号", 1), LayoutParams(dp(44), dp(44)))
             fontOptions(body)
-            val lineSpacings = listOf(16, 18, 22)
+            val lineSpacings = listOf(160, 185, 215)
             segmentedOption(body, "行距", listOf("紧凑", "标准", "宽松"),
-                lineSpacings.indexOf(ReadBookConfig.lineSpacingExtra)) {
-                ReadBookConfig.lineSpacingExtra = lineSpacings[it]
+                lineSpacings.indexOf(ReadBookConfig.lineHeightPercent)) {
+                ReadBookConfig.lineHeightPercent = lineSpacings[it]
                 changed(true)
             }
             option(body, "文字细节", "字重、字距、行距") { showTypographySheet() }
@@ -142,15 +140,8 @@ internal fun ReadMenuWorkbench.buildTypography(body: LinearLayout) {
         ReadBookConfig.textBold = 0
         changed()
     }
-    slider(body, "字间距", (ReadBookConfig.letterSpacing * 10).roundToInt(), 0, 100,
-        { String.format(Locale.ROOT, "%.1f", it / 10f) }) {
-        ReadBookConfig.letterSpacing = it / 10f
-        changed()
-    }
-    slider(body, "行间距", ReadBookConfig.lineSpacingExtra, 0, 100) {
-        ReadBookConfig.lineSpacingExtra = it
-        changed()
-    }
+    spacingControls(body, detailed = true)
+
 }
 
 internal fun ReadMenuWorkbench.buildLayoutDetails(body: LinearLayout) {

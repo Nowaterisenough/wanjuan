@@ -20,7 +20,7 @@ import io.wanjuan.app.utils.getCompatColor
 /** Translucent controls over artwork, with an opaque ink-screen fallback. */
 object GlassStyle {
     fun surface(context: Context, radius: Int = 24, tint: Int = context.getCompatColor(R.color.background_card)): GradientDrawable {
-        val night = AppConfig.isNightTheme
+        val night = ColorUtils.calculateLuminance(tint) < .4
         val ink = AppConfig.isEInkMode
         val shine = ColorUtils.blendARGB(tint, Color.WHITE, if (night) .08f else .25f)
         return GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(
@@ -40,7 +40,7 @@ object GlassStyle {
         pressFeedback(this)
     }
 
-    fun toolbarButtons(toolbar: Toolbar, dark: Boolean = false) {
+    fun toolbarButtons(toolbar: Toolbar, dark: Boolean = false, tint: Int? = null) {
         if (AppConfig.isEInkMode) return
         toolbar.setPaddingRelative(16.dpToPx(), 0, 16.dpToPx(), 0)
         toolbar.setContentInsetsRelative(0, 0)
@@ -57,9 +57,11 @@ object GlassStyle {
                     button.setPadding(0, 0, 0, 0)
                 }
                 button.layoutParams = params
-                button.background = if (dark) surface(toolbar.context, 24, 0xff25363c.toInt()).apply {
-                    alpha = 210
-                } else surface(toolbar.context)
+                button.background = when {
+                    tint != null -> surface(toolbar.context, 24, tint)
+                    dark -> surface(toolbar.context, 24, 0xff25363c.toInt()).apply { alpha = 210 }
+                    else -> surface(toolbar.context)
+                }
                 button.elevation = 2f.dpToPx()
             }
         }

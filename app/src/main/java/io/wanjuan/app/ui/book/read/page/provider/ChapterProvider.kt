@@ -200,7 +200,7 @@ object ChapterProvider {
 //            reviewPaint.textAlign = Paint.Align.CENTER
         }
         //间距
-        lineSpacingExtra = ReadBookConfig.lineSpacingExtra / 10f
+        lineSpacingExtra = ReadBookConfig.lineHeightPercent / 100f
         paragraphSpacing = ReadBookConfig.paragraphSpacing
         titleTopSpacing = ReadBookConfig.titleTopSpacing.dpToPx()
         titleBottomSpacing = ReadBookConfig.titleBottomSpacing.dpToPx()

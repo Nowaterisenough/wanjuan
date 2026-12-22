@@ -12,6 +12,9 @@ import android.os.Build
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.LineHeightSpan
 import io.wanjuan.app.help.config.AppConfig
 import io.wanjuan.app.help.config.ReadBookConfig
 import io.wanjuan.app.ui.book.read.page.entities.TextPage
@@ -29,6 +32,18 @@ internal class MenuPageLayout(private val bounds: Rect, fade: Boolean) {
     private var title: StaticLayout? = null
     private var body: StaticLayout? = null
 
+    // Native EPUB, illustrated pages and spreads retain the book's original composition.
+    fun drawFixedPage(canvas: Canvas, width: Int, height: Int, drawContent: () -> Unit) {
+        if (width <= 0 || height <= 0) return
+        val scale = minOf(bounds.width().toFloat() / width, bounds.height().toFloat() / height, 1f)
+        val saved = canvas.save()
+        canvas.clipRect(bounds)
+        canvas.translate(bounds.exactCenterX() - width * scale / 2, bounds.top.toFloat())
+        canvas.scale(scale, scale)
+        drawContent()
+        canvas.restoreToCount(saved)
+    }
+
     fun draw(canvas: Canvas, current: TextPage, scrollOffset: Int): Boolean {
         if (current.isNativeEpubPage() || current.isMsgPage || current.doublePage || current.lines.isEmpty()) return false
         if (current !== page || offset != scrollOffset) {
@@ -36,12 +51,20 @@ internal class MenuPageLayout(private val bounds: Rect, fade: Boolean) {
             page = current
             offset = scrollOffset
             val heading = StringBuilder()
-            val content = StringBuilder()
+            val content = SpannableStringBuilder()
             for (line in current.lines) {
                 if (line.lineBottom + offset <= 0) continue
                 if (line.isTitle) heading.append(line.text) else {
                     content.append(line.text)
-                    if (line.isParagraphEnd) content.appendLine()
+                    if (line.isParagraphEnd) {
+                        val start = content.length
+                        content.append('\n')
+                        val gap = (ChapterProvider.contentPaint.textSize * ReadBookConfig.paragraphSpacing / 10).toInt()
+                        if (gap > 0) content.setSpan(LineHeightSpan { _, _, _, _, _, metrics ->
+                            metrics.descent += gap
+                            metrics.bottom += gap
+                        }, start, start + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    }
                 }
             }
             title = layout(heading, ChapterProvider.titlePaint, 1f, heading = true)
@@ -52,8 +75,11 @@ internal class MenuPageLayout(private val bounds: Rect, fade: Boolean) {
         canvas.clipRect(bounds)
         canvas.translate(bounds.left.toFloat(), bounds.top.toFloat())
         val titleHeight = title?.let {
+            val space = ReadBookConfig.titleTopSpacing.dpToPx()
+            canvas.translate(0f, space.toFloat())
             it.draw(canvas)
-            it.height + (ReadBookConfig.titleBottomSpacing + 10).dpToPx()
+            canvas.translate(0f, -space.toFloat())
+            space + it.height + (ReadBookConfig.titleBottomSpacing + 5).dpToPx()
         } ?: 0
         body?.let {
             val space = bounds.height() - titleHeight

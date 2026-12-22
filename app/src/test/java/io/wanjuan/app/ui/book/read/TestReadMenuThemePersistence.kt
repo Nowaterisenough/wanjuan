@@ -9,6 +9,18 @@ class TestReadMenuThemePersistence {
     private fun theme() = ReadMenuThemeSuite.fromPreset("测试主题", ReadMenuThemePreset.defaultPresets().single())
 
     @Test
+    fun pageContentAndColorsSurviveRoundTripAndLegacyThemesRemainReadable() {
+        val controls = ReadMenuThemeSuite.PageInfo(1, 3, 4, 0, 6, 8, 0x123456, -1)
+        val full = theme().copy(pageInfo = controls, underlineMode = 2, textAccent = 0x112233)
+        val restored = ReadMenuThemeSuiteStore.decode(GSON.toJson(listOf(full))).single()
+        assertEquals(full, restored)
+        assertFalse(restored.matches(full.copy(underlineMode = 1)))
+        assertFalse(restored.matches(full.copy(pageInfo = controls.copy(headerMiddle = 0))))
+        val legacy = full.copy(pageInfo = null, underlineMode = null, textAccent = null)
+        assertTrue(legacy.matches(full))
+    }
+
+    @Test
     fun serializedThemeRetainsTheDefaultFontAndIndependentWeight() {
         val original = theme().copy(textFont = "/fonts/imported.ttf", textWeight = 75)
         val json = GSON.toJson(listOf(original))

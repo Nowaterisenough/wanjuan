@@ -52,6 +52,18 @@
         android:layout_height="match_parent"
         android:visibility="gone" />
 
+    <TextView
+        android:id="@+id/chapter_drag_hint"
+        android:layout_width="wrap_content"
+        android:layout_height="36dp"
+        android:layout_gravity="top|end"
+        android:layout_marginEnd="68dp"
+        android:gravity="center"
+        android:paddingHorizontal="14dp"
+        android:textColor="#FFFFFF"
+        android:textSize="14sp"
+        android:visibility="invisible" />
+
     <LinearLayout
         android:id="@+id/chapter_progress_minimap_panel"
         android:layout_width="@dimen/reader_minimap_width"

@@ -27,6 +27,7 @@
     "textSize": 20,
     "letterSpacing": 0.035,
     "lineSpacingExtra": 18,
+    "lineHeightPercent": 185,
     "paragraphSpacing": 3,
     "paperEffect": false,
     "paperInkStrength": 0,

@@ -78,7 +78,7 @@ class ReadMarginPreviewView @JvmOverloads constructor(
                 bar(left, end + .9f, right - left, 1.5f, guide)
             }
             Mode.Title -> if (titleMode != 2) {
-                val size = (4f + titleSize * .18f).coerceIn(3f, 12f)
+                val size = (4f + (titleSize + ReadBookConfig.textSize - 20) * .18f).coerceIn(3f, 12f)
                 val length = (31f + titleSize * .78f).coerceIn(18f, right - left)
                 y += margins[0] * .16f
                 bar(if (titleMode == 0) left else (84f - length) / 2, y, length, size, accent)
@@ -104,7 +104,7 @@ class ReadMarginPreviewView @JvmOverloads constructor(
         val x = if (body) left else 9f
         val length = if (body) right - left else 66f
         val paragraphIndent = (ReadBookConfig.paragraphIndentSize * 3f).coerceAtMost(length * .45f)
-        val leading = (ReadBookConfig.lineSpacingExtra * .4f).coerceIn(4f, 14f)
+        val leading = (ReadBookConfig.lineHeightPercent * .04f).coerceIn(4f, 14f)
         val spacing = (ReadBookConfig.paragraphSpacing * .5f).coerceAtMost(16f)
         val justify = ReadBookConfig.textFullJustify
         var line = 0
