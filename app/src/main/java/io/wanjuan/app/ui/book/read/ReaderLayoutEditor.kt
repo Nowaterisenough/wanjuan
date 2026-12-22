@@ -115,7 +115,7 @@ internal class ReaderLayoutEditor(
         if (!root.isVisible) return@run
         val colors = palette
         val title = mode == Mode.Title
-        val radius = Ui.dp(context, 16).toFloat()
+        val radius = Ui.dp(context, 26).toFloat()
         handle.background = Ui.rounded(context, colors.stroke, 2)
         tvLayoutMarginAdjustTitle.setText(when (mode) {
             Mode.Body -> R.string.reader_body_margins
@@ -167,7 +167,7 @@ internal class ReaderLayoutEditor(
         rightSpacing.root.isVisible = !title
         titleSize.root.isVisible = title
         if (title) {
-            bindSlider(titleSize, R.string.text_size, ReadBookConfig::titleSize, 20)
+            bindSlider(titleSize, R.string.text_size, ReadBookConfig::titleSize, 38, ReadBookConfig.textSize, 18)
         } else {
             val (left, right) = when (mode) {
                 Mode.Header -> ReadBookConfig::headerPaddingLeft to ReadBookConfig::headerPaddingRight
@@ -179,13 +179,14 @@ internal class ReaderLayoutEditor(
         }
         preview()
         layoutMarginAdjustContent.background = Ui.rounded(context,
-            ColorUtils.withAlpha(colors.surface, ReaderSheetStyle.menuOpacity), 16,
+            ColorUtils.withAlpha(colors.surface, ReaderSheetStyle.menuOpacity), 26,
             if (AppConfig.isEInkMode) colors.textColor else colors.stroke)
         configureGlass(background, radius)
     }
 
     private fun bindSlider(
-        row: ViewReaderMarginSliderBinding, title: Int, setting: KMutableProperty0<Int>, limit: Int = 100
+        row: ViewReaderMarginSliderBinding, title: Int, setting: KMutableProperty0<Int>, limit: Int = 100,
+        offset: Int = 0, minimum: Int = 0
     ) = with(row) {
         val name = context.getString(title)
         label.text = name
@@ -193,17 +194,20 @@ internal class ReaderLayoutEditor(
         value.setTextColor(palette.accentTextColor)
         slider.setOnSeekBarChangeListener(null)
         slider.contentDescription = name
-        slider.max = limit
+        val current = (setting.get() + offset).coerceAtLeast(minOf(minimum, 1))
+        val min = minOf(current, minimum).coerceAtLeast(0)
+        val max = maxOf(current, limit)
+        slider.max = max - min
         slider.keyProgressIncrement = 1
-        slider.progress = setting.get().coerceIn(0, limit)
+        slider.progress = current - min
         Ui.styleSlider(slider)
         fun display(n: Int) {
             value.text = n.toString()
             value.contentDescription = context.getString(R.string.reader_edit_value, name, n)
         }
         fun commit(n: Int) {
-            if (setting.get() == n) return
-            setting.set(n)
+            if (setting.get() == n - offset) return
+            setting.set(n - offset)
             display(n)
             preview()
             ReadBookConfig.save()
@@ -214,26 +218,22 @@ internal class ReaderLayoutEditor(
             }
             postEvent(EventBus.UP_CONFIG, flags)
         }
-        display(slider.progress)
+        display(current)
         slider.setOnSeekBarChangeListener(object : SeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                if (fromUser) commit(progress)
+                if (fromUser) commit(progress + min)
             }
             override fun onStopTrackingTouch(seekBar: SeekBar) = Unit
         })
         value.setOnClickListener {
             NumberPickerDialog(context, styleDialog = Ui::styleDialog)
-                .setTitle(name).setMinValue(0).setMaxValue(limit).setValue(slider.progress)
-                .show { slider.progress = it; commit(it) }
+                .setTitle(name).setMinValue(min).setMaxValue(max).setValue(slider.progress + min)
+                .show { slider.progress = it - min; commit(it) }
         }
     }
 
-    private fun preview() = with(binding) {
-        val title = mode == Mode.Title
-        layoutMarginAdjustPreview.update(mode, topSpacing.slider.progress, bottomSpacing.slider.progress,
-            if (title) 0 else leftSpacing.slider.progress, if (title) 0 else rightSpacing.slider.progress,
-            ReadBookConfig.titleSize, ReadBookConfig.titleMode, isTip && divider.get(),
-            if (isTip) activeSlots.map { it.get() != ReadTipConfig.none } else emptyList())
+    private fun preview() {
+        binding.layoutMarginAdjustPreview.showSettings(mode)
     }
 
     private fun renderTipControls(): Unit = with(binding) {

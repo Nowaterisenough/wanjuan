@@ -44,7 +44,7 @@ internal class MenuPageLayout(private val bounds: Rect, fade: Boolean) {
                     if (line.isParagraphEnd) content.appendLine()
                 }
             }
-            title = layout(heading, ChapterProvider.titlePaint, 1f)
+            title = layout(heading, ChapterProvider.titlePaint, 1f, heading = true)
             body = layout(content.trimEnd(), ChapterProvider.contentPaint, ChapterProvider.lineSpacingExtra)
         }
         if (title == null && body == null) return false
@@ -76,7 +76,7 @@ internal class MenuPageLayout(private val bounds: Rect, fade: Boolean) {
         return true
     }
 
-    private fun layout(text: CharSequence, paint: TextPaint, spacing: Float): StaticLayout? {
+    private fun layout(text: CharSequence, paint: TextPaint, spacing: Float, heading: Boolean = false): StaticLayout? {
         if (text.isBlank()) return null
         val lineHeight = paint.textSize * spacing.coerceAtLeast(1f)
         return StaticLayout.Builder.obtain(text, 0, text.length, paint, bounds.width())
@@ -84,7 +84,10 @@ internal class MenuPageLayout(private val bounds: Rect, fade: Boolean) {
             .setLineSpacing((lineHeight - paint.fontSpacing).coerceAtLeast(0f), 1f)
             .setBreakStrategy(Layout.BREAK_STRATEGY_SIMPLE)
             .apply {
-                if (Build.VERSION.SDK_INT >= 26 && ReadBookConfig.textFullJustify) setJustificationMode(Layout.JUSTIFICATION_MODE_INTER_WORD)
+                if (heading && ReadBookConfig.isMiddleTitle) setAlignment(Layout.Alignment.ALIGN_CENTER)
+                if (!heading && Build.VERSION.SDK_INT >= 26 && ReadBookConfig.textFullJustify) {
+                    setJustificationMode(Layout.JUSTIFICATION_MODE_INTER_WORD)
+                }
             }
             .build()
     }
