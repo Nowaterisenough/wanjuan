@@ -49,8 +49,22 @@ internal fun ReadMenuWorkbench.buildAppearanceTab(index: Int, body: LinearLayout
             sizeRow.addView(value)
             sizeRow.addView(sizeStep("增大字号", 1), LayoutParams(dp(44), dp(44)))
             body.addView(sizeRow)
-            actionRow(body, context.getString(R.string.text_font), currentFontName()) { show(Page.FONTS) }
-            val lineSpacings = listOf(8, 13, 18)
+            val fonts = listOf("宋体", "黑体", "等宽", "更多")
+            val systemFonts = listOf(1, 0, 2)
+            val selected = if (ReadBookConfig.textFont.isBlank()) systemFonts.indexOf(ReadBookConfig.systemTypeface) else 3
+            val fontLine = row()
+            fontLine.addView(text(context.getString(R.string.text_font)), LayoutParams(0, dp(48), 1f))
+            val options = row()
+            Ui.segments(options, fonts, selected) { index ->
+                if (index == 3) show(Page.FONTS) else {
+                    ReadBookConfig.textFont = ""
+                    ReadBookConfig.systemTypeface = systemFonts[index]
+                    changed(true)
+                }
+            }
+            fontLine.addView(options, LayoutParams(0, -2, 3f))
+            body.addView(fontLine)
+            val lineSpacings = listOf(10, 18, 24)
             choiceRow(body, context.getString(R.string.line_size), listOf("紧凑", "标准", "宽松"),
                 lineSpacings.indexOf(ReadBookConfig.lineSpacingExtra)) {
                 ReadBookConfig.lineSpacingExtra = lineSpacings[it]
@@ -79,9 +93,9 @@ internal fun ReadMenuWorkbench.buildAppearanceTab(index: Int, body: LinearLayout
         }
         2 -> {
             val presets = listOf(
-                Triple("素白", "#F8FAF8", "#303934"), Triple("暖纸", "#F1EBDD", "#464B44"),
+                Triple("素白", "#F8FAF8", "#303934"), Triple("暖纸", "#F8F4E9", "#2A302C"),
                 Triple("青庭", "#E7EDE5", "#47584A"), Triple("雾蓝", "#DCE5E8", "#243442"),
-                Triple("静夜", "#1E2528", "#BEC5C4")
+                Triple("静夜", "#1E2524", "#CACDC1")
             )
             val options = row()
             presets.forEach { (label, paper, ink) ->
@@ -175,12 +189,11 @@ private fun ReadMenuWorkbench.selectReaderFont(path: String) {
 }
 
 internal fun ReadMenuWorkbench.buildFonts(body: LinearLayout) {
-    actionRow(body, "系统字体选项", "默认 / 衬线 / 等宽") {
+    actionRow(body, "系统字体选项", currentFontName()) {
         choose("系统字体", listOf("系统默认", "系统衬线", "系统等宽")) {
             ReadBookConfig.textFont = ""; ReadBookConfig.systemTypeface = it; changed(true)
         }
     }
-    body.addView(text("支持 TTF / OTF · 导入后点选使用", Ui.TEXT_CAPTION, palette.secondary), LayoutParams(-1, dp(27)))
     fun addFont(name: String, detail: String, path: String) {
         val selected = ReadBookConfig.textFont == path && (path.isNotBlank() || ReadBookConfig.systemTypeface == 0)
         val line = row().apply {

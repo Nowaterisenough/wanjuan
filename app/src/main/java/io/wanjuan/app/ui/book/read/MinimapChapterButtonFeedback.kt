@@ -1,6 +1,7 @@
 package io.wanjuan.app.ui.book.read
 
 import android.content.res.ColorStateList
+import android.graphics.Color
 import android.graphics.drawable.StateListDrawable
 import android.view.ViewGroup
 import android.widget.TextView
@@ -14,7 +15,9 @@ fun ViewGroup.applyMinimapChapterNavigationStyle(label: TextView, textReader: Bo
     val pressed = intArrayOf(android.R.attr.state_pressed)
     val focused = intArrayOf(android.R.attr.state_focused)
     val normal = intArrayOf()
-    fun normalSurface() = ProgressMinimapStyle.surfaceDrawable(colors.surface, colors.stroke)
+    fun normalSurface() = if (textReader) {
+        ProgressMinimapStyle.surfaceDrawable(Color.TRANSPARENT, Color.TRANSPARENT)
+    } else ProgressMinimapStyle.surfaceDrawable(colors.surface, colors.stroke)
     fun selectedSurface(pressed: Boolean = false) = ProgressMinimapStyle.surfaceDrawable(
         if (pressed) ColorUtils.darkenColor(colors.panelStrong) else colors.panelStrong, colors.accentColor
     )
@@ -24,13 +27,17 @@ fun ViewGroup.applyMinimapChapterNavigationStyle(label: TextView, textReader: Bo
         addState(disabled, normalSurface())
         addState(pressed, selectedSurface(pressed = true))
         addState(focused, selectedSurface())
-        addState(normal, if (current) selectedSurface() else normalSurface())
+        addState(normal, if (current && !textReader) selectedSurface() else normalSurface())
     }
     elevation = 0f
     label.isDuplicateParentStateEnabled = true
     label.setTextColor(ColorStateList(
         arrayOf(disabled, pressed, focused, normal),
         intArrayOf(colors.secondaryTextColor, colors.selectedTextColor, colors.selectedTextColor,
-            if (current) colors.selectedTextColor else colors.textColor)
+            when {
+                current && textReader -> colors.accentTextColor
+                current -> colors.selectedTextColor
+                else -> colors.textColor
+            })
     ))
 }

@@ -26,7 +26,7 @@ class ProgressMinimapStyle(private val context: Context, private val textReader:
 
     var palette = colors()
         private set
-    val horizontalInset = .5f.dpToPx()
+    val horizontalInset = if (textReader) 3f.dpToPx() else 4f.dpToPx()
     fun thumbHeight(trackHeight: Float, pageCount: Int): Float {
         if (pageCount <= 0 || trackHeight <= 0f) return trackHeight.coerceAtLeast(0f)
         return (trackHeight / pageCount)
@@ -58,5 +58,12 @@ class ProgressMinimapStyle(private val context: Context, private val textReader:
         val radius = (if (textReader) 6f else 4f).dpToPx()
         canvas.drawRoundRect(bounds, radius, radius, fill)
         canvas.drawRoundRect(bounds, radius, radius, outline)
+        val half = minOf(bounds.width() / 4, 10f.dpToPx())
+        val y = if (textReader) bounds.centerY() else bounds.bottom - 7f.dpToPx()
+        if (bounds.height() > 18f.dpToPx()) {
+            fill.color = if (textReader) accent else android.graphics.Color.WHITE
+            canvas.drawRoundRect(bounds.centerX() - half, y - 1.5f.dpToPx(),
+                bounds.centerX() + half, y + 1.5f.dpToPx(), 2f.dpToPx(), 2f.dpToPx(), fill)
+        }
     }
 }

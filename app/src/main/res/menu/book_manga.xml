@@ -8,7 +8,7 @@
         android:id="@+id/menu_read_ai"
         android:icon="@drawable/ic_bottom_ai_assistant"
         android:title="@string/ai_read_actions"
-        app:showAsAction="ifRoom" />
+        app:showAsAction="never" />
 
     <group android:id="@+id/menu_group_on_line">
         <item
@@ -16,25 +16,25 @@
             android:icon="@drawable/ic_lucide_link_2"
             android:title="@string/login"
             android:visible="false"
-            app:showAsAction="always" />
+            app:showAsAction="never" />
 
         <item
             android:id="@+id/menu_change_source"
             android:icon="@drawable/ic_lucide_shuffle"
             android:title="@string/change_origin"
-            app:showAsAction="always" />
+            app:showAsAction="never" />
 
         <item
             android:id="@+id/menu_refresh"
             android:icon="@drawable/ic_lucide_refresh_cw"
             android:title="@string/refresh"
-            app:showAsAction="always" />
+            app:showAsAction="never" />
 
         <item
             android:id="@+id/menu_catalog"
             android:icon="@drawable/ic_lucide_list"
             android:title="@string/chapter_list"
-            app:showAsAction="always" />
+            app:showAsAction="never" />
 
     </group>
 

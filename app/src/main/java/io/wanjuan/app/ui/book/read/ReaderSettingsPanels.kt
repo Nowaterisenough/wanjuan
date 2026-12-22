@@ -56,7 +56,7 @@ private fun ReadMenuWorkbench.settingsActions(body: LinearLayout, menu: Menu): M
     }
     // The book, source and sync state determine which menu items are available.
     return visible.filterNot {
-        it.itemId in shortcuts || it.itemId == R.id.menu_read_search || it.itemId == R.id.menu_read_ai
+        it.itemId in shortcuts || it.itemId == R.id.menu_read_search
     }.groupBy { item ->
         when (item.itemId) {
             R.id.menu_get_progress, R.id.menu_cover_progress -> R.string.reader_settings_sync

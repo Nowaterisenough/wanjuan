@@ -526,6 +526,22 @@ class PageView(context: Context) : FrameLayout(context) {
         return binding.contentTextView.selectText(x - imgBgPaddingStart, y - headerHeight, select)
     }
 
+    internal fun fitMenu(top: Int, bottom: Int, rail: Int) = binding.run {
+        val enabled = bottom > top && !isScroll
+        llHeader.alpha = if (enabled) 0f else 1f
+        llFooter.alpha = llHeader.alpha
+        val rect = android.graphics.Rect(
+            ChapterProvider.paddingLeft,
+            (top - contentTextView.top).coerceAtLeast(0),
+            contentTextView.width - maxOf(ChapterProvider.paddingRight, rail),
+            (bottom - contentTextView.top).coerceAtMost(contentTextView.height)
+        )
+        contentTextView.menuPage = if (enabled && rect.width() > 80.dpToPx() && rect.height() > 60.dpToPx()) {
+            MenuPageLayout(rect)
+        } else null
+        contentTextView.invalidate()
+    }
+
     fun getCurVisiblePage(): TextPage {
         return binding.contentTextView.getCurVisiblePage()
     }

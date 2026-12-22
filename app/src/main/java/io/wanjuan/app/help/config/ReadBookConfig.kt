@@ -168,7 +168,7 @@ object ReadBookConfig {
         val useBundledDefault = configs?.size != 1
         (configs?.takeIf { it.size == 1 } ?: defaultConfigs).let {
             configList.clear()
-            configList.addAll(it)
+            configList.addAll(it.map(::upgradeOriginalPaper))
             configList.forEach(::normalizeDefaultTipSlots)
         }
         if (configList.size == 1) {
@@ -178,6 +178,25 @@ object ReadBookConfig {
                 appCtx.putPrefBoolean(PreferKey.shareLayout, false)
             }
         }
+    }
+
+    /** Upgrade only an untouched copy of the former bundled preset, including its normalized tip slots. */
+    private fun upgradeOriginalPaper(saved: Config): Config {
+        if (saved.bgType != 1 || saved.bgStr != "羊皮纸4.jpg") return saved
+        val current = DefaultData.readConfigs.singleOrNull()?.copy() ?: return saved
+        val old = current.copy(
+            bgStr = "羊皮纸4.jpg", bgStrNight = "羊皮纸4.jpg", bgStrEInk = "羊皮纸4.jpg",
+            bgType = 1, bgTypeNight = 1, bgTypeEInk = 1,
+            bgAlpha = 90, bgBrightness = 45, bgSaturation = 45,
+            darkStatusIconNight = true, textColor = "#3E3D3B", textColorNight = "#3E3D3B",
+            textAccentColor = "#E53935", textAccentColorNight = "#FE4D55",
+            textSize = 17, letterSpacing = 0f, lineSpacingExtra = 13, paragraphSpacing = 8,
+            titleSize = 15, titleBottomSpacing = 0, paddingTop = 10, paddingBottom = 5,
+            paddingLeft = 20, paddingRight = 20
+        )
+        normalizeDefaultTipSlots(old)
+        normalizeDefaultTipSlots(saved)
+        return if (old == saved) current else saved
     }
 
     private fun normalizeDefaultTipSlots(config: Config) {
@@ -207,7 +226,7 @@ object ReadBookConfig {
                 e.printOnDebug()
             }
         }
-        shareConfig = c ?: configList.firstOrNull() ?: Config()
+        shareConfig = c?.let(::upgradeOriginalPaper) ?: configList.firstOrNull() ?: Config()
         normalizeDefaultTipSlots(shareConfig)
     }
 

@@ -32,7 +32,18 @@ class MangaProgressMinimapView @JvmOverloads constructor(
     var onProgressDragFinished: (() -> Unit)? = null
     var onThumbnailReady: ((pageIndex: Int, imageUrl: String) -> Unit)? = null
 
+    private val previewLayout = View.OnLayoutChangeListener { view, _, top, _, bottom, _, oldTop, _, oldBottom ->
+        if (!view.isInvisible && previewPage >= 0) {
+            // A thumbnail may arrive after the page number was first laid out.
+            view.y += ((oldBottom - oldTop) - (bottom - top)) / 2f
+        }
+    }
     internal var dragPreview: TextView? = null
+        set(value) {
+            field?.removeOnLayoutChangeListener(previewLayout)
+            field = value
+            value?.addOnLayoutChangeListener(previewLayout)
+        }
     private var previewPage = -1
     private val previewLocation = IntArray(2)
     private val pageRect = RectF()

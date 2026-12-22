@@ -69,8 +69,8 @@ object ReaderSheetStyle {
             0xff3b414b.toInt(), 0xffe6e8ed.toInt(), 0xffb0b7c2.toInt(),
             accent, accent
         ) else Palette(
-            Color.WHITE, 0xfff2f3f5.toInt(), selected,
-            0xffe2e6ed.toInt(), 0xff202226.toInt(), 0xff666e7a.toInt(),
+            0xfffcfaf6.toInt(), 0xfff1f1ee.toInt(), selected,
+            0xffe1e3de.toInt(), 0xff1c302b.toInt(), 0xff6b746e.toInt(),
             accent, accent
         )
     }

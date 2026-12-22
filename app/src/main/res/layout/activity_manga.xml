@@ -228,7 +228,7 @@
         android:layout_width="100dp"
         android:layout_height="wrap_content"
         android:layout_gravity="end|top"
-        android:layout_marginEnd="76dp"
+        android:layout_marginEnd="70dp"
         android:drawablePadding="5dp"
         android:gravity="center"
         android:importantForAccessibility="no"

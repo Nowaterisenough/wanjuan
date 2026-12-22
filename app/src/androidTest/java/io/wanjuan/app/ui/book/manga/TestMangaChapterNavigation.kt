@@ -16,6 +16,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.Espresso.openActionBarOverflowOrOptionsMenu
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.matcher.ViewMatchers.withContentDescription
 import androidx.test.espresso.matcher.ViewMatchers.withId
@@ -167,13 +168,19 @@ class TestMangaChapterNavigation {
 
     private fun ActivityScenario<ReadMangaActivity>.awaitToolbar() = await {
         val shell = findViewById<View>(R.id.title_bar_shell)
-        findViewById<View>(R.id.menu_refresh)?.isShown == true && shell.animation?.hasEnded() != false
+        shell.isShown && shell.animation?.hasEnded() != false
+    }
+
+    private fun openChapterMenu() {
+        openActionBarOverflowOrOptionsMenu(context)
+        onView(withText(R.string.chapter_list)).perform(click())
     }
 
     private fun ActivityScenario<ReadMangaActivity>.tapRefresh() {
         onView(withId(R.id.webtoon_frame)).perform(click())
         awaitToolbar()
-        onView(withId(R.id.menu_refresh)).perform(click())
+        openActionBarOverflowOrOptionsMenu(context)
+        onView(withText(R.string.refresh)).perform(click())
     }
 
     private enum class Reply { TRUNCATED, CORRUPT, ERROR, FORBIDDEN, STALLED }
@@ -497,7 +504,7 @@ class TestMangaChapterNavigation {
             scenario.await { findViewById<View>(R.id.tv_retry).isShown }
             onView(withId(R.id.fl_loading)).perform(click())
             scenario.awaitToolbar()
-            onView(withId(R.id.menu_catalog)).perform(click())
+            openChapterMenu()
             onView(withText("2  Chapter 1")).perform(click())
             scenario.await { at(1, 0) }
         }
@@ -539,7 +546,7 @@ class TestMangaChapterNavigation {
                     scenario.await { findViewById<View>(R.id.ll_loading).isShown && ReadManga.curMangaChapter?.imageCount == 1 }
                     onView(withId(R.id.fl_loading)).perform(click())
                     scenario.awaitToolbar()
-                    onView(withId(R.id.menu_catalog)).perform(click())
+                    openChapterMenu()
                     scenario.await { findViewById<View>(R.id.bottom_menu).isShown }
                 } finally {
                     scenario.onActivity { activity -> ReadManga.register(activity); activity.upContent() }

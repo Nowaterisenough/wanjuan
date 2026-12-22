@@ -1087,7 +1087,7 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
         set(value) { appCtx.putPrefBoolean("readerAloudHighlight", value) }
 
     var systemTypefaces: Int
-        get() = appCtx.getPrefInt(PreferKey.systemTypefaces)
+        get() = appCtx.getPrefInt(PreferKey.systemTypefaces, 1)
         set(value) {
             appCtx.putPrefInt(PreferKey.systemTypefaces, value)
         }

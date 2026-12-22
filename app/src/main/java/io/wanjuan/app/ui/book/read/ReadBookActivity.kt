@@ -49,6 +49,7 @@ import io.wanjuan.app.help.book.isLocalTxt
 import io.wanjuan.app.help.book.isMobi
 import io.wanjuan.app.help.book.removeType
 import io.wanjuan.app.help.config.AppConfig
+import io.wanjuan.app.help.config.ThemeConfig
 import io.wanjuan.app.help.config.ReadBookConfig
 import io.wanjuan.app.help.config.ReadTipConfig
 import io.wanjuan.app.help.coroutine.Coroutine
@@ -73,6 +74,7 @@ import io.wanjuan.app.ui.about.AppLogDialog
 import io.wanjuan.app.ui.book.bookmark.BookmarkDialog
 import io.wanjuan.app.ui.book.changesource.ChangeBookSourceDialog
 import io.wanjuan.app.ui.book.changesource.ChangeChapterSourceDialog
+import io.wanjuan.app.lib.theme.GlassStyle
 import io.wanjuan.app.ui.book.constrainProgressMinimapPanel
 import io.wanjuan.app.ui.book.info.BookInfoActivity
 import io.wanjuan.app.ui.book.read.config.BgTextConfigDialog.Companion.BG_COLOR
@@ -438,12 +440,20 @@ class ReadBookActivity : BaseReadBookActivity(),
             setOnMenuItemClickListener { item -> this@ReadBookActivity.onMenuItemClick(item) }
         }.menu
         this.menu = actions
-        listOf(R.id.menu_read_ai, R.id.menu_read_search, R.id.menu_add_bookmark).forEach { id ->
+        fun shortcut(id: Int) {
             val source = actions.findItem(id)
             menu.add(Menu.NONE, id, Menu.NONE, source.title)
                 .setIcon(source.icon?.constantState?.newDrawable()?.mutate() ?: source.icon)
                 .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
         }
+        shortcut(R.id.menu_read_search)
+        if (!AppConfig.isEInkMode) {
+            val night = AppConfig.isNightTheme
+            menu.add(Menu.NONE, R.id.menu_reader_night, Menu.NONE, if (night) R.string.day else R.string.night_theme)
+                .setIcon(if (night) R.drawable.ic_lucide_sun else R.drawable.ic_reader_moon)
+                .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
+        }
+        shortcut(R.id.menu_add_bookmark)
         binding.readMenu.refreshMenuColorFilter()
         return true
     }
@@ -506,6 +516,12 @@ class ReadBookActivity : BaseReadBookActivity(),
 
     override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
+            R.id.menu_reader_night -> {
+                AppConfig.isNightTheme = !AppConfig.isNightTheme
+                ThemeConfig.applyDayNight(this)
+                return true
+            }
+
             R.id.menu_read_search -> {
                 binding.readMenu.showWorkbenchPage(ReadMenuWorkbench.Page.SEARCH)
                 return true
@@ -1197,11 +1213,14 @@ class ReadBookActivity : BaseReadBookActivity(),
 
     private fun setupChapterMinimapAppearance() = binding.run {
         chapterProgressMinimap.refreshPalette()
+        chapterProgressMinimapPanel.background = GlassStyle.surface(this@ReadBookActivity, 26)
         btnChapterMinimapPrevious.applyMinimapChapterNavigationStyle(tvChapterMinimapPrevious, textReader = true)
-        btnChapterMinimapCurrent.applyMinimapChapterNavigationStyle(tvChapterMinimapCurrent, textReader = true, current = true)
         btnChapterMinimapNext.applyMinimapChapterNavigationStyle(tvChapterMinimapNext, textReader = true)
+        btnChapterMinimapCurrent.applyMinimapChapterNavigationStyle(tvChapterMinimapCurrent, textReader = true, current = true)
         val chapterNumber = getString(R.string.reader_chapter_number, ReadBook.durChapterIndex + 1)
-        tvChapterMinimapCurrent.text = chapterNumber
+        val section = ReadBook.curTextChapter?.title?.substringBefore("　", "")
+            ?.takeIf { it.isNotBlank() && it.length <= 3 }
+        tvChapterMinimapCurrent.text = section ?: chapterNumber
         btnChapterMinimapCurrent.contentDescription = chapterNumber
         btnChapterMinimapPrevious.isEnabled = ReadBook.durChapterIndex > 0
         btnChapterMinimapNext.isEnabled = ReadBook.durChapterIndex < ReadBook.chapterSize - 1
@@ -1234,6 +1253,7 @@ class ReadBookActivity : BaseReadBookActivity(),
         if (!preservePanelPosition && !constrainChapterProgressMinimapPanel()) {
             binding.chapterProgressMinimapPanel.gone()
         }
+        fitPageToMenu()
     }
 
     private fun scheduleChapterProgressMinimapStableSync() {
@@ -1249,6 +1269,7 @@ class ReadBookActivity : BaseReadBookActivity(),
                 !binding.chapterProgressMinimap.shouldPreservePanelPosition()
             ) {
                 updateChapterProgressMinimap(show = true)
+                fitPageToMenu()
             }
         }
     }
@@ -1278,6 +1299,7 @@ class ReadBookActivity : BaseReadBookActivity(),
             host = binding.chapterProgressMinimapHost,
             track = binding.chapterProgressMinimap,
             controlsWidth = resources.getDimensionPixelSize(R.dimen.reader_minimap_width),
+            railButtonsHeight = binding.btnChapterMinimapPrevious.layoutParams.height,
             fallbackBottom = 80.dpToPx()
         ) { maxHeight ->
             resources.getDimensionPixelSize(R.dimen.reader_minimap_height).coerceAtMost(maxHeight)
@@ -1995,13 +2017,26 @@ class ReadBookActivity : BaseReadBookActivity(),
         skipToSearch(searchResult)
     }
 
+    private fun fitPageToMenu() = binding.run {
+        if (!readMenu.isVisible) return@run
+        val toolbar = readMenu.findViewById<View>(R.id.title_bar_shell)
+        val dock = readMenu.findViewById<View>(R.id.bottom_menu)
+        val rail = if (chapterProgressMinimapPanel.isVisible) {
+            resources.getDimensionPixelSize(R.dimen.reader_minimap_width) + 14.dpToPx()
+        } else 0
+        val gap = if (dock.top - toolbar.bottom >= 320.dpToPx()) 44 else 20
+        readView.curPage.fitMenu(toolbar.bottom + gap.dpToPx(), dock.top - 14.dpToPx(), rail)
+    }
+
     override fun onMenuShow() {
+        binding.root.doOnPreDraw { fitPageToMenu() }
         updateChapterProgressMinimap(show = true)
         scheduleChapterProgressMinimapStableSync()
         binding.readView.autoPager.pause()
     }
 
     override fun onMenuHide() {
+        binding.readView.curPage.fitMenu(0, 0, 0)
         minimapChapter = null
         binding.readView.autoPager.resume()
         binding.chapterProgressMinimap.clearPinnedProgressRatio()
@@ -2009,6 +2044,7 @@ class ReadBookActivity : BaseReadBookActivity(),
     }
 
     override fun onReadMenuExpandedPanelVisibilityChanged(isVisible: Boolean) {
+        binding.root.doOnPreDraw { fitPageToMenu() }
         syncReaderStatusIcons()
         binding.chapterProgressMinimap.clearPinnedProgressRatio()
         if (isVisible || !binding.readMenu.isVisible) {

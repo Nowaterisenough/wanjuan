@@ -57,6 +57,32 @@
         android:visibility="gone">
 
         <FrameLayout
+            android:id="@+id/btn_chapter_minimap_previous"
+            android:layout_width="@dimen/reader_minimap_width"
+            android:layout_height="36dp"
+            android:clickable="true"
+            android:clipChildren="false"
+            android:clipToOutline="false"
+            android:clipToPadding="false"
+            android:contentDescription="@string/previous_chapter"
+            android:focusable="true">
+
+            <TextView
+                android:id="@+id/tv_chapter_minimap_previous"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:drawableTop="@drawable/ic_lucide_chevron_up"
+                android:drawableTint="@color/primaryText"
+                android:paddingTop="7dp"
+                android:textColor="@color/white"
+                android:textSize="20sp" />
+
+        </FrameLayout>
+
+        <FrameLayout
             android:id="@+id/chapter_progress_minimap_host"
             android:layout_width="@dimen/reader_minimap_width"
             android:layout_height="@dimen/reader_minimap_height"
@@ -78,35 +104,11 @@
             android:id="@+id/chapter_progress_minimap_controls"
             android:layout_width="@dimen/reader_minimap_width"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="0dp"
             android:clipChildren="false"
             android:clipToPadding="false"
             android:gravity="center"
             android:orientation="vertical">
-
-            <FrameLayout
-                android:id="@+id/btn_chapter_minimap_previous"
-                android:layout_width="@dimen/reader_minimap_width"
-                android:layout_height="36dp"
-                android:clickable="true"
-                android:clipChildren="false"
-                android:clipToOutline="false"
-                android:clipToPadding="false"
-                android:contentDescription="@string/previous_chapter"
-                android:focusable="true">
-
-                <TextView
-                    android:id="@+id/tv_chapter_minimap_previous"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:gravity="center"
-                    android:includeFontPadding="false"
-                    android:maxLines="1"
-                    android:text="@string/previous_chapter"
-                    android:textColor="@color/white"
-                    android:textSize="12sp" />
-
-            </FrameLayout>
 
             <FrameLayout
                 android:id="@+id/btn_chapter_minimap_current"
@@ -151,9 +153,11 @@
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:maxLines="1"
-                    android:text="@string/next_chapter"
+                    android:drawableTop="@drawable/ic_lucide_chevron_down"
+                    android:drawableTint="@color/primaryText"
+                    android:paddingTop="7dp"
                     android:textColor="@color/white"
-                    android:textSize="12sp" />
+                    android:textSize="20sp" />
 
             </FrameLayout>
 

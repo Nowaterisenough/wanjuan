@@ -1615,6 +1615,7 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
 
     override fun upSystemUiVisibility(menuIsVisible: Boolean) {
         toggleSystemBar(menuIsVisible)
+        binding.infobar.alpha = if (menuIsVisible) 0f else 1f
         if (menuIsVisible && !AppConfig.isEInkMode) {
             WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false
         }

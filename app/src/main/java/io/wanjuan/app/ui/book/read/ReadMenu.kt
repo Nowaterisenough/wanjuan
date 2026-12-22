@@ -18,6 +18,7 @@ import androidx.appcompat.widget.AppCompatImageButton
 import androidx.appcompat.widget.PopupMenu
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.view.ViewCompat
+import io.wanjuan.app.lib.theme.GlassStyle
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
@@ -270,6 +271,7 @@ class ReadMenu @JvmOverloads constructor(
         val topBarTextColor = readerToolbarTint()
         val additionTextColor = ColorUtils.withAlpha(topBarTextColor, 0.78f)
         titleBar.setBackgroundColor(Color.TRANSPARENT)
+        titleBarAddition.root.isVisible = false
         titleBarAddition.tvChapterName.setTextColor(additionTextColor)
         titleBarAddition.tvChapterUrl.setTextColor(additionTextColor)
         titleBarAddition.tvSourceAction.background = null
@@ -283,7 +285,6 @@ class ReadMenu @JvmOverloads constructor(
         } else {
             configureTopBarFrostedGlass()
         }
-        titleBarAddition.root.isVisible = AppConfig.showReadTitleBarAddition
         /**
          * 确保视图不被导航栏遮挡
          */
@@ -300,6 +301,7 @@ class ReadMenu @JvmOverloads constructor(
         titleBar.toolbar.minimumHeight = topBarButtonSize()
         titleBar.toolbar.contentInsetStartWithNavigation = 0
         titleBar.toolbar.contentInsetEndWithActions = 0
+        titleBar.toolbar.setTitleTextAppearance(context, R.style.ReaderFloatingTitle)
     }
 
     private fun topBarButtonSize(): Int {
@@ -487,6 +489,13 @@ class ReadMenu @JvmOverloads constructor(
     private fun configureTopBarFrostedGlass() = binding.run {
         titleBarShell.clipToOutline = true
         val opacity = ReaderSheetStyle.menuOpacity
+        if (!AppConfig.isEInkMode && !immersiveMenu && !titleBarAddition.root.isVisible) {
+            titleBarGlassView.gone()
+            titleBarShellOverlay.gone()
+            titleBarShell.setBackgroundColor(Color.TRANSPARENT)
+            GlassStyle.toolbarButtons(titleBar.toolbar)
+            return@run
+        }
         if (AppConfig.isEInkMode || !immersiveMenu) {
             titleBarGlassView.gone()
             titleBarShellOverlay.gone()
@@ -499,8 +508,13 @@ class ReadMenu @JvmOverloads constructor(
 
     private fun bindEvent() = binding.run {
         vwMenuBg.setOnClickListener { handleBackgroundDismiss() }
-        titleBar.toolbar.setOnClickListener {
-            callBack.openBookInfoActivity()
+        titleBar.toolbar.setOnClickListener { callBack.openBookInfoActivity() }
+        titleBar.toolbar.setOnLongClickListener {
+            if (!AppConfig.showReadTitleBarAddition) return@setOnLongClickListener false
+            titleBarAddition.root.isVisible = !titleBarAddition.root.isVisible
+            configureTopBarFrostedGlass()
+            callBack.upSystemUiVisibility()
+            true
         }
         val chapterViewClickListener = OnClickListener {
             if (ReadBook.isLocalBook) {
@@ -564,10 +578,11 @@ class ReadMenu @JvmOverloads constructor(
 
     private fun updateTitle() {
         val hasChapter = ReadBook.curTextChapter != null
-        if (!hasChapter && AppConfig.showReadTitleBarAddition) {
+        if (!hasChapter && binding.titleBarAddition.root.isVisible) {
             binding.titleBar.title = null
         } else {
-            binding.titleBar.title = ReadBook.book?.name
+            val chapter = ReadBook.curTextChapter?.title?.trim()?.takeIf { it.isNotEmpty() }
+            binding.titleBar.title = chapter?.substringAfterLast("　") ?: ReadBook.book?.name
         }
         binding.titleBar.subtitle = null
         binding.titleBarAddition.tvChapterName.text = ReadBook.book?.name.orEmpty()
