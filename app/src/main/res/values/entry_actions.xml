@@ -44,4 +44,11 @@
     <string name="shelf_subscribed">Subscribed</string>
     <string name="open_subscription">Open feed</string>
     <string name="shelf_read_progress">%1$s read</string>
+    <string name="shelf_restart">Start over</string>
+    <string name="bookshelf_px_6">Reading progress</string>
+    <string name="bookshelf_px_7">Date added</string>
+    <string name="reader_remove_mark">Remove bookmark</string>
+    <string name="reader_link_media">Link media</string>
+    <string name="reader_edit_link">Manage link</string>
+    <string name="reader_import_comic">Import comic (CBZ, ZIP or images)</string>
 </resources>

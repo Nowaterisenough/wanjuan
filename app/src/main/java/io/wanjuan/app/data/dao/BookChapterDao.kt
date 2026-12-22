@@ -31,6 +31,9 @@ interface BookChapterDao {
     @Query("select count(url) from chapters where bookUrl = :bookUrl")
     fun getChapterCount(bookUrl: String): Int
 
+    @Query("SELECT coalesce(wordCount, '') FROM chapters WHERE bookUrl = :bookUrl ORDER BY `index`")
+    fun progressLengths(bookUrl: String): List<String>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     fun insert(vararg bookChapter: BookChapter)
 

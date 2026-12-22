@@ -35,7 +35,7 @@ import io.wanjuan.app.ui.main.bookshelf.ShelfSpacingDecoration
 import io.wanjuan.app.ui.main.bookshelf.ShelfSeries
 import io.wanjuan.app.ui.main.bookshelf.showSeries
 import io.wanjuan.app.ui.main.MainViewModel
-import io.wanjuan.app.utils.cnCompare
+import io.wanjuan.app.ui.main.bookshelf.sortedForShelf
 import io.wanjuan.app.utils.applyMainBottomBarPadding
 import io.wanjuan.app.utils.flowWithLifecycleAndDatabaseChangeFirst
 import io.wanjuan.app.utils.observeEvent
@@ -53,7 +53,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.Date
-import kotlin.math.max
 
 /**
  * 书架界面
@@ -258,25 +257,7 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books),
         booksFlowJob = viewLifecycleOwner.lifecycleScope.launch {
             appDb.bookDao.flowByGroup(groupId).map { list ->
                 //排序
-                when (bookSort) {
-                    1 -> list.sortedByDescending { it.latestChapterTime }
-                    2 -> list.sortedWith { o1, o2 ->
-                        o1.name.cnCompare(o2.name)
-                    }
-
-                    3 -> list.sortedBy { it.order }
-
-                    // 综合排序 issue #3192
-                    4 -> list.sortedByDescending {
-                        max(it.latestChapterTime, it.durChapterTime)
-                    }
-                    // 按作者排序
-                    5 -> list.sortedWith { o1, o2 ->
-                        o1.author.cnCompare(o2.author)
-                    }
-
-                    else -> list.sortedByDescending { it.durChapterTime }
-                }
+                list.sortedForShelf(bookSort)
             }.map { list ->
                 val filteredList = list.filter {
                     shelfFilter.accepts(it) && (bookTagFilter.isBlank() || it.hasCustomTag(bookTagFilter))

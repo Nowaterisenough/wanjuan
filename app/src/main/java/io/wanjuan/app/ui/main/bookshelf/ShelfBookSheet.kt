@@ -118,8 +118,8 @@ class ShelfBookSheet : BottomSheetDialogFragment() {
 
     private fun read(book: Book, chapter: BookChapter? = null) {
         startActivityForBook(book) {
-            if (chapter != null) {
-                putExtra("index", chapter.index)
+            if (chapter != null || book.shelfStatus == ShelfFilter.FINISHED) {
+                putExtra("index", chapter?.index ?: 0)
                 putExtra("chapterPos", 0)
             }
         }
@@ -197,7 +197,7 @@ class ShelfBookSheet : BottomSheetDialogFragment() {
                 }
             }
         }, LayoutParams(0, 44.dpToPx(), 1f))
-        buttons.addView(label(getString(if (book.shelfStatus == ShelfFilter.UNREAD) R.string.start_read else R.string.continue_read), 15, true).apply {
+        buttons.addView(label(getString(book.shelfAction), 15, true).apply {
             gravity = Gravity.CENTER
             background = WindowStyle.filledBackground(fill, 23f.dpToPx())
             setTextColor(WindowStyle.onFill(fill))

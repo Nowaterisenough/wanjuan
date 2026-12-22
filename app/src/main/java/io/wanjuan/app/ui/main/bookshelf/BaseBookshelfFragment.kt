@@ -240,7 +240,8 @@ abstract class BaseBookshelfFragment(layoutId: Int) : VMBaseFragment<BookshelfVi
         bindBookshelfLayoutToggle(resume.btnBookshelfLayoutToggle)
         resume.shelfSort.setOnClickListener { anchor ->
             val sortLabels = listOf(R.string.bookshelf_px_0, R.string.bookshelf_px_1,
-                R.string.bookshelf_px_2, R.string.bookshelf_px_3, R.string.bookshelf_px_4, R.string.bookshelf_px_5)
+                R.string.bookshelf_px_2, R.string.bookshelf_px_3, R.string.bookshelf_px_4, R.string.bookshelf_px_5,
+                R.string.bookshelf_px_6, R.string.bookshelf_px_7)
             val group = appDb.bookGroupDao.getByID(groupId)
             val current = group?.getRealBookSort() ?: AppConfig.bookshelfSort
             val actions = sortLabels.mapIndexed { index, label ->

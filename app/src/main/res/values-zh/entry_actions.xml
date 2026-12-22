@@ -44,4 +44,11 @@
     <string name="shelf_subscribed">已订阅</string>
     <string name="open_subscription">查看内容</string>
     <string name="shelf_read_progress">已读 %1$s</string>
+    <string name="shelf_restart">重新阅读</string>
+    <string name="bookshelf_px_6">按阅读进度</string>
+    <string name="bookshelf_px_7">按加入顺序</string>
+    <string name="reader_remove_mark">移除书签</string>
+    <string name="reader_link_media">关联作品</string>
+    <string name="reader_edit_link">管理关联</string>
+    <string name="reader_import_comic">导入漫画 · CBZ、ZIP 或图片</string>
 </resources>

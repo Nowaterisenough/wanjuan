@@ -46,7 +46,7 @@ import io.wanjuan.app.utils.FileDoc
 import io.wanjuan.app.utils.applyNavigationBarPadding
 import io.wanjuan.app.utils.applyTint
 import io.wanjuan.app.utils.checkWrite
-import io.wanjuan.app.utils.cnCompare
+import io.wanjuan.app.ui.main.bookshelf.sortedForShelf
 import io.wanjuan.app.utils.enableCustomExport
 import io.wanjuan.app.utils.flowWithLifecycleAndDatabaseChange
 import io.wanjuan.app.utils.iconItemOnLongClick
@@ -67,7 +67,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import splitties.init.appCtx
-import kotlin.math.max
 
 /**
  * cache/download 缓存界面
@@ -247,19 +246,7 @@ class CacheActivity : VMBaseActivity<ActivityCacheBookBinding, CacheViewModel>()
                 val booksDownload = books.filter {
                     !it.isAudio
                 }
-                when (AppConfig.getBookSortByGroupId(groupId)) {
-                    1 -> booksDownload.sortedByDescending { it.latestChapterTime }
-                    2 -> booksDownload.sortedWith { o1, o2 ->
-                        o1.name.cnCompare(o2.name)
-                    }
-
-                    3 -> booksDownload.sortedBy { it.order }
-                    4 -> booksDownload.sortedByDescending {
-                        max(it.latestChapterTime, it.durChapterTime)
-                    }
-
-                    else -> booksDownload.sortedByDescending { it.durChapterTime }
-                }
+                booksDownload.sortedForShelf(AppConfig.getBookSortByGroupId(groupId))
             }.flowWithLifecycleAndDatabaseChange(
                 lifecycle, table = AppDatabase.BOOK_TABLE_NAME
             ).catch {
