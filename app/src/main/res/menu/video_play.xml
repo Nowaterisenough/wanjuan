@@ -4,32 +4,47 @@
     xmlns:tools="http://schemas.android.com/tools"
     tools:ignore="AlwaysShowAction">
 
+    <group android:id="@+id/video_detail_actions">
+        <item
+            android:id="@+id/menu_video_intro"
+            android:title="@string/book_info_tab_intro"
+            app:showAsAction="never" />
+        <item
+            android:id="@+id/menu_video_info"
+            android:title="@string/book_info_tab_info"
+            app:showAsAction="never" />
+        <item
+            android:id="@+id/menu_video_collapse"
+            android:title="@string/collapse"
+            app:showAsAction="never" />
+    </group>
+
     <item
         android:id="@+id/menu_custom_btn"
         android:icon="@drawable/ic_custom"
         android:title="@string/custom_button"
         android:visible="false"
-        app:showAsAction="ifRoom" />
+        app:showAsAction="never" />
 
     <item
         android:id="@+id/menu_rss_star"
         android:icon="@drawable/ic_star_border"
         android:title="@string/favorite"
         android:visible="false"
-        app:showAsAction="always"
+        app:showAsAction="never"
         tools:visible="true"/>
 
     <item
         android:id="@+id/menu_float_window"
         android:icon="@drawable/ic_float_window"
         android:title="@string/float_window"
-        app:showAsAction="always" />
+        app:showAsAction="never" />
 
     <item
         android:id="@+id/menu_video_cache"
         android:icon="@drawable/ic_download"
         android:title="@string/offline_cache"
-        app:showAsAction="always" />
+        app:showAsAction="never" />
 
     <item
         android:id="@+id/menu_view_toc"

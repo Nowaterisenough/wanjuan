@@ -40,6 +40,7 @@
     <string name="video_auto_next">自动连播</string>
     <string name="shelf_no_matches">没有符合筛选条件的书籍</string>
     <string name="shelf_details">书籍详情</string>
+    <string name="video_episode_list">选集</string>
     <string name="shelf_subscribed">已订阅</string>
     <string name="open_subscription">查看内容</string>
     <string name="shelf_read_progress">已读 %1$s</string>

@@ -40,6 +40,7 @@
     <string name="video_auto_next">Play next episode</string>
     <string name="shelf_no_matches">No books match this filter</string>
     <string name="shelf_details">Book details</string>
+    <string name="video_episode_list">Episodes</string>
     <string name="shelf_subscribed">Subscribed</string>
     <string name="open_subscription">Open feed</string>
     <string name="shelf_read_progress">%1$s read</string>

@@ -18,7 +18,12 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.view.Gravity
 import androidx.core.view.children
+import androidx.core.view.isVisible
 import io.wanjuan.app.lib.theme.WindowStyle
+import io.wanjuan.app.lib.theme.UiCorner
+import android.graphics.Color
+import android.content.res.ColorStateList
+import androidx.core.view.WindowCompat
 import androidx.activity.addCallback
 import androidx.activity.viewModels
 import androidx.annotation.OptIn
@@ -118,6 +123,20 @@ class VideoPlayerActivity : VMBaseActivity<ActivityVideoPlayerBinding, VideoPlay
     override val viewModel by viewModels<VideoPlayerViewModel>()
     private val cacheViewModel by viewModels<CacheManageViewModel>()
     private val bookInfoViewModel by viewModels<BookInfoViewModel>()
+    private val videoHeading by lazy {
+        TextView(this).apply {
+            gravity = Gravity.CENTER
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setTextAppearance(R.style.ReaderFloatingTitle)
+            textSize = 17f
+            setTextColor(Color.WHITE)
+            binding.titleBar.title = null
+            binding.titleBar.toolbar.addView(this, androidx.appcompat.widget.Toolbar.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 44.dpToPx(), Gravity.CENTER
+            ))
+        }
+    }
     private val playerView: VideoPlayer by lazy { binding.playerView }
     private var starMenuItem: MenuItem? = null
     private var initIntroView = false
@@ -211,7 +230,7 @@ class VideoPlayerActivity : VMBaseActivity<ActivityVideoPlayerBinding, VideoPlay
                 VideoPlay.singleUrl = true
             }
             intent.getStringExtra("videoTitle")?.let {
-                binding.titleBar.title = it
+                videoHeading.text = it
                 VideoPlay.videoTitle = it
             }
             val sourceKey = intent.getStringExtra("sourceKey")
@@ -234,7 +253,7 @@ class VideoPlayerActivity : VMBaseActivity<ActivityVideoPlayerBinding, VideoPlay
             VideoPlay.clonePlayState(playerView)
             playerView.setSurfaceToPlay()
             playerView.startAfterPrepared()
-            binding.titleBar.title = VideoPlay.videoTitle
+            videoHeading.text = VideoPlay.videoTitle
             initView()
         }
         upView()
@@ -254,10 +273,32 @@ class VideoPlayerActivity : VMBaseActivity<ActivityVideoPlayerBinding, VideoPlay
 
     private fun initView() {
         viewModel.upStarMenuData.observe(this) { upStarMenu() }
-        binding.root.setBackgroundColor(backgroundColor)
-        binding.bottomPanel.background = GlassStyle.surface(this, 26)
-        binding.bottomPanelCollapsedBar.background = GlassStyle.surface(this, 24)
-        binding.detailTabs.background = GlassStyle.surface(this, 24)
+        binding.root.setBackgroundColor(0xff10191d.toInt())
+        binding.bottomPanel.setBackgroundColor(Color.TRANSPARENT)
+        binding.bottomPanelCollapsedBar.background = UiCorner.opaqueRounded(0xff243136.toInt(), 24f.dpToPx())
+        binding.titleBar.setBackgroundColor(0xff10191d.toInt())
+        binding.titleBar.setTextColor(Color.WHITE)
+        binding.titleBar.setColorFilter(Color.WHITE)
+        binding.titleBar.toolbar.minimumHeight = 68.dpToPx()
+        GlassStyle.toolbarButtons(binding.titleBar.toolbar, dark = true)
+        binding.detailTabs.background = null
+        binding.tvName.setTextColor(Color.WHITE)
+        binding.tvAuthor.setTextColor(0xffb8c4c3.toInt())
+        binding.tvVideoSource.setTextColor(Color.WHITE)
+        binding.tvVideoOrigin.setTextColor(0xffb8c4c3.toInt())
+        binding.tvCollapsedEpisode.setTextColor(Color.WHITE)
+        binding.btnCollapsedFloatWindow.setColorFilter(Color.WHITE)
+        binding.btnExpandBottomPanelCollapse.setColorFilter(Color.WHITE)
+        binding.autoNextEpisode.setTextColor(Color.WHITE)
+        binding.autoNextEpisode.trackTintList = ColorStateList(
+            arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+            intArrayOf(0xff259274.toInt(), 0xff475152.toInt())
+        )
+        binding.autoNextEpisode.thumbTintList = ColorStateList.valueOf(Color.WHITE)
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
+        }
         GlassStyle.pressFeedback(binding.btnExpandBottomPanelCollapse)
         GlassStyle.pressFeedback(binding.btnCollapsedFloatWindow)
         val book = VideoPlay.book
@@ -266,7 +307,8 @@ class VideoPlayerActivity : VMBaseActivity<ActivityVideoPlayerBinding, VideoPlay
             return
         }
         binding.bottomPanelContainer.visible()
-        binding.autoNextEpisode.visibility = if (VideoPlay.episodes.orEmpty().size > 1) View.VISIBLE else View.GONE
+        videoHeading.text = book.name
+        if (VideoPlay.episodes.orEmpty().size > 1 && detailTabIndex == 0 && binding.chapters.adapter == null) detailTabIndex = 1
         setBottomPanelExpanded(isBottomPanelExpanded)
         showBook(book)
         if (VideoPlay.episodes.isNullOrEmpty()) {
@@ -286,14 +328,14 @@ class VideoPlayerActivity : VMBaseActivity<ActivityVideoPlayerBinding, VideoPlay
     }
 
     private fun setupRates() = with(binding) {
-        playbackRates.background = GlassStyle.surface(this@VideoPlayerActivity, 22)
+        playbackRates.background = UiCorner.opaqueRounded(0xff1d262a.toInt(), 23f.dpToPx())
         fun select(rate: Float) {
             playbackRates.children.forEach { child ->
                 val label = child as TextView
                 val selected = label.tag == rate
                 label.isSelected = selected
-                label.background = if (selected) WindowStyle.filledBackground(accentColor, 20f.dpToPx()) else null
-                label.setTextColor(if (selected) WindowStyle.onFill(accentColor) else primaryTextColor)
+                label.background = if (selected) WindowStyle.filledBackground(0xff436659.toInt(), 20f.dpToPx()) else null
+                label.setTextColor(Color.WHITE)
             }
         }
         listOf(.75f, 1f, 1.25f, 1.5f, 2f).forEach { rate ->
@@ -401,6 +443,7 @@ class VideoPlayerActivity : VMBaseActivity<ActivityVideoPlayerBinding, VideoPlay
     }
 
     private fun setupDetailTabs() {
+        binding.videoSummary.setOnClickListener { selectVideoDetailTab(0) }
         binding.tabIntro.setOnClickListener { selectVideoDetailTab(0) }
         binding.tabToc.setOnClickListener { selectVideoDetailTab(1) }
         binding.tabInfo.setOnClickListener { selectVideoDetailTab(2) }
@@ -409,6 +452,8 @@ class VideoPlayerActivity : VMBaseActivity<ActivityVideoPlayerBinding, VideoPlay
 
     private fun selectVideoDetailTab(index: Int) {
         detailTabIndex = index.coerceIn(0, 2)
+        binding.episodeHeader.isVisible = detailTabIndex == 1
+        binding.detailTabs.isVisible = detailTabIndex != 1
         binding.panelIntro.visibility = if (detailTabIndex == 0) View.VISIBLE else View.GONE
         binding.chaptersContainer.visibility = if (detailTabIndex == 1) View.VISIBLE else View.GONE
         binding.panelInfo.visibility = if (detailTabIndex == 2) View.VISIBLE else View.GONE
@@ -416,8 +461,8 @@ class VideoPlayerActivity : VMBaseActivity<ActivityVideoPlayerBinding, VideoPlay
         tabs.forEachIndexed { tabIndex, tab ->
             val selected = tabIndex == detailTabIndex
             tab.isSelected = selected
-            tab.background = if (selected) WindowStyle.filledBackground(accentColor, 20f.dpToPx()) else null
-            tab.setTextColor(if (selected) WindowStyle.onFill(accentColor) else secondaryTextColor)
+            tab.background = if (selected) UiCorner.opaqueRounded(0x2273e7c2, 20f.dpToPx()) else null
+            tab.setTextColor(if (selected) 0xff8ce2cf.toInt() else 0xffc3cecb.toInt())
         }
     }
 
@@ -426,7 +471,7 @@ class VideoPlayerActivity : VMBaseActivity<ActivityVideoPlayerBinding, VideoPlay
             if (preparedVideoStarted) {
                 return@observe
             }
-            binding.titleBar.title = book.name
+            videoHeading.text = book.name
             VideoPlay.book = book
             invalidateOptionsMenu()
             VideoPlay.source = bookInfoViewModel.bookSource
@@ -536,6 +581,9 @@ class VideoPlayerActivity : VMBaseActivity<ActivityVideoPlayerBinding, VideoPlay
 
     private fun showBookIntro(book: Book) {
         val intro = book.getDisplayIntro()
+        val summary = intro?.trim()?.takeUnless { it.startsWith("<") }
+        binding.videoSummary.text = summary
+        binding.videoSummary.isVisible = !summary.isNullOrEmpty()
         if (intro?.startsWith("<useweb>") == true) {
             val lastIndex = intro.lastIndexOf("<")
             if (lastIndex < 8) {
@@ -580,6 +628,7 @@ class VideoPlayerActivity : VMBaseActivity<ActivityVideoPlayerBinding, VideoPlay
             return
         }
         val tvIntro = introTextView
+        tvIntro.setTextColor(0xffb8c4c3.toInt())
         if (intro.startsWith("<usehtml>")) {
             val lastIndex = intro.lastIndexOf("<")
             if (lastIndex < 9) {
@@ -729,6 +778,12 @@ class VideoPlayerActivity : VMBaseActivity<ActivityVideoPlayerBinding, VideoPlay
     }
 
     private fun upEpisodesView() {
+        val episodes = VideoPlay.episodes.orEmpty()
+        binding.autoNextEpisode.visibility = if (episodes.size > 1) View.VISIBLE else View.GONE
+        val episode = episodes.getOrNull(VideoPlay.chapterInVolumeIndex)
+        binding.playingTitle.isVisible = episode != null && episode.title != VideoPlay.book?.name
+        binding.playingTitle.text = episode?.title
+        videoHeading.text = VideoPlay.book?.name ?: VideoPlay.videoTitle
         if (!VideoPlay.episodes.isNullOrEmpty()) {
             scrollToDurChapter(binding.chapters, VideoPlay.chapterInVolumeIndex)
         }
@@ -885,7 +940,7 @@ class VideoPlayerActivity : VMBaseActivity<ActivityVideoPlayerBinding, VideoPlay
         }
         starMenuItem = menu.findItem(R.id.menu_rss_star)
         updateVideoMenu(menu)
-        menu.findItem(R.id.menu_video_cache)?.icon?.setTintMutate(primaryTextColor)
+        menu.findItem(R.id.menu_video_cache)?.icon?.setTintMutate(Color.WHITE)
         upStarMenu()
         return super.onPrepareOptionsMenu(menu)
     }
@@ -895,12 +950,12 @@ class VideoPlayerActivity : VMBaseActivity<ActivityVideoPlayerBinding, VideoPlay
             starMenuItem?.isVisible = true
             starMenuItem?.setIcon(R.drawable.ic_star)
             starMenuItem?.setTitle(R.string.in_favorites)
-            starMenuItem?.icon?.setTintMutate(primaryTextColor)
+            starMenuItem?.icon?.setTintMutate(Color.WHITE)
         } else if(VideoPlay.rssRecord != null) {
             starMenuItem?.isVisible = true
             starMenuItem?.setIcon(R.drawable.ic_star_border)
             starMenuItem?.setTitle(R.string.out_favorites)
-            starMenuItem?.icon?.setTintMutate(primaryTextColor)
+            starMenuItem?.icon?.setTintMutate(Color.WHITE)
         } else {
             starMenuItem?.isVisible = false
         }
@@ -909,6 +964,7 @@ class VideoPlayerActivity : VMBaseActivity<ActivityVideoPlayerBinding, VideoPlay
     private fun updateVideoMenu(menu: Menu) {
         val hasBook = VideoPlay.book != null
         val source = VideoPlay.source
+        menu.setGroupVisible(R.id.video_detail_actions, hasBook)
         menu.findItem(R.id.menu_video_cache)?.isVisible = hasBook
         menu.findItem(R.id.menu_view_toc)?.isVisible = hasBook
         menu.findItem(R.id.menu_refresh_chapter)?.isVisible = hasBook && source is BookSource
@@ -924,6 +980,9 @@ class VideoPlayerActivity : VMBaseActivity<ActivityVideoPlayerBinding, VideoPlay
 
     override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
+            R.id.menu_video_intro -> selectVideoDetailTab(0)
+            R.id.menu_video_info -> selectVideoDetailTab(2)
+            R.id.menu_video_collapse -> setBottomPanelExpanded(false)
             R.id.menu_custom_btn -> {
                 (VideoPlay.source as? BookSource)?.let {source ->
                     VideoPlay.book?.let { book ->
@@ -1062,7 +1121,8 @@ class VideoPlayerActivity : VMBaseActivity<ActivityVideoPlayerBinding, VideoPlay
     override fun observeLiveBus() {
 
         observeEventSticky<String>(EventBus.VIDEO_SUB_TITLE) {
-            binding.titleBar.title = it
+            videoHeading.text = VideoPlay.book?.name ?: it
+            if (VideoPlay.book != null) binding.playingTitle.text = it
         }
 
         observeEvent<ArrayList<Int>>(EventBus.UP_VIDEO_INFO) {
