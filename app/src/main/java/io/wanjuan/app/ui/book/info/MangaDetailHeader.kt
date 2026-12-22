@@ -21,8 +21,8 @@ import io.wanjuan.app.help.config.AppConfig
 import io.wanjuan.app.lib.theme.UiCorner
 import io.wanjuan.app.lib.theme.accentColor
 import io.wanjuan.app.R
+import io.wanjuan.app.lib.theme.GlassStyle
 import io.wanjuan.app.utils.dpToPx
-import io.wanjuan.app.utils.getCompatColor
 
 /** Reuse the book controls so cover editing, search and source callbacks have a single owner. */
 internal class MangaDetailHeader(private val host: ActivityBookInfoBinding) {
@@ -65,7 +65,7 @@ internal class MangaDetailHeader(private val host: ActivityBookInfoBinding) {
         byline.take(host.tvReadTime, LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = 10.dpToPx() })
         val settings = LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
-            background = UiCorner.rounded(context.getCompatColor(R.color.background_card), UiCorner.panelRadius(context))
+            background = GlassStyle.surface(context, 22)
         }
         header.addView(settings, LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
             topMargin = (if (compact) 6 else 14).dpToPx()

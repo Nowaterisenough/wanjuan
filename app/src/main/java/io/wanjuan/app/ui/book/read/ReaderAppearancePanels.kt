@@ -41,10 +41,12 @@ internal fun ReadMenuWorkbench.buildAppearanceTab(index: Int, body: LinearLayout
                 changed(true)
             }
             sizeRow.addView(sizeStep("减小字号", -1), LayoutParams(dp(44), dp(44)))
-            sizeRow.addView(readerSlider("字号", size, 5, 70) {
+            val value = text(size.toString(), color = palette.accentText)
+            sizeRow.addView(readerSlider("字号", size, 5, 70, preview = { value.text = it.toString() }) {
                 ReadBookConfig.textSize = it
                 changed()
             }, LayoutParams(0, dp(46), 1f))
+            sizeRow.addView(value)
             sizeRow.addView(sizeStep("增大字号", 1), LayoutParams(dp(44), dp(44)))
             body.addView(sizeRow)
             actionRow(body, context.getString(R.string.text_font), currentFontName()) { show(Page.FONTS) }

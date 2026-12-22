@@ -39,6 +39,8 @@ import androidx.lifecycle.lifecycleScope
 import com.bumptech.glide.Glide
 import com.bumptech.glide.request.RequestOptions
 import io.wanjuan.app.R
+import io.wanjuan.app.lib.theme.GlassStyle
+import io.wanjuan.app.lib.theme.applyMistHeader
 import io.wanjuan.app.base.VMBaseActivity
 import io.wanjuan.app.constant.BookType
 import io.wanjuan.app.constant.EventBus
@@ -336,9 +338,13 @@ class BookInfoActivity :
         val actionColor = ContextCompat.getColor(this@BookInfoActivity, R.color.book_info_frost)
         val strokeColor = ContextCompat.getColor(this@BookInfoActivity, R.color.glass_stroke)
         val transparent = Color.TRANSPARENT
-        ivCoverC.radius = UiCorner.panelRadius(this@BookInfoActivity)
+        ivCoverC.radius = UiCorner.scaledDp(9f)
+        ivCoverC.cardElevation = if (AppConfig.isEInkMode) 0f else 6f.dpToPx()
+        tvRead.setRadius(26)
+        GlassStyle.pressFeedback(tvRead)
+        GlassStyle.pressFeedback(tvShelf)
         listOfNotNull(llDetailPanel, llInfoPage, llDetailContentPanel).forEach {
-            it.background = UiCorner.rounded(panelColor, UiCorner.panelRadius(this@BookInfoActivity))
+            it.background = GlassStyle.surface(this@BookInfoActivity, tint = panelColor)
         }
         tvIntroToggle.background = UiCorner.actionSelector(
             transparent, menuColor, UiCorner.actionRadius(this@BookInfoActivity)
@@ -351,7 +357,7 @@ class BookInfoActivity :
         tvShelf.background = UiCorner.actionStrokeSelector(
             actionColor,
             menuColor,
-            UiCorner.actionRadius(this@BookInfoActivity),
+            UiCorner.scaledDp(26f),
             1.dpToPx(),
             strokeColor
         )
@@ -635,7 +641,9 @@ class BookInfoActivity :
         }
         showCover(book)
         tvName.text = book.name
-        tvAuthor.text = getString(R.string.author_show, book.getRealAuthor())
+        val author = book.getRealAuthor()
+        tvAuthor.isVisible = author.isNotBlank()
+        tvAuthor.text = if (author.isBlank()) "" else getString(R.string.author_show, author)
         tvOrigin.text = getString(R.string.origin_show, book.originName)
         tvLasted.text = getString(R.string.lasted_show, book.latestChapterTitle)
         upReadTime(book.name, book.author)
@@ -954,6 +962,8 @@ class BookInfoActivity :
             binding.vwBg.setBackgroundColor(0x50000000)
             BookCover.loadBlur(this, detailBg, false, null)
                 .into(binding.bgBook)
+        } else {
+            binding.bgBook.applyMistHeader(340)
         }
     }
 

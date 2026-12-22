@@ -23,6 +23,7 @@ import androidx.appcompat.widget.SwitchCompat
 import androidx.core.view.doOnLayout
 import androidx.core.view.isVisible
 import io.wanjuan.app.R
+import io.wanjuan.app.lib.theme.GlassStyle
 import io.wanjuan.app.constant.EventBus
 import io.wanjuan.app.constant.PreferKey
 import io.wanjuan.app.help.config.AppConfig
@@ -167,7 +168,8 @@ class ReadMenuWorkbench(
             // The toolbar stays in its own slot while only the sheet enters above it.
             sheet.translationY = dp(Ui.GAP).toFloat()
             sheet.alpha = .4f
-            sheet.animate().translationY(0f).alpha(1f).setDuration(170).start()
+            sheet.animate().translationY(0f).alpha(1f).setDuration(245)
+                .setInterpolator(android.view.animation.OvershootInterpolator(.65f)).start()
         }
         callbacks.onReadMenuExpandedPanelVisibilityChanged(expanded)
         if (next == Page.TOC) library.loadChapters()
@@ -228,7 +230,8 @@ class ReadMenuWorkbench(
         val colors = palette
         val border = if (AppConfig.isEInkMode) colors.text else colors.line
         val surface = ColorUtils.withAlpha(colors.surface, ReaderSheetStyle.menuOpacity)
-        sheet.background = rounded(surface, 16, border)
+        sheet.background = if (AppConfig.isEInkMode) rounded(surface, 24, border)
+        else GlassStyle.surface(context, 28, colors.surface).apply { alpha = Color.alpha(surface) }
         sheet.elevation = if (AppConfig.isEInkMode) 0f else dp(2).toFloat()
         navigation.elevation = if (AppConfig.isEInkMode) 0f else dp(4).toFloat()
         panelHost.isVisible = expanded
@@ -384,8 +387,9 @@ class ReadMenuWorkbench(
             Triple("设置", R.drawable.ic_lucide_sliders_horizontal, Page.SETTINGS)
         )
         items.forEachIndexed { index, (name, res, target) ->
-            val tab = row().apply {
+            val tab = column().apply {
                 gravity = Gravity.CENTER
+                GlassStyle.pressFeedback(this)
                 contentDescription = name
                 isFocusable = true
                 setOnClickListener {
@@ -402,10 +406,10 @@ class ReadMenuWorkbench(
                 gravity = Gravity.CENTER
                 maxLines = 1
                 importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-            }, LayoutParams(-2, -2).apply { marginStart = dp(4) })
+            }, LayoutParams(-2, -2).apply { topMargin = dp(2) })
             val slot = FrameLayout(context)
-            slot.addView(tab, FrameLayout.LayoutParams(-1, dp(46), Gravity.CENTER))
-            navigation.addView(slot, LayoutParams(0, dp(46), 1f))
+            slot.addView(tab, FrameLayout.LayoutParams(-1, dp(52), Gravity.CENTER))
+            navigation.addView(slot, LayoutParams(0, dp(52), 1f))
             navigationItems.add(tab)
         }
         addView(navigation, LayoutParams(-1, -2))
@@ -426,14 +430,14 @@ class ReadMenuWorkbench(
         val selected = selectedNavigation()
         navigationItems.forEachIndexed { index, tab ->
             tab.background = StateListDrawable().apply {
-                addState(intArrayOf(android.R.attr.state_pressed, -android.R.attr.state_selected), rounded(colors.well, 11))
+                addState(intArrayOf(android.R.attr.state_pressed, -android.R.attr.state_selected), rounded(colors.well, 26))
             }
             (tab.getChildAt(1) as TextView).setTypeface(Typeface.DEFAULT,
                 if (selected == index) Typeface.BOLD else Typeface.NORMAL)
         }
         val stroke = if (AppConfig.isEInkMode) colors.text else Color.TRANSPARENT
-        navigation.segmentSelection.bind(navigation, selected, rounded(surface, 16, border),
-            rounded(colors.selected, 11, stroke), colors.selectedText, colors.text) { slot, tint ->
+        navigation.segmentSelection.bind(navigation, selected, rounded(surface, 32, border),
+            rounded(colors.selected, 26, stroke), colors.selectedText, colors.text) { slot, tint ->
             val tab = (slot as FrameLayout).getChildAt(0) as LinearLayout
             (tab.getChildAt(0) as ImageView).setColorFilter(tint)
             (tab.getChildAt(1) as TextView).setTextColor(tint)
@@ -488,7 +492,6 @@ class ReadMenuWorkbench(
 
     private fun buildDock() {
         val body = column().apply { setPadding(dp(12), dp(4), dp(12), dp(6)) }
-        if (context.getPrefBoolean(PreferKey.showBrightnessView, true)) brightnessRow(body)
         val info = row().apply { setPadding(dp(8), 0, dp(4), 0) }
         val chapter = text("", Ui.TEXT_BODY).apply {
             maxLines = 1
@@ -513,6 +516,7 @@ class ReadMenuWorkbench(
         line.addView(progressSlider(number, chapter, previous, next), LayoutParams(0, dp(44), 1f))
         line.addView(next, LayoutParams(dp(50), dp(44)))
         body.addView(line)
+        if (context.getPrefBoolean(PreferKey.showBrightnessView, true)) brightnessRow(body)
         dockHost.addView(body, FrameLayout.LayoutParams(-1, -2))
     }
 
@@ -570,8 +574,9 @@ class ReadMenuWorkbench(
             val ratio = if (state.inChapter) fraction else (state.chapter + fraction) / state.chapters.coerceAtLeast(1)
             slider.progress = (ratio * extent).roundToInt().coerceIn(0, extent)
             showPercent(slider.progress)
-            chapterLabel?.text = context.getString(R.string.reader_chapter_number, state.chapter + 1) +
-                " / 共 ${state.chapters} 章"
+            val title = ReadBook.curTextChapter?.title?.takeIf { it.isNotBlank() }
+                ?: context.getString(R.string.reader_chapter_number, state.chapter + 1)
+            chapterLabel?.text = if (state.pages > 0) "$title   ${state.page + 1}/${state.pages}" else title
             previous?.updateEnabled(state.chapter > 0)
             next?.updateEnabled(state.chapter < state.chapters - 1)
         }
@@ -587,7 +592,7 @@ class ReadMenuWorkbench(
         body.addView(progressSlider(scope), LayoutParams(-1, dp(44)))
         actionRow(body, "上一章") { ReadBook.moveToPrevChapter(upContent = true, toLast = false) }
         actionRow(body, "下一章") { ReadBook.moveToNextChapter(true) }
-        note(body, "拖动后松手跳转。收起面板后可使用右侧缩略条定位。")
+
     }
 
     private fun buildPanel() {
