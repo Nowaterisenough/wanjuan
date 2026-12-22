@@ -87,13 +87,14 @@ object AdvancedTitleConfig {
         }
     }
 
-    fun renderLottieJson(book: Book, title: String): String? {
-        val raw = lottieJson?.takeIf { it.isNotBlank() }
+    fun templateSource(): String? =
+        lottieJson?.takeIf { it.isNotBlank() }
             ?: lottiePath?.takeIf { it.isNotBlank() }?.let { path ->
                 runCatching { File(path).takeIf { it.isFile }?.readText() }.getOrNull()
             }
-        return raw?.let { replaceVariables(it, book, title) }
-    }
+
+    fun renderLottieJson(book: Book, title: String): String? =
+        templateSource()?.let { renderTemplate(it, book, split(title, book)) }
 
     fun renderValidLottieJson(book: Book, title: String): String? {
         val json = renderLottieJson(book, title)?.takeIf { it.isNotBlank() } ?: return null
@@ -171,29 +172,18 @@ object AdvancedTitleConfig {
         return if (index in 0 until size) get(index) else null
     }
 
-    private fun replaceVariables(
-        source: String,
-        book: Book,
-        title: String
-    ): String {
-        val parts = split(title, book)
-        val variables = variables(book, parts)
-        return variables.entries.fold(source) { value, entry ->
-            val replacement = entry.value
-            value
-                .replace("\${${entry.key}}", replacement)
-                .replace("{{${entry.key}}}", replacement)
-        }
-    }
+    private val placeholder = Regex("""(?:\$\{(title|s1|s2|bookName|author)\}|\{\{(title|s1|s2|bookName|author)\}\})""")
 
-    private fun variables(book: Book, parts: Parts): Map<String, String> {
-        return mapOf(
-            "title" to parts.title,
-            "s1" to parts.s1,
-            "s2" to parts.s2,
-            "bookName" to book.name,
-            "author" to book.author
+    /** Substitute once so punctuation is JSON-safe and a title containing a token stays literal. */
+    internal fun renderTemplate(source: String, book: Book?, parts: Parts): String {
+        val values = mapOf(
+            "title" to parts.title, "s1" to parts.s1, "s2" to parts.s2,
+            "bookName" to book?.name.orEmpty(), "author" to book?.author.orEmpty()
         )
+        return placeholder.replace(source) { match ->
+            val key = match.groupValues[1].ifEmpty { match.groupValues[2] }
+            JSONObject.quote(values.getValue(key)).drop(1).dropLast(1)
+        }
     }
 
     const val DEFAULT_REGEX = "^\\s*(第\\S+[章节回卷部篇集])\\s+(.+?)\\s*$"
