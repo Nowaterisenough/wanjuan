@@ -97,18 +97,6 @@
 
                 </LinearLayout>
 
-                <TextView
-                    android:id="@+id/tv_manga_page"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginEnd="10dp"
-                    android:textColor="@color/secondaryText"
-                    android:textSize="12sp"
-                    android:visibility="gone"
-                    app:layout_constraintBottom_toBottomOf="parent"
-                    app:layout_constraintEnd_toStartOf="@id/tv_source_action"
-                    app:layout_constraintTop_toTopOf="parent" />
-
                 <io.wanjuan.app.ui.widget.text.AccentBgTextView
                     android:id="@+id/tv_source_action"
                     android:layout_width="wrap_content"

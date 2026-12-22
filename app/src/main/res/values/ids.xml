@@ -25,5 +25,4 @@
 
     <item name="reader_advanced_settings_host" type="id" />
     <item name="segment_selection" type="id" />
-    <item name="menu_reader_night" type="id" />
 </resources>

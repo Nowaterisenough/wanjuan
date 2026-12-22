@@ -12,12 +12,6 @@
             app:showAsAction="never" />
 
         <item
-            android:id="@+id/menu_add_comic"
-            android:icon="@drawable/ic_image"
-            android:title="@string/reader_import_comic"
-            app:showAsAction="never" />
-
-        <item
             android:id="@+id/menu_remote"
             android:icon="@drawable/ic_lucide_plus"
             android:title="@string/add_remote_book"
@@ -31,12 +25,6 @@
     </group>
 
     <group android:id="@+id/settings_organize_books">
-        <item
-            android:id="@+id/menu_ai_series"
-            android:icon="@drawable/ic_bookshelf_ai"
-            android:title="@string/ai_organize_series"
-            app:showAsAction="never" />
-
         <item
             android:id="@+id/menu_bookshelf_manage"
             android:icon="@drawable/ic_arrange"

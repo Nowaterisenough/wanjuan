@@ -288,11 +288,17 @@ data class TextPage(
     val readProgress: String
         get() {
             val df = readProgressFormatter
-            if (chapterSize <= 0 || pageSize == 0) return "0.0%"
-            val ratio = if (ReadBook.chapterSize == chapterSize) {
-                ReadBook.progressRatio(chapterIndex, pageSize, index)
-            } else (chapterIndex + index.toDouble() / pageSize) / chapterSize
-            return df.format(if (ratio < 1.0) ratio.coerceAtMost(.999) else 1.0)
+            if (chapterSize == 0 || pageSize == 0 && chapterIndex == 0) {
+                return "0.0%"
+            } else if (pageSize == 0) {
+                return df.format((chapterIndex + 1.0f) / chapterSize.toDouble())
+            }
+            var percent =
+                df.format(chapterIndex * 1.0f / chapterSize + 1.0f / chapterSize * (index + 1) / pageSize.toDouble())
+            if (percent == "100.0%" && (chapterIndex + 1 != chapterSize || index + 1 != pageSize)) {
+                percent = "99.9%"
+            }
+            return percent
         }
 
     /**

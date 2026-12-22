@@ -3,8 +3,7 @@
     <color name="launcher_background">#FF4496D3</color>
     <color name="primary">@color/accent</color>
     <color name="primaryDark">@color/accent</color>
-    <color name="wanjuan_green">#176457</color>
-    <color name="accent">@color/wanjuan_green</color>
+    <color name="accent">#0A84FF</color>
 
     <color name="disabled">@color/md_light_disabled</color>
 
@@ -17,11 +16,11 @@
 
     <color name="night_mask">#00000000</color>
 
-    <color name="background">#FAF9F5</color>
+    <color name="background">#F7F7FA</color>
     <color name="background_card">#FFFFFFFF</color>
-    <color name="background_menu">#EDF1EC</color>
+    <color name="background_menu">#F1F2F6</color>
     <color name="dialog_surface">@color/background_card</color>
-    <color name="book_info_frost">#E2F8F8F2</color>
+    <color name="book_info_frost">#DDF1F2F6</color>
     <color name="background_prefs">#EFFFFFFF</color>
     <color name="glass_bar">#A8D9E6F7</color>
     <color name="glass_bar_shadow">#260A1D35</color>
@@ -40,7 +39,7 @@
 
     <color name="highlight">#d3321b</color>
 
-    <color name="btn_bg_press">#1A176457</color>
+    <color name="btn_bg_press">#1A0A84FF</color>
     <color name="btn_bg_press_2">#14000000</color>
     <color name="btn_bg_press_tp">#632C2C2C</color>
 
@@ -128,6 +127,4 @@
     <color name="book_ant_10">#141414</color>
     <color name="action_remove">#BD3544</color>
     <color name="ui_hairline">#140F172A</color>
-    <color name="reader_paper_panel">#FBFAF6</color>
-    <color name="reader_soft_action">#DCE8E2</color>
 </resources>

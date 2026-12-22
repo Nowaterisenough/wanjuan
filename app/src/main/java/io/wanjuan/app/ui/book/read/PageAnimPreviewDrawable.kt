@@ -47,7 +47,6 @@ internal class PageAnimPreviewDrawable(
             PageAnim.coverPageAnim -> drawCover(canvas, b)
             PageAnim.linkedCoverPageAnim -> drawLinkedCover(canvas, b)
             PageAnim.slidePageAnim -> drawSlide(canvas, b)
-            PageAnim.fadePageAnim -> drawFade(canvas, b)
             PageAnim.simulationPageAnim -> drawSimulation(canvas, b)
             PageAnim.scrollPageAnim -> drawScroll(canvas, b)
             PageAnim.noAnim -> drawNone(canvas, b)
@@ -80,17 +79,6 @@ internal class PageAnimPreviewDrawable(
         paint.color = ColorUtils.adjustAlpha(accentColor, 0.72f)
         canvas.drawLine(right.left, right.top + 3f, right.left, right.bottom - 3f, paint)
         drawLines(canvas, right, 2)
-    }
-
-    private fun drawFade(canvas: Canvas, b: android.graphics.Rect) {
-        val first = pageRect(b, 0.20f, 0.15f, 0.67f, 0.78f)
-        val second = pageRect(b, 0.35f, 0.24f, 0.82f, 0.87f)
-        drawPage(canvas, first, false)
-        drawLines(canvas, first, 2)
-        val layer = canvas.saveLayerAlpha(null, 190)
-        drawPage(canvas, second, true)
-        drawLines(canvas, second, 3)
-        canvas.restoreToCount(layer)
     }
 
     private fun drawSlide(canvas: Canvas, b: android.graphics.Rect) {

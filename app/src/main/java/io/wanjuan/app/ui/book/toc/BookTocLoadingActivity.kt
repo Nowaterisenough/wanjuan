@@ -67,7 +67,7 @@ class BookTocLoadingActivity :
         val cls = when {
             book.isVideo -> VideoPlayerActivity::class.java
             book.isAudio -> AudioPlayActivity::class.java
-            book.isImage && (book.isLocal || AppConfig.showMangaUi) -> ReadMangaActivity::class.java
+            !book.isLocal && book.isImage && AppConfig.showMangaUi -> ReadMangaActivity::class.java
             else -> ReadBookActivity::class.java
         }
 

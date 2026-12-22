@@ -23,36 +23,13 @@ import java.util.Locale
 
 internal fun ReadMenuWorkbench.buildAloud(body: LinearLayout) {
     val playing = BaseReadAloudService.isRun && !BaseReadAloudService.pause
-    mainAction(body, when {
-        playing -> "停止朗读"
-        BaseReadAloudService.isRun -> "继续朗读"
-        else -> "开始朗读"
-    }, if (playing) R.drawable.ic_stop_black_24dp else R.drawable.ic_play_outline_24dp) {
-        if (playing) ReadAloud.stop(context) else callbacks.onClickReadAloud()
-    }
-    val rate = AppConfig.speechRatePlay
-    rangeOption(body, "语速", rate, 0..maxOf(15, rate),
-        format = { if (it % 10 == 5) "${(it + 5) / 10}×" else String.format(Locale.ROOT, "%.1f×", (it + 5) / 10f) }, numeric = false) {
-        AppConfig.ttsFlowSys = false
-        setSpeechRate(it)
-    }
-    val timers = listOf(0, 15, 30, 60)
-    val timer = if (BaseReadAloudService.isRun) BaseReadAloudService.timeMinute else AppConfig.ttsTimer
-    segmentedOption(body, "定时停止", listOf("关闭", "15 分", "30 分", "60 分"), timers.indexOf(timer)) {
-        if (BaseReadAloudService.isRun) ReadAloud.setTimer(context, timers[it])
-        else AppConfig.ttsTimer = timers[it]
-    }
-    toggleOption(body, "朗读高亮", AppConfig.readAloudHighlight, change = ::setHighlight)
-    option(body, "朗读声音") { advanced(Advanced.VOICE) }
-}
-
-private fun ReadMenuWorkbench.playbackControls(body: LinearLayout) {
-    val playing = BaseReadAloudService.isRun && !BaseReadAloudService.pause
+    body.addView(text("${if (playing) "正在朗读" else "准备朗读"} · ${ReadBook.book?.name.orEmpty()}", Ui.TEXT_CAPTION, palette.secondary), LayoutParams(-1, dp(28)))
+    body.addView(text(ReadBook.curTextChapter?.title.orEmpty(), Ui.TEXT_TITLE).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(0, dp(6), 0, dp(12)) })
     val controls = row()
     val buttons = listOf(Triple("停止", R.drawable.ic_stop_black_24dp, { ReadAloud.stop(context) }), Triple("上段", R.drawable.ic_skip_previous, { ReadAloud.prevParagraph(context) }), Triple(if (playing) "暂停" else "播放", if (playing) R.drawable.ic_pause_24dp else R.drawable.ic_play_24dp, { callbacks.onClickReadAloud() }), Triple("下段", R.drawable.ic_skip_next, { ReadAloud.nextParagraph(context) }))
     buttons.forEachIndexed { index, (name, res, action) ->
         controls.addView(icon(res, name, if (index == 2) Color.WHITE else palette.secondary) {
-            action(); postDelayed({ if (page == Page.ALOUD_DETAILS) refresh() }, 250)
+            action(); postDelayed({ if (page == Page.ALOUD) refresh() }, 250)
         }.apply {
             background = rounded(if (index == 2) accent else palette.well)
         }, LayoutParams(0, dp(Ui.CONTROL_NORMAL), 1f).apply { marginEnd = dp(8) })
@@ -68,6 +45,7 @@ private fun ReadMenuWorkbench.playbackControls(body: LinearLayout) {
         refresh()
     }
     if (!following) manualRateRow(body)
+    actionRow(body, "播放选项", "本次定时 · 高亮 · 章节") { show(Page.ALOUD_DETAILS) }
 }
 
 private fun ReadMenuWorkbench.manualRateRow(body: LinearLayout): Unit = with(this) {
@@ -117,17 +95,15 @@ internal fun ReadMenuWorkbench.updateAloudTimer(minutes: Int) {
     timerValue?.text = timerLabel(minutes)
 }
 
-private fun ReadMenuWorkbench.setHighlight(enabled: Boolean) {
-    AppConfig.readAloudHighlight = enabled
-    ReadBook.curTextChapter?.let { chapter ->
-        val pageIndex = ReadBook.durPageIndex
-        chapter.getPage(pageIndex)?.upPageAloudSpan(ReadBook.durChapterPos - chapter.getReadLength(pageIndex))
-    }
-    postEvent(EventBus.UP_CONFIG, arrayListOf(6, 9, 11))
-}
-
 internal fun ReadMenuWorkbench.buildAloudDetails(body: LinearLayout) {
-    playbackControls(body)
+    switchRow(body, "高亮正在朗读的段落", AppConfig.readAloudHighlight) {
+        AppConfig.readAloudHighlight = it
+        ReadBook.curTextChapter?.let { chapter ->
+            val pageIndex = ReadBook.durPageIndex
+            chapter.getPage(pageIndex)?.upPageAloudSpan(ReadBook.durChapterPos - chapter.getReadLength(pageIndex))
+        }
+        postEvent(EventBus.UP_CONFIG, arrayListOf(6, 9, 11))
+    }
     if (BaseReadAloudService.isRun) {
         timerValue = actionRow(body, "本次定时停止", timerLabel(BaseReadAloudService.timeMinute)) {
             selectTimer("本次定时停止", BaseReadAloudService.timeMinute) {

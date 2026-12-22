@@ -39,8 +39,6 @@ import androidx.lifecycle.lifecycleScope
 import com.bumptech.glide.Glide
 import com.bumptech.glide.request.RequestOptions
 import io.wanjuan.app.R
-import io.wanjuan.app.lib.theme.GlassStyle
-import io.wanjuan.app.lib.theme.applyMistHeader
 import io.wanjuan.app.base.VMBaseActivity
 import io.wanjuan.app.constant.BookType
 import io.wanjuan.app.constant.EventBus
@@ -338,13 +336,9 @@ class BookInfoActivity :
         val actionColor = ContextCompat.getColor(this@BookInfoActivity, R.color.book_info_frost)
         val strokeColor = ContextCompat.getColor(this@BookInfoActivity, R.color.glass_stroke)
         val transparent = Color.TRANSPARENT
-        ivCoverC.radius = UiCorner.scaledDp(9f)
-        ivCoverC.cardElevation = if (AppConfig.isEInkMode) 0f else 6f.dpToPx()
-        tvRead.setRadius(26)
-        GlassStyle.pressFeedback(tvRead)
-        GlassStyle.pressFeedback(tvShelf)
+        ivCoverC.radius = UiCorner.panelRadius(this@BookInfoActivity)
         listOfNotNull(llDetailPanel, llInfoPage, llDetailContentPanel).forEach {
-            it.background = GlassStyle.surface(this@BookInfoActivity, tint = panelColor)
+            it.background = UiCorner.rounded(panelColor, UiCorner.panelRadius(this@BookInfoActivity))
         }
         tvIntroToggle.background = UiCorner.actionSelector(
             transparent, menuColor, UiCorner.actionRadius(this@BookInfoActivity)
@@ -357,7 +351,7 @@ class BookInfoActivity :
         tvShelf.background = UiCorner.actionStrokeSelector(
             actionColor,
             menuColor,
-            UiCorner.scaledDp(26f),
+            UiCorner.actionRadius(this@BookInfoActivity),
             1.dpToPx(),
             strokeColor
         )
@@ -641,9 +635,7 @@ class BookInfoActivity :
         }
         showCover(book)
         tvName.text = book.name
-        val author = book.getRealAuthor()
-        tvAuthor.isVisible = author.isNotBlank()
-        tvAuthor.text = if (author.isBlank()) "" else getString(R.string.author_show, author)
+        tvAuthor.text = getString(R.string.author_show, book.getRealAuthor())
         tvOrigin.text = getString(R.string.origin_show, book.originName)
         tvLasted.text = getString(R.string.lasted_show, book.latestChapterTitle)
         upReadTime(book.name, book.author)
@@ -684,7 +676,7 @@ class BookInfoActivity :
         llToc.isVisible = started && title.isNotBlank()
         dividerToc?.isVisible = llToc.isVisible
         if (llToc.isVisible) {
-            val position = if (manga && (value.isLocal || AppConfig.showMangaUi)) {
+            val position = if (manga && !value.isLocal && AppConfig.showMangaUi) {
                 getString(R.string.manga_position, title, value.durChapterPos.coerceAtLeast(0) + 1)
             } else title
             tvToc.text = getString(R.string.detail_read_until, position)
@@ -962,8 +954,6 @@ class BookInfoActivity :
             binding.vwBg.setBackgroundColor(0x50000000)
             BookCover.loadBlur(this, detailBg, false, null)
                 .into(binding.bgBook)
-        } else {
-            binding.bgBook.applyMistHeader(340)
         }
     }
 
@@ -1637,7 +1627,7 @@ class BookInfoActivity :
                 Intent(
                     this,
                     when {
-                        book.isImage && (book.isLocal || AppConfig.showMangaUi) -> ReadMangaActivity::class.java
+                        !book.isLocal && book.isImage && AppConfig.showMangaUi -> ReadMangaActivity::class.java
                         else -> ReadBookActivity::class.java
                     }
                 )

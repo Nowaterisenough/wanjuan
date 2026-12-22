@@ -2,14 +2,18 @@ package io.wanjuan.app.ui.book.read.page
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.graphics.Canvas
-import androidx.core.view.children
+import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.LayerDrawable
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.ViewGroup
+import com.airbnb.lottie.FontAssetDelegate
+import com.airbnb.lottie.ImageAssetDelegate
 import android.widget.FrameLayout
+import com.airbnb.lottie.LottieImageAsset
 import com.airbnb.lottie.LottieDrawable
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toDrawable
@@ -36,12 +40,16 @@ import io.wanjuan.app.ui.widget.BatteryView
 import io.wanjuan.app.utils.activity
 import io.wanjuan.app.utils.applyNavigationBarPadding
 import io.wanjuan.app.utils.applyStatusBarPadding
+import io.wanjuan.app.utils.decodeBase64DataUrlBytes
 import io.wanjuan.app.utils.dpToPx
 import io.wanjuan.app.utils.gone
+import io.wanjuan.app.utils.SvgUtils
 import io.wanjuan.app.utils.setOnApplyWindowInsetsListenerCompat
 import io.wanjuan.app.utils.setTextIfNotEqual
 import splitties.views.backgroundColor
+import java.io.ByteArrayInputStream
 import java.util.Date
+import org.json.JSONObject
 
 /**
  * 页面视图
@@ -65,7 +73,16 @@ class PageView(context: Context) : FrameLayout(context) {
     private var isMainView = false
     private var currentTextPage: TextPage? = null
     private var advancedTitleLottieKey: String? = null
-    private val titleAssets = TitleAnimationAssets()
+    private val lottieImageCache = object : LinkedHashMap<String, android.graphics.Bitmap>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, android.graphics.Bitmap>?): Boolean {
+            return size > MAX_LOTTIE_IMAGE_CACHE_SIZE
+        }
+    }
+    private val styledLottieJsonCache = object : LinkedHashMap<String, String>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?): Boolean {
+            return size > MAX_STYLED_LOTTIE_CACHE_SIZE
+        }
+    }
     var isScroll = false
 
     val headerHeight: Int
@@ -94,14 +111,16 @@ class PageView(context: Context) : FrameLayout(context) {
 
     override fun onDetachedFromWindow() {
         binding.advancedTitleLottie.cancelAnimation()
-        titleAssets.clear()
+        synchronized(lottieImageCache) {
+            lottieImageCache.clear()
+        }
+        synchronized(styledLottieJsonCache) {
+            styledLottieJsonCache.clear()
+        }
         super.onDetachedFromWindow()
     }
 
     fun upStyle() = binding.run {
-        // A style change replaces the text paints even when the same chapter stays open.
-        contentTextView.menuPage?.invalidateLayout()
-        contentTextView.invalidate()
         upTipStyle()
         ReadBookConfig.let {
             val textColor = it.textColor
@@ -188,15 +207,31 @@ class PageView(context: Context) : FrameLayout(context) {
      * 更新阅读信息
      */
     private fun upTipStyle(textPage: TextPage? = currentTextPage) = binding.run {
+        val isEpub = ReadBook.book?.isEpub == true
         tvHeaderLeft.tag = null
         tvHeaderMiddle.tag = null
         tvHeaderRight.tag = null
         tvFooterLeft.tag = null
         tvFooterMiddle.tag = null
         tvFooterRight.tag = null
-        // ContentTextView owns the remaining viewport, including native EPUB layout.
-        llHeader.isGone = !ReadTipConfig.headerVisible
-        llFooter.isGone = !ReadTipConfig.footerVisible
+        llHeader.isGone = if (isEpub) {
+            true
+        } else {
+            when (ReadTipConfig.headerMode) {
+                1 -> false
+                2 -> true
+                else -> !ReadBookConfig.hideStatusBar
+            }
+        }
+        llFooter.isGone = if (isEpub) {
+            true
+        } else {
+            when (ReadTipConfig.footerMode) {
+                1 -> true
+                2 -> !ReadBookConfig.hideStatusBar
+                else -> false
+            }
+        }
         ReadTipConfig.apply {
             tvHeaderLeft.isGone = tipHeaderLeft == none
             tvHeaderRight.isGone = tipHeaderRight == none
@@ -381,16 +416,6 @@ class PageView(context: Context) : FrameLayout(context) {
         binding.contentTextView.setContent(textPage, resetPageOffset)
     }
 
-    internal fun capturePreviewRestore(): () -> Unit {
-        val original = textPage
-        val offset = binding.contentTextView.pageOffset
-        return {
-            setContent(original, resetPageOffset = false)
-            binding.contentTextView.setPageOffset(offset)
-            setContentDescription(original.text)
-        }
-    }
-
     fun previewChapterProgress(textPage: TextPage, pageOffset: Int) {
         currentTextPage = textPage
         upTipStyle(textPage)
@@ -499,46 +524,6 @@ class PageView(context: Context) : FrameLayout(context) {
         select: (textPos: TextPos) -> Unit,
     ) {
         return binding.contentTextView.selectText(x - imgBgPaddingStart, y - headerHeight, select)
-    }
-
-    /** Draw the same laid-out page without moving the reader, its selection or the menu. */
-    internal fun drawPreview(canvas: Canvas, targetWidth: Int, targetHeight: Int) {
-        val page = binding.vwRoot
-        if (page.width == 0 || page.height == 0) return
-        val scale = minOf(targetWidth.toFloat() / page.width, targetHeight.toFloat() / page.height)
-        val saved = canvas.save()
-        canvas.translate((targetWidth - page.width * scale) / 2f, (targetHeight - page.height * scale) / 2f)
-        canvas.scale(scale, scale)
-        canvas.clipRect(0, 0, page.width, page.height)
-        page.background?.draw(canvas)
-        // Drawing a child directly bypasses the temporary alpha applied to header/footer by fitMenu.
-        for (child in page.children) {
-            if (child.visibility != VISIBLE || child.width == 0 || child.height == 0) continue
-            val layer = canvas.save()
-            canvas.translate(child.x, child.y)
-            canvas.clipRect(0, 0, child.width, child.height)
-            if (child === binding.contentTextView) binding.contentTextView.drawPreview(canvas)
-            else child.draw(canvas)
-            canvas.restoreToCount(layer)
-        }
-        canvas.restoreToCount(saved)
-    }
-
-    internal fun fitMenu(top: Int, bottom: Int, rail: Int, fade: Boolean = false) = binding.run {
-        // The zero bounds are the explicit menu dismissal. An open, tall sheet can leave no space.
-        val enabled = (top != 0 || bottom != 0) && !isScroll
-        llHeader.alpha = if (enabled) 0f else 1f
-        llFooter.alpha = llHeader.alpha
-        val rect = android.graphics.Rect(
-            ChapterProvider.paddingLeft,
-            (top - contentTextView.top).coerceAtLeast(0),
-            contentTextView.width - maxOf(ChapterProvider.paddingRight, rail),
-            (bottom - contentTextView.top).coerceAtMost(contentTextView.height)
-        )
-        contentTextView.menuPage = if (enabled) {
-            MenuPageLayout(rect, fade && rect.height() > 60.dpToPx())
-        } else null
-        contentTextView.invalidate()
     }
 
     fun getCurVisiblePage(): TextPage {
@@ -667,9 +652,10 @@ class PageView(context: Context) : FrameLayout(context) {
         }
         lottieView.translationY = block.offsetY
         lottieView.repeatCount = LottieDrawable.INFINITE
-        titleAssets.attach(lottieView)
+        lottieView.setFontAssetDelegate(defaultFontAssetDelegate)
+        lottieView.setImageAssetDelegate(dataUriImageAssetDelegate)
         val json = block.payload?.takeIf { it.isNotBlank() }
-        val resolvedJson = json?.let(titleAssets::styledJson)
+        val resolvedJson = json?.let { applyLottieTextFallbackStyle(it) }
         val nextKey = resolvedJson?.let { "advanced_title:${it.hashCode()}" } ?: "advanced_title:raw"
         if (advancedTitleLottieKey != nextKey) {
             advancedTitleLottieKey = nextKey
@@ -699,12 +685,124 @@ class PageView(context: Context) : FrameLayout(context) {
     }
 
     private fun advancedTitleTextSizeSp(): Float {
-        return with(ReadBookConfig) { (textSize + titleSize).coerceAtLeast(1).toFloat() }
+        return with(ReadBookConfig) {
+            (textSize + titleSize * ADVANCED_TITLE_SIZE_FACTOR).coerceAtLeast(1f)
+        }
     }
 
     private fun advancedTitleScale(): Float {
         return with(ReadBookConfig) {
             (advancedTitleTextSizeSp() / textSize.coerceAtLeast(1)).coerceIn(0.6f, 2.5f)
+        }
+    }
+
+    private fun applyLottieTextFallbackStyle(rawJson: String): String {
+        val fallbackColor = ReadBookConfig.textColor
+        val fallbackHex = String.format("#%06X", 0xFFFFFF and fallbackColor)
+        val fallbackFont = "wanjuan_default_font"
+        val cacheKey = "${rawJson.hashCode()}:$fallbackHex"
+        synchronized(styledLottieJsonCache) {
+            styledLottieJsonCache[cacheKey]?.let { return it }
+        }
+        return runCatching {
+            val root = JSONObject(rawJson)
+            val layers = root.optJSONArray("layers") ?: return rawJson
+            for (i in 0 until layers.length()) {
+                val layer = layers.optJSONObject(i) ?: continue
+                if (layer.optInt("ty") != 5) continue
+                val text = layer.optJSONObject("t") ?: continue
+                val d = text.optJSONObject("d") ?: continue
+                val kArr = d.optJSONArray("k") ?: continue
+                for (j in 0 until kArr.length()) {
+                    val keyFrame = kArr.optJSONObject(j) ?: continue
+                    val style = keyFrame.optJSONObject("s") ?: continue
+                    if (!style.has("f") || style.optString("f").isBlank()) {
+                        style.put("f", fallbackFont)
+                    }
+                    if (!style.has("fc") || style.optJSONArray("fc") == null) {
+                        style.put("fc", parseColorArray(fallbackHex))
+                    }
+                }
+            }
+            val fonts = root.optJSONObject("fonts") ?: JSONObject().also { root.put("fonts", it) }
+            val list = fonts.optJSONArray("list") ?: org.json.JSONArray().also { fonts.put("list", it) }
+            var hasFont = false
+            for (i in 0 until list.length()) {
+                val item = list.optJSONObject(i) ?: continue
+                if (item.optString("fName") == fallbackFont) {
+                    hasFont = true
+                    break
+                }
+            }
+            if (!hasFont) {
+                list.put(JSONObject().apply {
+                    put("fName", fallbackFont)
+                    put("fFamily", fallbackFont)
+                    put("fStyle", "Regular")
+                    put("ascent", 75)
+                })
+            }
+            root.toString()
+        }.getOrDefault(rawJson).also { styledJson ->
+            synchronized(styledLottieJsonCache) {
+                styledLottieJsonCache[cacheKey] = styledJson
+            }
+        }
+    }
+
+    private fun parseColorArray(hex: String): org.json.JSONArray {
+        val color = Color.parseColor(hex)
+        return org.json.JSONArray().apply {
+            put(Color.red(color) / 255.0)
+            put(Color.green(color) / 255.0)
+            put(Color.blue(color) / 255.0)
+        }
+    }
+
+    private val dataUriImageAssetDelegate = ImageAssetDelegate { asset: LottieImageAsset ->
+        val source = resolveLottieAssetSource(asset) ?: return@ImageAssetDelegate null
+        synchronized(lottieImageCache) {
+            lottieImageCache[source]?.let { return@ImageAssetDelegate it }
+        }
+        val bitmap = loadLottieAssetBitmap(source)
+        if (bitmap != null) {
+            synchronized(lottieImageCache) {
+                lottieImageCache[source] = bitmap
+            }
+        }
+        bitmap
+    }
+
+    private fun resolveLottieAssetSource(asset: LottieImageAsset): String? {
+        val candidates = arrayListOf<String>()
+        asset.fileName?.let { candidates.add(it) }
+        if (!asset.dirName.isNullOrBlank() && !asset.fileName.isNullOrBlank()) {
+            candidates.add(asset.dirName + asset.fileName)
+        }
+        return candidates.firstOrNull { candidate ->
+            candidate.startsWith("data:image", ignoreCase = true)
+        }
+    }
+
+    private fun loadLottieAssetBitmap(source: String): android.graphics.Bitmap? {
+        return runCatching {
+            val bytes = source.decodeBase64DataUrlBytes() ?: return@runCatching null
+            decodeBitmapByType(source, bytes)
+        }.getOrNull()
+    }
+
+    private fun decodeBitmapByType(source: String, bytes: ByteArray): android.graphics.Bitmap? {
+        val lower = source.lowercase()
+        return if (lower.contains("image/svg+xml") || lower.endsWith(".svg")) {
+            SvgUtils.createBitmap(ByteArrayInputStream(bytes), 1200, 1200)
+        } else {
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        }
+    }
+
+    private val defaultFontAssetDelegate = object : FontAssetDelegate() {
+        override fun fetchFont(fontFamily: String): Typeface {
+            return ChapterProvider.titlePaint.typeface ?: ChapterProvider.typeface ?: Typeface.DEFAULT
         }
     }
 
@@ -717,4 +815,10 @@ class PageView(context: Context) : FrameLayout(context) {
     fun hasNativeSelection(): Boolean = binding.contentTextView.hasNativeSelection()
 
     val selectStartPos get() = binding.contentTextView.selectStart
+
+    private companion object {
+        const val ADVANCED_TITLE_SIZE_FACTOR = 1.25f
+        const val MAX_STYLED_LOTTIE_CACHE_SIZE = 6
+        const val MAX_LOTTIE_IMAGE_CACHE_SIZE = 4
+    }
 }

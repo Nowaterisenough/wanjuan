@@ -74,64 +74,6 @@ object ReadBook : CoroutineScope by MainScope() {
         }
     var callBack: CallBack? = null
     var inBookshelf = false
-    @Volatile internal var progressIndex = ChapterProgressIndex.uniform(0)
-        private set
-
-    private fun loadProgressIndex(owner: Book) {
-        val initial = ChapterProgressIndex.uniform(chapterSize)
-        progressIndex = initial
-        launch(IO) {
-            val counts = runCatching { appDb.bookChapterDao.progressLengths(owner.bookUrl) }.getOrNull() ?: return@launch
-            if (counts.size != initial.count || progressIndex !== initial) return@launch
-            val index = ChapterProgressIndex.fromCounts(counts)
-            withContext(Main) {
-                if (progressIndex === initial && book === owner) {
-                    progressIndex = index
-                    callBack?.refreshProgress()
-                }
-            }
-        }
-    }
-
-    fun progressRatio(chapter: Int, pages: Int, page: Int): Double {
-        val current = curTextChapter?.takeIf { it.chapter.index == chapter && it.pageSize == pages }
-        val within = when {
-            current != null && current.isCompleted && page == pages - 1 && pages > 1 && chapter == chapterSize - 1 -> 1.0
-            current != null && current.isCompleted -> {
-                val last = current.lastPage
-                val length = if (last == null) 0 else last.chapterPosition + last.charSize
-                current.getReadLength(page).toDouble() / length.coerceAtLeast(1)
-            }
-            else -> page.toDouble() / pages.coerceAtLeast(1)
-        }
-        val map = progressIndex.takeIf { it.count == chapterSize } ?: ChapterProgressIndex.uniform(chapterSize)
-        return map.ratio(chapter, within)
-    }
-
-    fun seekBook(fraction: Double) {
-        if (chapterSize <= 0) return
-        val owner = book ?: return
-        val map = progressIndex.takeIf { it.count == chapterSize } ?: ChapterProgressIndex.uniform(chapterSize)
-        val target = map.locate(fraction)
-        fun seek() {
-            val text = curTextChapter ?: return
-            if (owner !== book || durChapterIndex != target.chapter || text.chapter.index != target.chapter) return
-            val end = text.lastPage ?: return
-            val offset = ((end.chapterPosition + end.charSize) * target.fraction).toInt()
-            skipToPage(text.getPageIndexByCharIndex(offset).coerceIn(0, text.lastIndex))
-        }
-        if (target.chapter == durChapterIndex && curTextChapter?.isCompleted == true) seek()
-        else openChapter(target.chapter, success = ::seek)
-    }
-
-    fun markEndOfBook() {
-        val current = curTextChapter ?: return
-        if (durChapterIndex != chapterSize - 1 || !current.isLastIndex(durPageIndex) ||
-            current.lastPage?.isMsgPage != false) return
-        book?.config?.readingPosition = ReadingPosition(durChapterIndex, durChapterPos, chapterSize, 1.0, true)
-        saveRead(true)
-    }
-
     var chapterSize = 0
     var simulatedChapterSize = 0
     var durChapterIndex = 0
@@ -191,7 +133,6 @@ object ReadBook : CoroutineScope by MainScope() {
         ReadBook.book = book
         refreshParagraphRuleLayoutKey()
         chapterSize = appDb.bookChapterDao.getChapterCount(book.bookUrl)
-        loadProgressIndex(book)
         simulatedChapterSize = if (book.readSimulating()) {
             book.simulatedTotalChapterNum()
         } else {
@@ -222,7 +163,6 @@ object ReadBook : CoroutineScope by MainScope() {
         ReadBook.book = book
         refreshParagraphRuleLayoutKey()
         chapterSize = appDb.bookChapterDao.getChapterCount(book.bookUrl)
-        loadProgressIndex(book)
         simulatedChapterSize = if (book.readSimulating()) {
             book.simulatedTotalChapterNum()
         } else {
@@ -577,8 +517,7 @@ object ReadBook : CoroutineScope by MainScope() {
         upContent: Boolean = true,
         success: (() -> Unit)? = null
     ) {
-        if (index in 0 until chapterSize) {
-            if (index == 0 && durChapterPos == 0) book?.readConfig?.readingPosition = null
+        if (index < chapterSize) {
             clearTextChapter()
             if (upContent) callBack?.upContent()
             durChapterIndex = index
@@ -1124,17 +1063,6 @@ object ReadBook : CoroutineScope by MainScope() {
         val book = currentSession.book
         val chapterIndex = durChapterIndex
         val chapterPos = durChapterPos
-        val current = curTextChapter
-        if (current != null && current.chapter.index == chapterIndex && current.isCompleted &&
-            current.pageSize > 0 && current.lastPage?.isMsgPage == false && progressUpdatedAt == null) {
-            val page = current.getPageIndexByCharIndex(chapterPos)
-            val marked = book.readConfig?.readingPosition?.let {
-                it.finished && it.count == chapterSize && it.position == chapterPos && it.chapter == chapterIndex
-            } == true
-            val done = chapterIndex == chapterSize - 1 && page == current.lastIndex && (page > 0 || marked)
-            val ratio = if (done) 1.0 else progressRatio(chapterIndex, current.pageSize, page).coerceAtMost(.999)
-            book.config.readingPosition = ReadingPosition(chapterIndex, chapterPos, chapterSize, ratio, done, progressIndex.estimated && !done)
-        }
         val durTime = System.currentTimeMillis()
         val saved = CompletableDeferred<Unit>()
         executor.execute {
@@ -1220,7 +1148,6 @@ object ReadBook : CoroutineScope by MainScope() {
         if (newBook.isSameNameAuthor(book)) {
             book = newBook
             chapterSize = newBook.totalChapterNum
-            loadProgressIndex(newBook)
             simulatedChapterSize = newBook.simulatedTotalChapterNum()
             if (simulatedChapterSize > 0 && durChapterIndex > simulatedChapterSize - 1) {
                 durChapterIndex = simulatedChapterSize - 1
@@ -1292,7 +1219,6 @@ object ReadBook : CoroutineScope by MainScope() {
             success: (() -> Unit)? = null
         )
 
-        fun refreshProgress() = Unit
         fun pageChanged()
 
         fun contentLoadFinish()

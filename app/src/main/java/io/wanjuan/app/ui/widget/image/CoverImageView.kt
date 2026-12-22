@@ -14,7 +14,6 @@ import android.util.AttributeSet
 import android.view.View
 import android.view.ViewGroup
 import androidx.appcompat.widget.AppCompatImageView
-import androidx.core.content.res.use
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import com.bumptech.glide.Glide
@@ -26,7 +25,6 @@ import com.bumptech.glide.request.RequestListener
 import com.bumptech.glide.request.RequestOptions
 import com.bumptech.glide.request.target.Target
 import com.bumptech.glide.signature.ObjectKey
-import io.wanjuan.app.R
 import io.wanjuan.app.constant.AppPattern
 import io.wanjuan.app.help.CoverThumbnailCache
 import io.wanjuan.app.help.config.AppConfig
@@ -68,9 +66,6 @@ open class CoverImageView @JvmOverloads constructor(
         private val nameBitmapCache by lazy { LruCache<String, Bitmap>(33) }
         private val needNameBitmap by lazy { LruCache<String, Boolean>(99) }
     }
-    internal var heightRatio = context.obtainStyledAttributes(attrs, R.styleable.CoverImageView).use {
-        it.getFloat(R.styleable.CoverImageView_coverHeightRatio, 4f / 3f)
-    }
     private var viewWidth: Float = 0f
     private var viewHeight: Float = 0f
     private var currentJob: Job? = null
@@ -101,7 +96,7 @@ open class CoverImageView @JvmOverloads constructor(
         if (params != null) {
             val width = params.width
             if (width >= 0) {
-                params.height = (width * heightRatio).toInt()
+                params.height = width * 4 / 3
             } else {
                 params.height = ViewGroup.LayoutParams.WRAP_CONTENT
             }
@@ -111,7 +106,7 @@ open class CoverImageView @JvmOverloads constructor(
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val measuredWidth = MeasureSpec.getSize(widthMeasureSpec)
-        val measuredHeight = (measuredWidth * heightRatio).toInt()
+        val measuredHeight = measuredWidth * 4 / 3
         super.onMeasure(
             widthMeasureSpec,
             MeasureSpec.makeMeasureSpec(measuredHeight, MeasureSpec.EXACTLY)

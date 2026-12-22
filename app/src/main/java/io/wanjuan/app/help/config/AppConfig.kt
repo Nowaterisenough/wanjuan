@@ -218,7 +218,7 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
         }
 
     var showUnread: Boolean
-        get() = appCtx.getPrefBoolean(PreferKey.showUnread, false)
+        get() = appCtx.getPrefBoolean(PreferKey.showUnread, true)
         set(value) {
             appCtx.putPrefBoolean(PreferKey.showUnread, value)
         }
@@ -268,12 +268,11 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
         }
 
     var bookshelfLayout: Int
-        get() = appCtx.getPrefInt(PreferKey.bookshelfLayout, 3)
+        get() = appCtx.getPrefInt(PreferKey.bookshelfLayout, 0)
         set(value) {
             val previous = bookshelfLayout
             appCtx.putPrefInt(PreferKey.bookshelfLayout, value)
             if (value in 0..1) {
-                if (previous >= 2) appCtx.putPrefInt(PreferKey.bookshelfGridColumns, previous.coerceAtMost(7))
                 appCtx.putPrefInt(PreferKey.bookshelfListLayout, value)
             } else if (value >= 2) {
                 if (previous in 0..1) appCtx.putPrefInt(PreferKey.bookshelfListLayout, previous)
@@ -366,7 +365,7 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
         }
 
     val showRSS: Boolean
-        get() = appCtx.getPrefBoolean(PreferKey.showRss, true)
+        get() = appCtx.getPrefBoolean(PreferKey.showRss, false)
 
     var bookshelfHiddenTags: Map<Long, Set<String>>
         get() {
@@ -1087,7 +1086,7 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
         set(value) { appCtx.putPrefBoolean("readerAloudHighlight", value) }
 
     var systemTypefaces: Int
-        get() = appCtx.getPrefInt(PreferKey.systemTypefaces, 1)
+        get() = appCtx.getPrefInt(PreferKey.systemTypefaces)
         set(value) {
             appCtx.putPrefInt(PreferKey.systemTypefaces, value)
         }

@@ -1,6 +1,5 @@
 package io.wanjuan.app.ui.book.read
 
-import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.text.TextUtils
@@ -27,7 +26,6 @@ import io.wanjuan.app.ui.book.read.ReadMarginPreviewView.Mode
 import io.wanjuan.app.ui.book.read.config.AdvancedTitleConfigDialog
 import io.wanjuan.app.ui.book.read.config.ReaderSheetStyle
 import io.wanjuan.app.ui.book.read.config.ReaderUiStyle as Ui
-import io.wanjuan.app.ui.widget.BatteryView
 import io.wanjuan.app.ui.widget.number.NumberPickerDialog
 import io.wanjuan.app.ui.widget.seekbar.SeekBarChangeListener
 import io.wanjuan.app.utils.ColorUtils
@@ -39,13 +37,6 @@ import io.wanjuan.app.utils.showDialogFragment
 import io.wanjuan.app.utils.stackBlur
 import kotlin.math.roundToInt
 import kotlin.reflect.KMutableProperty0
-
-// The settings file uses a different order for automatic, visible and hidden in each area.
-internal fun tipDisplayModes(header: Boolean) = if (header) listOf(0, 1, 2) else listOf(2, 0, 1)
-
-internal fun tipDisplayLabels(context: Context) =
-    listOf(R.string.read_menu_display_auto, R.string.read_menu_display_always, R.string.hide)
-        .map { context.getString(it) }
 
 /** A single lazily inflated sheet edits the active appearance without copying its settings. */
 internal class ReaderLayoutEditor(
@@ -124,7 +115,7 @@ internal class ReaderLayoutEditor(
         if (!root.isVisible) return@run
         val colors = palette
         val title = mode == Mode.Title
-        val radius = Ui.dp(context, 26).toFloat()
+        val radius = Ui.dp(context, 16).toFloat()
         handle.background = Ui.rounded(context, colors.stroke, 2)
         tvLayoutMarginAdjustTitle.setText(when (mode) {
             Mode.Body -> R.string.reader_body_margins
@@ -138,6 +129,7 @@ internal class ReaderLayoutEditor(
         modeRow.isVisible = mode != Mode.Body
         modeLabel.isVisible = !title
         modeLabel.setTextColor(colors.textColor)
+        modeLabel.setText(if (isHeader) R.string.read_menu_header_display else R.string.read_menu_footer_display)
         tipSlots.isVisible = isTip
         layoutTipControls.isVisible = isTip
         topRule.isVisible = isTip
@@ -158,8 +150,6 @@ internal class ReaderLayoutEditor(
                     postEvent(EventBus.UP_CONFIG, arrayListOf(5))
                 }
             }
-            modeOptions.illustrate(listOf(Diagram.TitleStart, Diagram.TitleCenter, Diagram.TitleCustom,
-                Diagram.TitleHidden), modes.indexOf(ReadBookConfig.titleMode))
             modeOptions.getChildAt(2).contentDescription = context.getString(R.string.advanced_title_dialog_title)
         } else if (isTip) {
             renderTipControls()
@@ -177,7 +167,7 @@ internal class ReaderLayoutEditor(
         rightSpacing.root.isVisible = !title
         titleSize.root.isVisible = title
         if (title) {
-            bindSlider(titleSize, R.string.text_size, ReadBookConfig::titleSize, 38, ReadBookConfig.textSize, 18)
+            bindSlider(titleSize, R.string.text_size, ReadBookConfig::titleSize, 20)
         } else {
             val (left, right) = when (mode) {
                 Mode.Header -> ReadBookConfig::headerPaddingLeft to ReadBookConfig::headerPaddingRight
@@ -189,14 +179,13 @@ internal class ReaderLayoutEditor(
         }
         preview()
         layoutMarginAdjustContent.background = Ui.rounded(context,
-            ColorUtils.withAlpha(colors.surface, ReaderSheetStyle.menuOpacity), 26,
+            ColorUtils.withAlpha(colors.surface, ReaderSheetStyle.menuOpacity), 16,
             if (AppConfig.isEInkMode) colors.textColor else colors.stroke)
         configureGlass(background, radius)
     }
 
     private fun bindSlider(
-        row: ViewReaderMarginSliderBinding, title: Int, setting: KMutableProperty0<Int>, limit: Int = 100,
-        offset: Int = 0, minimum: Int = 0
+        row: ViewReaderMarginSliderBinding, title: Int, setting: KMutableProperty0<Int>, limit: Int = 100
     ) = with(row) {
         val name = context.getString(title)
         label.text = name
@@ -204,29 +193,19 @@ internal class ReaderLayoutEditor(
         value.setTextColor(palette.accentTextColor)
         slider.setOnSeekBarChangeListener(null)
         slider.contentDescription = name
-        val current = (setting.get() + offset).coerceAtLeast(minOf(minimum, 1))
-        val min = minOf(current, minimum).coerceAtLeast(0)
-        val max = maxOf(current, limit)
-        slider.max = max - min
+        slider.max = limit
         slider.keyProgressIncrement = 1
-        slider.progress = current - min
+        slider.progress = setting.get().coerceIn(0, limit)
         Ui.styleSlider(slider)
         fun display(n: Int) {
             value.text = n.toString()
             value.contentDescription = context.getString(R.string.reader_edit_value, name, n)
         }
         fun commit(n: Int) {
-            if (setting.get() == n - offset) return
-            setting.set(n - offset)
+            if (setting.get() == n) return
+            setting.set(n)
             display(n)
             preview()
-            binding.layoutMarginAdjustPreview.highlight(when (title) {
-                R.string.padding_top -> ReadMarginPreviewView.Edge.Top
-                R.string.padding_bottom -> ReadMarginPreviewView.Edge.Bottom
-                R.string.padding_left -> ReadMarginPreviewView.Edge.Left
-                R.string.padding_right -> ReadMarginPreviewView.Edge.Right
-                else -> ReadMarginPreviewView.Edge.Size
-            })
             ReadBookConfig.save()
             val flags = when (mode) {
                 Mode.Body -> arrayListOf(10, 5)
@@ -235,36 +214,38 @@ internal class ReaderLayoutEditor(
             }
             postEvent(EventBus.UP_CONFIG, flags)
         }
-        display(current)
+        display(slider.progress)
         slider.setOnSeekBarChangeListener(object : SeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                if (fromUser) commit(progress + min)
+                if (fromUser) commit(progress)
             }
             override fun onStopTrackingTouch(seekBar: SeekBar) = Unit
         })
         value.setOnClickListener {
             NumberPickerDialog(context, styleDialog = Ui::styleDialog)
-                .setTitle(name).setMinValue(min).setMaxValue(max).setValue(slider.progress + min)
-                .show { slider.progress = it - min; commit(it) }
+                .setTitle(name).setMinValue(0).setMaxValue(limit).setValue(slider.progress)
+                .show { slider.progress = it; commit(it) }
         }
     }
 
-    private fun preview() {
-        binding.layoutMarginAdjustPreview.showSettings(mode)
+    private fun preview() = with(binding) {
+        val title = mode == Mode.Title
+        layoutMarginAdjustPreview.update(mode, topSpacing.slider.progress, bottomSpacing.slider.progress,
+            if (title) 0 else leftSpacing.slider.progress, if (title) 0 else rightSpacing.slider.progress,
+            ReadBookConfig.titleSize, ReadBookConfig.titleMode, isTip && divider.get(),
+            if (isTip) activeSlots.map { it.get() != ReadTipConfig.none } else emptyList())
     }
 
     private fun renderTipControls(): Unit = with(binding) {
         val colors = palette
-        val labels = tipDisplayLabels(context)
+        val labels = listOf(R.string.read_menu_display_auto, R.string.read_menu_display_always, R.string.hide)
+            .map { context.getString(it) }
         val display = if (isHeader) ReadTipConfig::headerMode else ReadTipConfig::footerMode
-        val modes = tipDisplayModes(isHeader)
-        val visible = if (isHeader) ReadTipConfig.headerVisible else ReadTipConfig.footerVisible
-        val name = context.getString(if (isHeader) R.string.read_menu_header_display else R.string.read_menu_footer_display)
-        modeLabel.text = if (display.get() == modes.first() && !visible) "$name\n当前已隐藏" else name
+        // The stored values for automatic, visible and hidden differ for headers and footers.
+        val modes = if (isHeader) listOf(0, 1, 2) else listOf(2, 0, 1)
         Ui.segments(modeOptions, labels, modes.indexOf(display.get())) { index ->
             if (display.get() != modes[index]) changeTip { display.set(modes[index]) }
         }
-        modeOptions.illustrate(List(3) { if (isHeader) Diagram.Header else Diagram.Footer }, modes.indexOf(display.get()))
         dividerLabel.setTextColor(colors.textColor)
         Ui.tintSwitch(showDivider)
         showDivider.isChecked = divider.get()
@@ -300,20 +281,14 @@ internal class ReaderLayoutEditor(
                 isFocusable = true
                 background = Ui.rounded(context, colors.panel, 10)
                 contentDescription = "$label $selection"
-                addView(BatteryView(context).apply {
+                addView(TextView(context).apply {
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                    textSize = 12f
-                    setColor(colors.accentTextColor)
+                    text = label
+                    gravity = Gravity.CENTER
+                    textSize = Ui.TEXT_CAPTION.toFloat()
+                    setTextColor(colors.secondaryTextColor)
                     includeFontPadding = false
-                    val type = key.get()
-                    if (type == ReadTipConfig.battery || type == ReadTipConfig.timeBattery) {
-                        isBattery = true
-                        setBattery(80, if (type == ReadTipConfig.timeBattery) "9:41" else null)
-                    } else {
-                        text = tipSample(type).ifEmpty { label }
-                        if (type == ReadTipConfig.none) setColor(colors.secondaryTextColor)
-                    }
-                }, LinearLayout.LayoutParams(-2, -2))
+                })
                 addView(TextView(context).apply {
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                     text = selection

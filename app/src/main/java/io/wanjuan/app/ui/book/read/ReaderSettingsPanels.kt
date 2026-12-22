@@ -15,7 +15,6 @@ import io.wanjuan.app.help.config.ReadBookConfig
 import io.wanjuan.app.ui.book.read.ReadMenuWorkbench.Advanced
 import io.wanjuan.app.ui.book.read.ReadMenuWorkbench.Page
 import io.wanjuan.app.ui.book.read.config.ReaderUiStyle as Ui
-import io.wanjuan.app.utils.getPrefBoolean
 import io.wanjuan.app.utils.getPrefString
 import io.wanjuan.app.utils.postEvent
 import io.wanjuan.app.utils.putPrefBoolean
@@ -57,7 +56,7 @@ private fun ReadMenuWorkbench.settingsActions(body: LinearLayout, menu: Menu): M
     }
     // The book, source and sync state determine which menu items are available.
     return visible.filterNot {
-        it.itemId in shortcuts || it.itemId == R.id.menu_read_search
+        it.itemId in shortcuts || it.itemId == R.id.menu_read_search || it.itemId == R.id.menu_read_ai
     }.groupBy { item ->
         when (item.itemId) {
             R.id.menu_get_progress, R.id.menu_cover_progress -> R.string.reader_settings_sync
@@ -100,26 +99,6 @@ private fun ReadMenuWorkbench.settingsActionRow(body: LinearLayout, menu: Menu, 
 }
 
 internal fun ReadMenuWorkbench.buildSettings(body: LinearLayout) {
-    option(body, "外观范围", scopeLabel) { showScopeSheet() }
-    option(body, "翻页设置", "动画、自动翻页") { showTurningSheet() }
-    segmentedOption(body, "点击翻页", listOf("默认", "左手", "右手", "关"), TouchAreaEditor.preset(context)) {
-        TouchAreaEditor.applyPreset(context, it)
-    }
-    toggleOption(body, "章节缩略条", context.getPrefBoolean(PreferKey.showChapterMinimap, true)) {
-        context.putPrefBoolean(PreferKey.showChapterMinimap, it)
-    }
-    toggleOption(body, "显示亮度条", context.getPrefBoolean(PreferKey.showBrightnessView, true)) {
-        context.putPrefBoolean(PreferKey.showBrightnessView, it)
-    }
-    toggleOption(body, "选择文本", context.getPrefBoolean(PreferKey.textSelectAble, true)) {
-        context.putPrefBoolean(PreferKey.textSelectAble, it)
-        postEvent(PreferKey.textSelectAble, it)
-    }
-    option(body, "标题与页眉页脚") { showPageSheet() }
-    option(body, "主题与配色") { showColorsSheet() }
-}
-
-internal fun ReadMenuWorkbench.buildReaderTools(body: LinearLayout) {
     val menu = callbacks.prepareReaderActions()
     val actions = menu?.let { settingsActions(body, it) }.orEmpty()
     var firstGroup = true

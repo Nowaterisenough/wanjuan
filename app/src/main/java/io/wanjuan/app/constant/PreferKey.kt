@@ -147,8 +147,6 @@ object PreferKey {
     const val coverCollectionModeDay = "coverCollectionModeDay"
     const val coverCollectionModeNight = "coverCollectionModeNight"
     const val replaceEnableDefault = "replaceEnableDefault"
-    const val showChapterMinimap = "showChapterMinimap"
-    const val readWarmth = "readWarmth"
     const val showBrightnessView = "showBrightnessView"
     const val autoClearExpired = "autoClearExpired"
     const val autoChangeSource = "autoChangeSource"

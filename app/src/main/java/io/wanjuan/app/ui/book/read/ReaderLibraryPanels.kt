@@ -60,10 +60,6 @@ internal class ReaderLibraryPanels(private val host: ReadMenuWorkbench) {
     private var bookmarkJob: Job? = null
     private var bookmarks = emptyList<Bookmark>()
     private var showBookmarks = false
-    fun showBookmarkList() {
-        showBookmarks = true
-        host.refresh()
-    }
     private var chapterQuery = ""
     private var reverseChapters = false
     private var showChapterSearch = false

@@ -10,11 +10,9 @@ import androidx.recyclerview.widget.RecyclerView
 import io.wanjuan.app.R
 import io.wanjuan.app.data.entities.BookChapter
 import io.wanjuan.app.lib.theme.UiCorner
-import io.wanjuan.app.lib.theme.GlassStyle
-import io.wanjuan.app.help.glide.ImageLoader
-import io.wanjuan.app.utils.dpToPx
-import androidx.core.view.isVisible
-import com.bumptech.glide.Glide
+import io.wanjuan.app.lib.theme.WindowStyle
+import io.wanjuan.app.lib.theme.accentColor
+import io.wanjuan.app.lib.theme.primaryTextColor
 import io.wanjuan.app.utils.gone
 import io.wanjuan.app.utils.visible
 
@@ -70,28 +68,16 @@ class ChapterAdapter(
         private val tvChapterName: TextView = itemView.findViewById(R.id.tvChapterName)
         private val ivCacheStatus: ImageView? = itemView.findViewById(R.id.ivCacheStatus)
 
-        private val cover = itemView.findViewById<ImageView>(R.id.episode_cover)
-
-        init {
-            GlassStyle.pressFeedback(itemView)
-            cover?.background = UiCorner.opaqueRounded(0xff26393e.toInt(), 8f.dpToPx())
-            cover?.clipToOutline = true
-        }
-
         fun bind(chapter: BookChapter, isSelected: Boolean) {
             tvChapterName.text = chapter.title
-            tvChapterName.textSize = if (isVolume) 12f else 15f
+            tvChapterName.textSize = if (isVolume) 12f else if (isSelected) 14.5f else 13.5f
             val context = itemView.context
-            cover?.let {
-                val url = chapter.imgUrl
-                it.isVisible = !url.isNullOrBlank()
-                if (it.isVisible) ImageLoader.load(context, url).centerCrop().into(it) else Glide.with(it).clear(it)
-            }
+            val fill = WindowStyle.selectionFill(context)
             itemView.isSelected = isSelected
-            itemView.background = if (isSelected) UiCorner.opaqueRounded(0x0c73e7c2, if (isVolume) 8f.dpToPx() else 0f) else null
-            tvChapterName.setTextColor(if (isSelected) 0xff8ce2cf.toInt() else 0xfff7f7f2.toInt())
+            itemView.background = if (isSelected) WindowStyle.filledBackground(fill, UiCorner.actionRadius(context)) else null
+            tvChapterName.setTextColor(if (isSelected) WindowStyle.onFill(fill) else context.primaryTextColor)
             if (!isVolume && isCached(chapter)) {
-                ivCacheStatus?.setColorFilter(0xff8ce2cf.toInt())
+                ivCacheStatus?.setColorFilter(if (isSelected) WindowStyle.onFill(fill) else context.accentColor)
                 ivCacheStatus?.visible()
             } else {
                 ivCacheStatus?.gone()

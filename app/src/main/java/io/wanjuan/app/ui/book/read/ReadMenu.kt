@@ -18,7 +18,6 @@ import androidx.appcompat.widget.AppCompatImageButton
 import androidx.appcompat.widget.PopupMenu
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.view.ViewCompat
-import io.wanjuan.app.lib.theme.GlassStyle
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
@@ -35,7 +34,6 @@ import io.wanjuan.app.lib.theme.bottomBackground
 import io.wanjuan.app.lib.theme.getPrimaryTextColor
 import io.wanjuan.app.model.ReadBook
 import io.wanjuan.app.ui.book.read.config.BgTextConfigDialog
-import io.wanjuan.app.ui.book.read.config.BgTextConfigDialog.Companion.BG_COLOR
 import io.wanjuan.app.ui.book.read.config.BgTextConfigDialog.Companion.TEXT_COLOR
 import io.wanjuan.app.ui.book.read.config.SpeakEngineDialog
 import io.wanjuan.app.ui.book.read.config.ReaderSheetStyle
@@ -193,7 +191,7 @@ class ReadMenu @JvmOverloads constructor(
     }
 
     fun refreshReaderSettings() {
-        if (workbench.page == ReadMenuWorkbench.Page.TOOLS) workbench.refresh()
+        if (workbench.page == ReadMenuWorkbench.Page.SETTINGS) workbench.refresh()
     }
 
     override fun onAttachedToWindow() {
@@ -206,8 +204,6 @@ class ReadMenu @JvmOverloads constructor(
         editor?.releaseBackdrop()
         super.onDetachedFromWindow()
     }
-
-    fun showBookmarks() = workbench.showBookmarks()
 
     fun showCurrentChapterList() {
         if (!isVisible) runMenuIn()
@@ -223,19 +219,8 @@ class ReadMenu @JvmOverloads constructor(
         workbench.updateAloudTimer(minutes)
     }
 
-    fun previewPage(index: Int?) = workbench.previewPage(index)
-
     fun refreshProgress() {
         if (isVisible) workbench.refreshProgress()
-    }
-
-    internal fun visiblePanelTop(): Int {
-        if (editor?.isVisible != true) return binding.bottomMenu.top
-        val panel = findViewById<View>(R.id.layout_margin_adjust_panel)
-        val bounds = Rect()
-        panel.getDrawingRect(bounds)
-        offsetDescendantRectToMyCoords(panel, bounds)
-        return bounds.top
     }
 
     private fun showEditor(mode: ReadMarginPreviewView.Mode) {
@@ -246,7 +231,6 @@ class ReadMenu @JvmOverloads constructor(
         ).also { editor = it }
         workbench.setLayoutEditorVisible(true)
         controls.show(mode, bgColor)
-        callBack.onReadMenuExpandedPanelVisibilityChanged(true)
     }
 
     private fun dismissEditor() {
@@ -256,13 +240,12 @@ class ReadMenu @JvmOverloads constructor(
         workbench.setLayoutEditorVisible(false)
     }
 
-    private fun pickTextColor(paper: Boolean = false) {
+    private fun pickTextColor() {
         ColorPickerDialog.newBuilder()
-            .setColor(if (paper) runCatching { Color.parseColor(ReadBookConfig.durConfig.curBgStr()) }
-                .getOrDefault(bgColor) else ReadBookConfig.durConfig.curTextColor())
+            .setColor(ReadBookConfig.durConfig.curTextColor())
             .setShowAlphaSlider(false)
             .setDialogType(ColorPickerDialog.TYPE_CUSTOM)
-            .apply { if (paper) setDialogId(BG_COLOR) else setDialogId(TEXT_COLOR) }
+            .setDialogId(TEXT_COLOR)
             .show(activity)
     }
 
@@ -274,9 +257,7 @@ class ReadMenu @JvmOverloads constructor(
             ReadMenuWorkbench.Advanced.TITLE -> showEditor(ReadMarginPreviewView.Mode.Title)
             ReadMenuWorkbench.Advanced.HEADER -> showEditor(ReadMarginPreviewView.Mode.Header)
             ReadMenuWorkbench.Advanced.FOOTER -> showEditor(ReadMarginPreviewView.Mode.Footer)
-            ReadMenuWorkbench.Advanced.IMAGE_IMPORT -> (activity as? ReadBookActivity)?.importReaderBackground()
             ReadMenuWorkbench.Advanced.BACKGROUND -> activity?.showDialogFragment<BgTextConfigDialog>()
-            ReadMenuWorkbench.Advanced.PAPER_COLOR -> pickTextColor(paper = true)
             ReadMenuWorkbench.Advanced.TEXT_COLOR -> pickTextColor()
             ReadMenuWorkbench.Advanced.VOICE -> activity?.showDialogFragment<SpeakEngineDialog>()
             ReadMenuWorkbench.Advanced.REPLACE -> callBack.openReplaceRule()
@@ -289,7 +270,6 @@ class ReadMenu @JvmOverloads constructor(
         val topBarTextColor = readerToolbarTint()
         val additionTextColor = ColorUtils.withAlpha(topBarTextColor, 0.78f)
         titleBar.setBackgroundColor(Color.TRANSPARENT)
-        titleBarAddition.root.isVisible = false
         titleBarAddition.tvChapterName.setTextColor(additionTextColor)
         titleBarAddition.tvChapterUrl.setTextColor(additionTextColor)
         titleBarAddition.tvSourceAction.background = null
@@ -303,6 +283,7 @@ class ReadMenu @JvmOverloads constructor(
         } else {
             configureTopBarFrostedGlass()
         }
+        titleBarAddition.root.isVisible = AppConfig.showReadTitleBarAddition
         /**
          * 确保视图不被导航栏遮挡
          */
@@ -319,7 +300,6 @@ class ReadMenu @JvmOverloads constructor(
         titleBar.toolbar.minimumHeight = topBarButtonSize()
         titleBar.toolbar.contentInsetStartWithNavigation = 0
         titleBar.toolbar.contentInsetEndWithActions = 0
-        titleBar.toolbar.setTitleTextAppearance(context, R.style.ReaderFloatingTitle)
     }
 
     private fun topBarButtonSize(): Int {
@@ -498,7 +478,6 @@ class ReadMenu @JvmOverloads constructor(
             editor?.isVisible == true -> {
                 dismissEditor()
                 workbench.refresh()
-                callBack.onReadMenuExpandedPanelVisibilityChanged(workbench.expanded)
             }
             workbench.expanded -> workbench.goBack()
             else -> runMenuOut()
@@ -508,13 +487,6 @@ class ReadMenu @JvmOverloads constructor(
     private fun configureTopBarFrostedGlass() = binding.run {
         titleBarShell.clipToOutline = true
         val opacity = ReaderSheetStyle.menuOpacity
-        if (!AppConfig.isEInkMode && !immersiveMenu && !titleBarAddition.root.isVisible) {
-            titleBarGlassView.gone()
-            titleBarShellOverlay.gone()
-            titleBarShell.setBackgroundColor(Color.TRANSPARENT)
-            GlassStyle.toolbarButtons(titleBar.toolbar, tint = ReaderSheetStyle.textReader(context).surface)
-            return@run
-        }
         if (AppConfig.isEInkMode || !immersiveMenu) {
             titleBarGlassView.gone()
             titleBarShellOverlay.gone()
@@ -527,13 +499,8 @@ class ReadMenu @JvmOverloads constructor(
 
     private fun bindEvent() = binding.run {
         vwMenuBg.setOnClickListener { handleBackgroundDismiss() }
-        titleBar.toolbar.setOnClickListener { callBack.openBookInfoActivity() }
-        titleBar.toolbar.setOnLongClickListener {
-            if (!AppConfig.showReadTitleBarAddition) return@setOnLongClickListener false
-            titleBarAddition.root.isVisible = !titleBarAddition.root.isVisible
-            configureTopBarFrostedGlass()
-            callBack.upSystemUiVisibility()
-            true
+        titleBar.toolbar.setOnClickListener {
+            callBack.openBookInfoActivity()
         }
         val chapterViewClickListener = OnClickListener {
             if (ReadBook.isLocalBook) {
@@ -597,11 +564,10 @@ class ReadMenu @JvmOverloads constructor(
 
     private fun updateTitle() {
         val hasChapter = ReadBook.curTextChapter != null
-        if (!hasChapter && binding.titleBarAddition.root.isVisible) {
+        if (!hasChapter && AppConfig.showReadTitleBarAddition) {
             binding.titleBar.title = null
         } else {
-            val chapter = ReadBook.curTextChapter?.title?.trim()?.takeIf { it.isNotEmpty() }
-            binding.titleBar.title = chapter?.substringAfterLast("　") ?: ReadBook.book?.name
+            binding.titleBar.title = ReadBook.book?.name
         }
         binding.titleBar.subtitle = null
         binding.titleBarAddition.tvChapterName.text = ReadBook.book?.name.orEmpty()
@@ -628,19 +594,12 @@ class ReadMenu @JvmOverloads constructor(
         editor?.refreshIfVisible(bgColor)
     }
 
-    internal fun applyImportedBackground(name: String) {
-        workbench.backgroundCategory = 2
-        workbench.applyReaderBackground(2, name)
-        showWorkbenchPage(ReadMenuWorkbench.Page.BACKGROUND)
-    }
-
     fun refreshAppearance() {
         refreshLayoutEditor()
         workbench.refresh()
     }
 
     interface CallBack {
-        fun drawPagePreview(canvas: android.graphics.Canvas, width: Int, height: Int)
         fun finishReading()
         fun autoPage()
         fun updateAutoPageConfig(resetTimer: Boolean)

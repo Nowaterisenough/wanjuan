@@ -19,7 +19,6 @@ internal inline fun constrainProgressMinimapPanel(
     track: View,
     controlsWidth: Int,
     fallbackBottom: Int,
-    railButtonsHeight: Int = 0,
     trackHeight: (Int) -> Int
 ): Boolean {
     val gap = 8.dpToPx()
@@ -45,9 +44,9 @@ internal inline fun constrainProgressMinimapPanel(
         View.MeasureSpec.makeMeasureSpec(controlsWidth, View.MeasureSpec.EXACTLY),
         View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
     )
-    val maxHeight = bottomLimit - topLimit - controlsMargin - controls.measuredHeight - railButtonsHeight
-    if (maxHeight < 0 || (railButtonsHeight == 0 && maxHeight < 96.dpToPx())) return false
-    val minimapHeight = if (maxHeight < 72.dpToPx()) 0 else trackHeight(maxHeight).coerceIn(0, maxHeight)
+    val maxHeight = bottomLimit - topLimit - controlsMargin - controls.measuredHeight
+    if (maxHeight < 96.dpToPx()) return false
+    val minimapHeight = trackHeight(maxHeight).coerceAtMost(maxHeight)
     host.updateLayoutParams<ViewGroup.LayoutParams> { height = minimapHeight }
     track.updateLayoutParams<ViewGroup.LayoutParams> { height = minimapHeight }
     panel.updateLayoutParams<FrameLayout.LayoutParams> {

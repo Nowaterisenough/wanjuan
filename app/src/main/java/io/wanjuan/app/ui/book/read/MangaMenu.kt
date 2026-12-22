@@ -16,10 +16,6 @@ import android.view.MenuItem
 import android.view.ViewGroup
 import android.view.animation.Animation
 import android.widget.FrameLayout
-import android.widget.TextView
-import android.view.Gravity
-import androidx.appcompat.widget.Toolbar
-import io.wanjuan.app.lib.theme.GlassStyle
 import androidx.annotation.DrawableRes
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.view.children
@@ -34,6 +30,7 @@ import io.wanjuan.app.help.config.AppConfig
 import io.wanjuan.app.help.source.getSourceType
 import io.wanjuan.app.lib.dialogs.alert
 import io.wanjuan.app.lib.theme.bottomBackground
+import io.wanjuan.app.lib.theme.getPrimaryTextColor
 import io.wanjuan.app.model.ReadManga
 import io.wanjuan.app.ui.browser.WebViewActivity
 import io.wanjuan.app.utils.ColorUtils
@@ -69,13 +66,6 @@ class MangaMenu @JvmOverloads constructor(
     private var bgColor = context.bottomBackground
     private var toolbarIconColor = Color.WHITE
     private val topGlass = ReaderGlassLayer(this, binding.titleBarGlassView, R.id.webtoon_frame)
-    private val heading = TextView(context).apply {
-        textSize = 17f
-        maxLines = 1
-        ellipsize = android.text.TextUtils.TruncateAt.END
-        gravity = Gravity.CENTER
-        setTypeface(typeface, android.graphics.Typeface.BOLD)
-    }
     private var chapterPanel: ReaderChapterListPanel? = null
     private var chapterListJob: Job? = null
     val isExpandedPanelVisible: Boolean get() = binding.bottomMenu.isVisible
@@ -136,7 +126,6 @@ class MangaMenu @JvmOverloads constructor(
                 runMenuOut(anim = false)
                 callBack.skipToChapter(chapter.index)
             })
-        panel.manga = book
         chapterPanel = panel
         binding.bottomMenu.removeAllViews()
         val availableHeight = rootView.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
@@ -147,13 +136,7 @@ class MangaMenu @JvmOverloads constructor(
         chapterListJob = activity?.lifecycleScope?.launch {
             runCatching { withContext(Dispatchers.IO) { appDb.bookChapterDao.getChapterList(book.bookUrl) } }
                 .onSuccess {
-                    if (chapterPanel === panel && ReadManga.book?.bookUrl == book.bookUrl) {
-                        panel.submitChapters(it)
-                        val shortHeight = (158 + it.size.coerceAtMost(4) * 78).dpToPx()
-                        if (it.size <= 3 && shortHeight < height) {
-                            panel.layoutParams = panel.layoutParams.apply { this.height = shortHeight }
-                        }
-                    }
+                    if (chapterPanel === panel && ReadManga.book?.bookUrl == book.bookUrl) panel.submitChapters(it)
                 }
                 .onFailure {
                     if (it !is kotlinx.coroutines.CancellationException && chapterPanel === panel) panel.showLoadError()
@@ -188,16 +171,14 @@ class MangaMenu @JvmOverloads constructor(
 
     private fun initView() = binding.run {
         initAnimation()
-        val textColor = if (AppConfig.isEInkMode) Color.BLACK else Color.WHITE
+        val textColor = context.getPrimaryTextColor(ColorUtils.isColorLight(bgColor))
         val secondaryTextColor = ColorUtils.withAlpha(textColor, 0.78f)
-        toolbarIconColor = textColor
+        toolbarIconColor = Color.WHITE
         configureCompactMangaToolbar()
         setupTopBarLoginAction()
         titleBar.setTextColor(textColor)
         titleBar.setColorFilter(toolbarIconColor)
-        tvChapterName.setTextColor(textColor)
-        tvMangaPage.setTextColor(secondaryTextColor)
-        tvSourceAction.setRadius(18)
+        tvChapterName.setTextColor(secondaryTextColor)
         tvChapterUrl.setTextColor(secondaryTextColor)
         if (AppConfig.isEInkMode) {
             titleBarGlassView.gone()
@@ -207,28 +188,17 @@ class MangaMenu @JvmOverloads constructor(
             titleBarAddition.background = null
             llTitleInfo.background = null
         } else {
-            titleBar.setBackgroundColor(0x66101b20)
+            titleBar.setBackgroundColor(Color.TRANSPARENT)
             titleBar.toolbar.background = null
             titleBarAddition.background = null
             llTitleInfo.background = null
             configureTopBarFrostedGlass()
         }
-        titleBarAddition.gone()
-        (tvMangaPage.parent as ViewGroup).removeView(tvMangaPage)
-        val caption = android.widget.LinearLayout(context).apply {
-            gravity = Gravity.CENTER
-            orientation = android.widget.LinearLayout.VERTICAL
-            addView(heading, ViewGroup.LayoutParams(-1, -2))
-            addView(tvMangaPage, ViewGroup.LayoutParams(-2, -2))
-            setOnClickListener { callBack.openBookInfoActivity() }
-            setOnLongClickListener {
-                titleBarAddition.isVisible = !titleBarAddition.isVisible
-                configureTopBarFrostedGlass()
-                true
-            }
+        if (AppConfig.showReadTitleBarAddition) {
+            titleBarAddition.visible()
+        } else {
+            titleBarAddition.gone()
         }
-        heading.setTextColor(textColor)
-        titleBar.toolbar.addView(caption, Toolbar.LayoutParams(-1, topBarButtonSize(), Gravity.CENTER))
         /**
          * 确保视图不被导航栏遮挡
          */
@@ -244,7 +214,7 @@ class MangaMenu @JvmOverloads constructor(
         titleBar.toolbar.minimumHeight = topBarButtonSize()
         titleBar.toolbar.contentInsetStartWithNavigation = 0
         titleBar.toolbar.contentInsetEndWithActions = 0
-        titleBar.toolbar.navigationIcon = toolbarLucideIcon(R.drawable.ic_lucide_chevron_left)
+        titleBar.toolbar.navigationIcon = toolbarLucideIcon(R.drawable.ic_lucide_arrow_left)
         titleBar.toolbar.overflowIcon = toolbarLucideIcon(R.drawable.ic_lucide_more_vertical)
         syncToolbarActionIconSize()
     }
@@ -268,7 +238,7 @@ class MangaMenu @JvmOverloads constructor(
     }
 
     fun refreshMenuColorFilter() {
-        toolbarIconColor = if (AppConfig.isEInkMode) Color.BLACK else Color.WHITE
+        toolbarIconColor = Color.WHITE
         binding.titleBar.setColorFilter(toolbarIconColor)
         syncToolbarActionIconSize()
     }
@@ -277,7 +247,7 @@ class MangaMenu @JvmOverloads constructor(
         val loginItem = titleBar.menu.findItem(R.id.menu_login)
             ?: titleBar.menu.add(0, R.id.menu_login, 0, R.string.login).apply {
                 setIcon(R.drawable.ic_lucide_link_2)
-                setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
+                setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
             }
         loginItem.setIcon(R.drawable.ic_lucide_link_2)
         loginItem.title = context.getString(R.string.login)
@@ -307,18 +277,7 @@ class MangaMenu @JvmOverloads constructor(
 
     private fun configureTopBarFrostedGlass() = binding.run {
         if (!AppConfig.isEInkMode) {
-            GlassStyle.toolbarButtons(titleBar.toolbar, dark = true)
-            if (titleBarAddition.isVisible) {
-                topGlass.configureToolbar(titleBar, titleBarShell, titleBarShellOverlay, bgColor)
-            } else {
-                titleBarGlassView.gone()
-                titleBarShellOverlay.gone()
-                titleBarShell.background = android.graphics.drawable.GradientDrawable(
-                    android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-                    intArrayOf(0xeb10191d.toInt(), 0x0010191d)
-                )
-                titleBar.setBackgroundColor(Color.TRANSPARENT)
-            }
+            topGlass.configureToolbar(titleBar, titleBarShell, titleBarShellOverlay, bgColor)
         }
     }
 
@@ -390,17 +349,9 @@ class MangaMenu @JvmOverloads constructor(
 
     }
 
-    fun updatePageNumber(index: Int, count: Int) {
-        val label = binding.tvMangaPage
-        label.isVisible = count > 0
-        val value = "${(index + 1).coerceAtMost(count)}/$count"
-        if (label.text != value) label.text = value
-    }
-
     fun upBookView() = binding.run {
         updateTopBarLoginAction()
         titleBar.title = null
-        heading.text = ReadManga.curMangaChapter?.chapter?.title?.ifBlank { null } ?: ReadManga.book?.name
         tvChapterName.text = ReadManga.book?.name.orEmpty()
         tvChapterName.visible(tvChapterName.text.isNotBlank())
         ReadManga.curMangaChapter?.let {

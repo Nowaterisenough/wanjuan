@@ -16,7 +16,6 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
-import androidx.test.espresso.Espresso.openActionBarOverflowOrOptionsMenu
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.matcher.ViewMatchers.withContentDescription
 import androidx.test.espresso.matcher.ViewMatchers.withId
@@ -168,19 +167,13 @@ class TestMangaChapterNavigation {
 
     private fun ActivityScenario<ReadMangaActivity>.awaitToolbar() = await {
         val shell = findViewById<View>(R.id.title_bar_shell)
-        shell.isShown && shell.animation?.hasEnded() != false
-    }
-
-    private fun openChapterMenu() {
-        openActionBarOverflowOrOptionsMenu(context)
-        onView(withText(R.string.chapter_list)).perform(click())
+        findViewById<View>(R.id.menu_refresh)?.isShown == true && shell.animation?.hasEnded() != false
     }
 
     private fun ActivityScenario<ReadMangaActivity>.tapRefresh() {
         onView(withId(R.id.webtoon_frame)).perform(click())
         awaitToolbar()
-        openActionBarOverflowOrOptionsMenu(context)
-        onView(withText(R.string.refresh)).perform(click())
+        onView(withId(R.id.menu_refresh)).perform(click())
     }
 
     private enum class Reply { TRUNCATED, CORRUPT, ERROR, FORBIDDEN, STALLED }
@@ -240,25 +233,6 @@ class TestMangaChapterNavigation {
         val page = manager.findViewByPosition(manager.findFirstVisibleItemPosition()) ?: return false
         return page.findViewById<View>(R.id.fl_progress)?.visibility == View.GONE &&
             page.findViewById<ImageView>(R.id.image)?.drawable != null
-    }
-
-    @Test fun railChangesLayoutAndOpensChaptersWithoutLosingTheCurrentPage() {
-        cache(0)
-        cache(1)
-        ActivityScenario.launch<ReadMangaActivity>(intent()).use { scenario ->
-            scenario.await { pageReady() && ReadManga.nextMangaChapter != null }
-            scenario.onActivity { it.findViewById<MangaMenu>(R.id.manga_menu).runMenuIn(anim = false) }
-            scenario.await { findViewById<View>(R.id.manga_progress_minimap).height > 0 }
-            onView(withId(R.id.btn_manga_layout)).perform(click())
-            scenario.await { reader.layoutManager?.canScrollHorizontally() == true && at(0, 0) }
-            onView(withId(R.id.btn_manga_layout)).perform(click())
-            scenario.await { reader.layoutManager?.canScrollVertically() == true && at(0, 0) }
-            onView(withId(R.id.btn_manga_minimap_next)).perform(click())
-            scenario.await { at(1, 0) }
-            onView(withId(R.id.btn_manga_minimap_current)).perform(click())
-            onView(withText("1  Chapter 0")).perform(click())
-            scenario.await { at(0, 0) }
-        }
     }
 
     @Test fun scrollingWithinAPageDoesNotRewriteHiddenMenuLabels() {
@@ -504,7 +478,7 @@ class TestMangaChapterNavigation {
             scenario.await { findViewById<View>(R.id.tv_retry).isShown }
             onView(withId(R.id.fl_loading)).perform(click())
             scenario.awaitToolbar()
-            openChapterMenu()
+            onView(withId(R.id.menu_catalog)).perform(click())
             onView(withText("2  Chapter 1")).perform(click())
             scenario.await { at(1, 0) }
         }
@@ -546,7 +520,7 @@ class TestMangaChapterNavigation {
                     scenario.await { findViewById<View>(R.id.ll_loading).isShown && ReadManga.curMangaChapter?.imageCount == 1 }
                     onView(withId(R.id.fl_loading)).perform(click())
                     scenario.awaitToolbar()
-                    openChapterMenu()
+                    onView(withId(R.id.menu_catalog)).perform(click())
                     scenario.await { findViewById<View>(R.id.bottom_menu).isShown }
                 } finally {
                     scenario.onActivity { activity -> ReadManga.register(activity); activity.upContent() }

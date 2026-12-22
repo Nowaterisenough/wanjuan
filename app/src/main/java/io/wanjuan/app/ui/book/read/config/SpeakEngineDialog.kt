@@ -11,10 +11,6 @@ import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import android.widget.RadioButton
-import android.speech.tts.TextToSpeech
-import android.widget.TextView
-import io.wanjuan.app.ui.widget.SourceSelectDialog
-import kotlinx.coroutines.withContext
 import androidx.appcompat.widget.Toolbar
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.lifecycleScope
@@ -78,66 +74,6 @@ class SpeakEngineDialog() : BaseDialogFragment(R.layout.dialog_recycler_view),
     private val sysTtsViews = arrayListOf<RadioButton>()
     private val callBack: CallBack? get() = parentFragment as? CallBack
     private var currentSelect = -1
-    private var voicePicker: TextView? = null
-    private var previewEngine: TextToSpeech? = null
-
-    private fun selectedVoice() = ttsEngine?.takeIf { it.isJsonObject() }
-        ?.let { org.json.JSONObject(it).optString("voice") }.orEmpty()
-
-    private fun refreshVoice() {
-        voicePicker?.apply {
-            visibility = if (ttsEngine?.toLongOrNull() == null) View.VISIBLE else View.GONE
-            text = "系统音色 · " + selectedVoice().ifBlank { "跟随引擎" }
-        }
-    }
-
-    private fun chooseVoice() {
-        val selection = ttsEngine
-        val system = GSON.fromJsonObject<SelectItem<String>>(selection).getOrNull()
-        val engine = system?.value.orEmpty()
-        val ctx = requireContext()
-        val owner = viewLifecycleOwner
-        previewEngine?.shutdown()
-        lateinit var tts: TextToSpeech
-        val listener = TextToSpeech.OnInitListener { status ->
-            voicePicker?.post {
-                if (!isAdded || previewEngine !== tts) return@post
-                owner.lifecycleScope.launch {
-                    val voices = withContext(IO) {
-                        if (status != TextToSpeech.SUCCESS) emptyList() else
-                            runCatching { tts.voices.orEmpty().sortedBy { it.locale.displayName + it.name } }
-                                .getOrDefault(emptyList())
-                    }
-                    if (previewEngine !== tts) return@launch
-                    tts.shutdown()
-                    previewEngine = null
-                    if (selection != ttsEngine) return@launch
-                    if (voices.isEmpty()) {
-                        ctx.toastOnUi("当前引擎未提供可选音色")
-                        return@launch
-                    }
-                    val options = listOf("" to "跟随引擎") + voices.map { it.name to it.locale.displayName }
-                    SourceSelectDialog.show(ctx, "系统音色", options, selectedVoice(),
-                        displayName = { it.second }, searchTexts = { listOf(it.first, it.second) },
-                        searchHint = "语言或音色", itemKey = { it.first }, detail = { it.first }) { choice ->
-                        val json = org.json.JSONObject(GSON.toJson(system ?: SelectItem("系统默认", engine)))
-                        if (choice.first.isNotEmpty()) json.put("voice", choice.first)
-                        upTts(json.toString())
-                    }
-                }
-            }
-        }
-        tts = if (engine.isBlank()) TextToSpeech(ctx, listener) else TextToSpeech(ctx, listener, engine)
-        previewEngine = tts
-    }
-
-    override fun onDestroyView() {
-        previewEngine?.shutdown()
-        previewEngine = null
-        voicePicker = null
-        sysTtsViews.clear()
-        super.onDestroyView()
-    }
     private val importDocResult = registerForActivityResult(HandleFileContract()) {
         it.uri?.let { uri ->
             showDialogFragment(ImportHttpTtsDialog(uri.toString()))
@@ -211,15 +147,6 @@ class SpeakEngineDialog() : BaseDialogFragment(R.layout.dialog_recycler_view),
                 }
             }
         }
-        voicePicker = AccentTextView(requireContext(), null).apply {
-            minHeight = 46.dpToPx()
-            gravity = Gravity.CENTER
-            maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
-            setOnClickListener { chooseVoice() }
-            root.addView(this, 1, ViewGroup.LayoutParams(-1, -2))
-        }
-        refreshVoice()
         fun applyVoice(setDefault: Boolean, follow: Boolean) {
             if (setDefault) AppConfig.ttsEngine = ttsEngine
             if (!globalOnly) {
@@ -354,7 +281,6 @@ class SpeakEngineDialog() : BaseDialogFragment(R.layout.dialog_recycler_view),
 
     private fun upTts(tts: String) {
         ttsEngine = tts
-        refreshVoice()
         sysTtsViews.forEach {
             val isChecked = GSON.fromJsonObject<SelectItem<String>>(ttsEngine)
                 .getOrNull()?.value == it.tag

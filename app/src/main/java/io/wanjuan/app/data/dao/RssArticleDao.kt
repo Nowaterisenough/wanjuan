@@ -4,19 +4,8 @@ import androidx.room.*
 import io.wanjuan.app.data.entities.RssArticle
 import kotlinx.coroutines.flow.Flow
 
-data class SubscriptionHeadline(val origin: String, val link: String, val sort: String, val title: String)
-
 @Dao
 interface RssArticleDao {
-
-    @Query("""
-        SELECT article.origin, article.link, article.sort, article.title
-        FROM rssSources AS source JOIN rssArticles AS article ON article.rowid IN (
-            SELECT rowid FROM rssArticles WHERE origin = source.sourceUrl ORDER BY `order` DESC LIMIT 3
-        ) WHERE source.enabled = 1 ORDER BY article.`order` DESC
-    """)
-    fun recentHeadlines(): Flow<List<SubscriptionHeadline>>
-
 
     @Query("select * from rssArticles where origin = :origin and link = :link and sort = :sort")
     fun get(origin: String, link: String, sort: String): RssArticle?

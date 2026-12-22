@@ -10,19 +10,9 @@
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingHorizontal="4dp"
-        android:minHeight="70dp"
+        android:paddingHorizontal="8dp"
         android:paddingTop="9dp"
         android:paddingBottom="9dp">
-
-        <ImageView
-            android:id="@+id/episode_cover"
-            android:layout_width="72dp"
-            android:layout_height="44dp"
-            android:layout_marginEnd="14dp"
-            android:importantForAccessibility="no"
-            android:scaleType="centerCrop"
-            android:visibility="gone" />
 
         <TextView
             android:id="@+id/tvChapterName"
@@ -46,18 +36,6 @@
             android:visibility="gone"
             tools:visibility="visible" />
 
-        <ImageView
-            android:layout_width="18dp"
-            android:layout_height="18dp"
-            android:layout_marginStart="10dp"
-            android:importantForAccessibility="no"
-            android:src="@drawable/ic_lucide_chevron_right"
-            android:tint="#C2DBD4" />
     </LinearLayout>
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:layout_gravity="bottom"
-        android:background="#19FFFFFF" />
 
 </FrameLayout>

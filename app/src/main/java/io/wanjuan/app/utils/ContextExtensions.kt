@@ -84,7 +84,7 @@ fun Context.startActivityForBook(
     val cls = when {
         latestBook.isVideo -> VideoPlayerActivity::class.java
         latestBook.isAudio -> AudioPlayActivity::class.java
-        latestBook.isImage && (latestBook.isLocal || AppConfig.showMangaUi) -> ReadMangaActivity::class.java
+        !latestBook.isLocal && latestBook.isImage && AppConfig.showMangaUi -> ReadMangaActivity::class.java
         else -> ReadBookActivity::class.java
     }
     val intent = Intent(this, cls)

@@ -27,7 +27,6 @@ import io.wanjuan.app.utils.fromJsonObject
 import io.wanjuan.app.utils.getCompatColor
 import io.wanjuan.app.utils.getFile
 import io.wanjuan.app.utils.getMeanColor
-import io.wanjuan.app.utils.defaultSharedPreferences
 import io.wanjuan.app.utils.getPrefBoolean
 import io.wanjuan.app.utils.getPrefInt
 import io.wanjuan.app.utils.hexString
@@ -85,33 +84,12 @@ object ReadBookConfig {
             if (local == null) AppConfig.pageAnimationSpeed = value else local.animationSpeedOverride = value.coerceIn(0, 2000)
         }
 
-    /** The quick scope switch keeps the other profile intact, including across sessions. */
-    fun switchAppearanceScope(bookOnly: Boolean) {
-        val book = ReadBook.book ?: return
-        if (bookOnly == hasBookAppearance || isComic) return
-        if (!bookOnly) {
-            book.config.savedReaderAppearance = book.config.readerAppearance
-            useDefaultAppearance(keepSaved = true)
-        } else {
-            val saved = book.config.savedReaderAppearance
-            if (saved == null) {
-                useBookAppearance()
-            } else {
-                book.config.readerAppearance = saved
-                book.config.savedReaderAppearance = null
-                book.setPageAnim(null)
-                ReadBook.saveRead()
-            }
-        }
-    }
-
     fun useBookAppearance() {
         val book = ReadBook.book ?: return
         if (hasBookAppearance || isComic) return
         val local = config.withAppearanceFrom(durConfig).apply {
             systemTypefaceOverride = AppConfig.systemTypefaces
             animationSpeedOverride = AppConfig.pageAnimationSpeed
-            justifyOverride = textFullJustify
             setCurPageAnim(book.getPageAnim())
         }
         book.config.readerAppearance = GSON.toJson(local)
@@ -119,9 +97,8 @@ object ReadBookConfig {
         ReadBook.saveRead()
     }
 
-    fun useDefaultAppearance(promoteCurrent: Boolean = false, keepSaved: Boolean = false) {
+    fun useDefaultAppearance(promoteCurrent: Boolean = false) {
         val book = ReadBook.book ?: return
-        if (!keepSaved) book.config.savedReaderAppearance = null
         if (promoteCurrent) {
             val local = bookConfig?.copy() ?: return
             configList[validStyleIndex()] = local
@@ -130,8 +107,6 @@ object ReadBookConfig {
             book.config.readerAppearance = null
             typeface?.let { AppConfig.systemTypefaces = it }
             animationSpeed?.let { AppConfig.pageAnimationSpeed = it }
-            local.justifyOverride?.let { appCtx.putPrefBoolean(PreferKey.textFullJustify, it) }
-            local.justifyOverride = null
             local.systemTypefaceOverride = null
             local.animationSpeedOverride = null
             if (shareLayout) shareConfig = local.copy()
@@ -159,18 +134,6 @@ object ReadBookConfig {
         }
 
     var isComic: Boolean = false
-
-    val readerNight: Boolean
-        get() = if (isComic || AppConfig.isEInkMode) AppConfig.isNightTheme else
-            appCtx.getPrefBoolean("readerNightOverride", AppConfig.isNightTheme)
-
-    fun setReaderNightOverride(night: Boolean?) {
-        val edit = appCtx.defaultSharedPreferences.edit()
-        if (night == null || night == AppConfig.isNightTheme) edit.remove("readerNightOverride")
-        else edit.putBoolean("readerNightOverride", night)
-        edit.apply()
-    }
-
     var bg: Drawable? = null
     var bgMeanColor: Int = 0
     val textColor: Int get() = durConfig.curTextColor()
@@ -205,7 +168,7 @@ object ReadBookConfig {
         val useBundledDefault = configs?.size != 1
         (configs?.takeIf { it.size == 1 } ?: defaultConfigs).let {
             configList.clear()
-            configList.addAll(it.map(::upgradeOriginalPaper))
+            configList.addAll(it)
             configList.forEach(::normalizeDefaultTipSlots)
         }
         if (configList.size == 1) {
@@ -215,25 +178,6 @@ object ReadBookConfig {
                 appCtx.putPrefBoolean(PreferKey.shareLayout, false)
             }
         }
-    }
-
-    /** Upgrade only an untouched copy of the former bundled preset, including its normalized tip slots. */
-    private fun upgradeOriginalPaper(saved: Config): Config {
-        if (saved.bgType != 1 || saved.bgStr != "羊皮纸4.jpg") return saved
-        val current = DefaultData.readConfigs.singleOrNull()?.copy() ?: return saved
-        val old = current.copy(
-            bgStr = "羊皮纸4.jpg", bgStrNight = "羊皮纸4.jpg", bgStrEInk = "羊皮纸4.jpg",
-            bgType = 1, bgTypeNight = 1, bgTypeEInk = 1,
-            bgAlpha = 90, bgBrightness = 45, bgSaturation = 45,
-            darkStatusIconNight = true, textColor = "#3E3D3B", textColorNight = "#3E3D3B",
-            textAccentColor = "#E53935", textAccentColorNight = "#FE4D55",
-            pageAnim = 0, lineHeightPercent = null, textSize = 17, letterSpacing = 0f, lineSpacingExtra = 13, paragraphSpacing = 8,
-            titleSize = 15, titleBottomSpacing = 0, paddingTop = 10, paddingBottom = 5,
-            paddingLeft = 20, paddingRight = 20
-        )
-        normalizeDefaultTipSlots(old)
-        normalizeDefaultTipSlots(saved)
-        return if (old == saved) current else saved
     }
 
     private fun normalizeDefaultTipSlots(config: Config) {
@@ -263,12 +207,11 @@ object ReadBookConfig {
                 e.printOnDebug()
             }
         }
-        shareConfig = c?.let(::upgradeOriginalPaper) ?: configList.firstOrNull() ?: Config()
+        shareConfig = c ?: configList.firstOrNull() ?: Config()
         normalizeDefaultTipSlots(shareConfig)
     }
 
     fun upBg(width: Int, height: Int) {
-        isNineBgImg = durConfig.curBgStr().endsWith(".9.png")
         val drawable = durConfig.curBgDrawable(width, height)
         if (drawable is BitmapDrawable && drawable.bitmap != null) {
             bgMeanColor = drawable.bitmap.getMeanColor()
@@ -338,8 +281,19 @@ object ReadBookConfig {
     }
 
     fun clearBgAndCache() {
-        // The background library is shared by saved themes and inactive per-book profiles.
-        // Only exported temporary files can be discarded without consulting those owners.
+        val bgs = hashSetOf<String>()
+        configList.forEach { config ->
+            repeat(3) {
+                config.getBgPath(it)?.let { path ->
+                    bgs.add(path)
+                }
+            }
+        }
+        appCtx.externalFiles.getFile("bg").listFiles()?.forEach {
+            if (!bgs.contains(it.absolutePath)) {
+                it.delete()
+            }
+        }
         FileUtils.delete(appCtx.externalCache.getFile("readConfig"))
         val configZipPath = FileUtils.getPath(appCtx.externalCache, "readConfig.zip")
         FileUtils.delete(configZipPath)
@@ -403,13 +357,7 @@ object ReadBookConfig {
     /**
      * 两端对齐
      */
-    var textFullJustify: Boolean
-        get() = bookConfig?.justifyOverride ?: appCtx.getPrefBoolean(PreferKey.textFullJustify, true)
-        set(value) {
-            val local = bookConfig
-            if (local == null) appCtx.putPrefBoolean(PreferKey.textFullJustify, value)
-            else local.justifyOverride = value
-        }
+    val textFullJustify get() = appCtx.getPrefBoolean(PreferKey.textFullJustify, true)
 
     /**
      * 底部对齐
@@ -429,29 +377,23 @@ object ReadBookConfig {
         val shared: Config,
         val typeface: Int,
         val animationSpeed: Int,
-        val bookPageAnim: Int?,
-        val savedReaderAppearance: String?,
-        val justify: Boolean
+        val bookPageAnim: Int?
     )
 
     fun captureAppearance() = AppearanceSnapshot(
         ReadBook.book?.bookUrl, bookConfig?.copy(), configList.map { it.copy() },
-        shareConfig.copy(), AppConfig.systemTypefaces,
-        appCtx.getPrefInt(PreferKey.pageAnimationSpeed, 300), ReadBook.book?.readConfig?.pageAnim,
-        ReadBook.book?.readConfig?.savedReaderAppearance,
-        appCtx.getPrefBoolean(PreferKey.textFullJustify, true)
+        shareConfig.copy(), appCtx.getPrefInt(PreferKey.systemTypefaces),
+        appCtx.getPrefInt(PreferKey.pageAnimationSpeed, 300), ReadBook.book?.readConfig?.pageAnim
     )
 
     fun restoreAppearance(snapshot: AppearanceSnapshot) {
         val book = ReadBook.book ?: return
         if (snapshot.bookUrl != book.bookUrl) return
         book.config.readerAppearance = snapshot.local?.let(GSON::toJson)
-        book.config.savedReaderAppearance = snapshot.savedReaderAppearance
         book.setPageAnim(snapshot.bookPageAnim)
         configList.clear()
         configList.addAll(snapshot.defaults.map { it.copy() })
         shareConfig = snapshot.shared.copy()
-        appCtx.putPrefBoolean(PreferKey.textFullJustify, snapshot.justify)
         appCtx.putPrefInt(PreferKey.systemTypefaces, snapshot.typeface)
         appCtx.putPrefInt(PreferKey.pageAnimationSpeed, snapshot.animationSpeed)
         save()
@@ -459,21 +401,21 @@ object ReadBookConfig {
     }
 
     var bgAlpha: Int
-        get() = durConfig.bgAlpha
+        get() = config.bgAlpha
         set(value) {
-            durConfig.bgAlpha = value
+            config.bgAlpha = value
         }
 
     var bgBrightness: Int
-        get() = durConfig.bgBrightness
+        get() = config.bgBrightness
         set(value) {
-            durConfig.bgBrightness = value.coerceIn(0, 100)
+            config.bgBrightness = value.coerceIn(0, 100)
         }
 
     var bgSaturation: Int
-        get() = durConfig.bgSaturation
+        get() = config.bgSaturation
         set(value) {
-            durConfig.bgSaturation = value.coerceIn(0, 100)
+            config.bgSaturation = value.coerceIn(0, 100)
         }
 
     var pageAnim: Int
@@ -529,29 +471,10 @@ object ReadBookConfig {
             config.letterSpacing = value
         }
 
-    // Older profiles store line height in tenths. Retain their value until it is edited.
-    var lineHeightPercent: Int
-        get() = config.lineHeightPercent ?: (config.lineSpacingExtra * 10)
-        set(value) {
-            config.lineHeightPercent = value
-            config.lineSpacingExtra = value / 10
-        }
-
-    fun changeBodySize(size: Int) {
-        val oldSize = textSize
-        if (oldSize == size) return
-        val title = oldSize + titleSize
-        val spacing = oldSize * letterSpacing
-        textSize = size
-        titleSize = title - size
-        letterSpacing = spacing / size.coerceAtLeast(1)
-    }
-
     var lineSpacingExtra: Int
         get() = config.lineSpacingExtra
         set(value) {
             config.lineSpacingExtra = value
-            config.lineHeightPercent = null
         }
 
     var paragraphSpacing: Int
@@ -702,14 +625,13 @@ object ReadBookConfig {
 
     fun getExportConfig(): Config {
         val exportConfig = durConfig.copy()
-        if (shareLayout && !hasBookAppearance) {
+        if (shareLayout) {
             exportConfig.textFont = shareConfig.textFont
             exportConfig.textBold = shareConfig.textBold
             exportConfig.textWeight = shareConfig.textWeight
             exportConfig.textSize = shareConfig.textSize
             exportConfig.letterSpacing = shareConfig.letterSpacing
             exportConfig.lineSpacingExtra = shareConfig.lineSpacingExtra
-            exportConfig.lineHeightPercent = shareConfig.lineHeightPercent
             exportConfig.paragraphSpacing = shareConfig.paragraphSpacing
             exportConfig.paragraphIndent = paragraphIndent
             exportConfig.paperEffect = shareConfig.paperEffect
@@ -739,8 +661,6 @@ object ReadBookConfig {
             exportConfig.tipFooterMiddle = shareConfig.tipFooterMiddle
             exportConfig.tipFooterRight = shareConfig.tipFooterRight
             exportConfig.tipColor = shareConfig.tipColor
-            exportConfig.tipDividerColor = shareConfig.tipDividerColor
-            exportConfig.underlineMode = shareConfig.underlineMode
             exportConfig.headerMode = shareConfig.headerMode
             exportConfig.footerMode = shareConfig.footerMode
         }
@@ -884,9 +804,7 @@ object ReadBookConfig {
         var headerMode: Int = 0,
         var footerMode: Int = 0,
         var systemTypefaceOverride: Int? = null,
-        var animationSpeedOverride: Int? = null,
-        var justifyOverride: Boolean? = null,
-        var lineHeightPercent: Int? = null
+        var animationSpeedOverride: Int? = null
     ) {
 
         // Shared layout and per-style day/night colors must both survive scope changes.
@@ -945,7 +863,7 @@ object ReadBookConfig {
                     textColorIntEInk = color
                 }
 
-                readerNight -> {
+                AppConfig.isNightTheme -> {
                     textColorNight = "#${color.hexString}"
                     textColorIntNight = color
                 }
@@ -963,7 +881,7 @@ object ReadBookConfig {
             }
             return when {
                 AppConfig.isEInkMode -> textColorIntEInk
-                readerNight -> textColorIntNight
+                AppConfig.isNightTheme -> textColorIntNight
                 else -> textColorInt
             }
         }
@@ -975,7 +893,7 @@ object ReadBookConfig {
                     textAccentColorIntEInk = color
                 }
 
-                readerNight -> {
+                AppConfig.isNightTheme -> {
                     textAccentColorNight = "#${color.hexString}"
                     textAccentColorIntNight = color
                 }
@@ -993,7 +911,7 @@ object ReadBookConfig {
             }
             return when {
                 AppConfig.isEInkMode -> textAccentColorIntEInk
-                readerNight -> textAccentColorIntNight
+                AppConfig.isNightTheme -> textAccentColorIntNight
                 else -> textAccentColorInt
             }
         }
@@ -1001,7 +919,7 @@ object ReadBookConfig {
         fun setCurStatusIconDark(isDark: Boolean) {
             when {
                 AppConfig.isEInkMode -> darkStatusIconEInk = isDark
-                readerNight -> darkStatusIconNight = isDark
+                AppConfig.isNightTheme -> darkStatusIconNight = isDark
                 else -> darkStatusIcon = isDark
             }
         }
@@ -1009,7 +927,7 @@ object ReadBookConfig {
         fun curStatusIconDark(): Boolean {
             return when {
                 AppConfig.isEInkMode -> darkStatusIconEInk
-                readerNight -> darkStatusIconNight
+                AppConfig.isNightTheme -> darkStatusIconNight
                 else -> darkStatusIcon
             }
         }
@@ -1035,7 +953,7 @@ object ReadBookConfig {
                     bgStrEInk = bg
                 }
 
-                readerNight -> {
+                AppConfig.isNightTheme -> {
                     bgTypeNight = bgType
                     bgStrNight = bg
                 }
@@ -1050,7 +968,7 @@ object ReadBookConfig {
         fun curBgStr(): String {
             return when {
                 AppConfig.isEInkMode -> bgStrEInk
-                readerNight -> bgStrNight
+                AppConfig.isNightTheme -> bgStrNight
                 else -> bgStr
             }
         }
@@ -1058,7 +976,7 @@ object ReadBookConfig {
         fun curBgType(): Int {
             return when {
                 AppConfig.isEInkMode -> bgTypeEInk
-                readerNight -> bgTypeNight
+                AppConfig.isNightTheme -> bgTypeNight
                 else -> bgType
             }
         }
@@ -1066,7 +984,7 @@ object ReadBookConfig {
         fun curReadScrollFollowBackground(): Boolean {
             return when {
                 AppConfig.isEInkMode -> readScrollFollowBackgroundEInk
-                readerNight -> readScrollFollowBackgroundNight
+                AppConfig.isNightTheme -> readScrollFollowBackgroundNight
                 else -> readScrollFollowBackground
             }
         }
@@ -1074,7 +992,7 @@ object ReadBookConfig {
         fun setCurReadScrollFollowBackground(value: Boolean) {
             when {
                 AppConfig.isEInkMode -> readScrollFollowBackgroundEInk = value
-                readerNight -> readScrollFollowBackgroundNight = value
+                AppConfig.isNightTheme -> readScrollFollowBackgroundNight = value
                 else -> readScrollFollowBackground = value
             }
         }
@@ -1085,7 +1003,7 @@ object ReadBookConfig {
 
         fun curBgDrawable(width: Int, height: Int): Drawable {
             val curBgStr = curBgStr()
-            val isNineBgImg = curBgStr.endsWith(".9.png")
+            isNineBgImg = curBgStr.endsWith(".9.png")
             if (width == 0 || height == 0) {
                 return appCtx.getCompatColor(R.color.background).toDrawable()
             }

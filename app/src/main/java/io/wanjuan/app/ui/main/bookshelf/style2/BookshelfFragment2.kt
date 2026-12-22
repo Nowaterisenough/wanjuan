@@ -10,9 +10,6 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import io.wanjuan.app.R
-import io.wanjuan.app.lib.theme.applyMistHeader
-import io.wanjuan.app.ui.main.bookshelf.ShelfFilter
-import io.wanjuan.app.ui.main.bookshelf.showShelf
 import io.wanjuan.app.constant.AppConst
 import io.wanjuan.app.constant.AppLog
 import io.wanjuan.app.constant.EventBus
@@ -24,6 +21,7 @@ import io.wanjuan.app.databinding.FragmentBookshelf2Binding
 import io.wanjuan.app.help.config.AppConfig
 import io.wanjuan.app.help.config.LocalConfig
 import io.wanjuan.app.lib.theme.primaryColor
+import io.wanjuan.app.lib.theme.primaryTextColor
 import io.wanjuan.app.sync.SyncManager
 import io.wanjuan.app.ui.book.group.GroupEditDialog
 import io.wanjuan.app.ui.book.info.BookInfoActivity
@@ -34,13 +32,13 @@ import io.wanjuan.app.ui.main.bookshelf.ShelfSeries
 import io.wanjuan.app.ui.main.bookshelf.showSeries
 import io.wanjuan.app.ui.main.bookshelf.BaseBookshelfFragment
 import io.wanjuan.app.utils.applyMainBottomBarPadding
-import io.wanjuan.app.ui.main.bookshelf.sortedForShelf
+import io.wanjuan.app.utils.cnCompare
 import io.wanjuan.app.utils.flowWithLifecycleAndDatabaseChangeFirst
 import io.wanjuan.app.utils.observeEvent
 import io.wanjuan.app.utils.setEdgeEffectColor
 import io.wanjuan.app.utils.showDialogFragment
 import io.wanjuan.app.utils.startActivity
-import io.wanjuan.app.ui.main.bookshelf.openShelfSheet
+import io.wanjuan.app.utils.startActivityForBook
 import io.wanjuan.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -51,6 +49,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.util.Date
+import kotlin.math.max
 
 /**
  * 书架界面
@@ -77,11 +76,15 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
     override var onlyUpdateRead = false
     private var bookshelfMargin = AppConfig.bookshelfMargin
 
-    private var shelfFilter = ShelfFilter.ALL
-
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
-        view.applyMistHeader(342)
-        bindShelfHeader(binding.shelfHeader, binding.shelfResume)
+        setSupportToolbar(binding.titleBar.toolbar)
+        binding.titleBar.setColorFilter(primaryTextColor)
+        binding.btnBookshelfAiSeries.setColorFilter(primaryTextColor)
+        installModernBookshelfOverflow(binding.titleBar.toolbar)
+        binding.btnBookshelfAiSeries.setOnClickListener {
+            organizeShelfSeries()
+        }
+        bindBookshelfLayoutToggle(binding.btnBookshelfLayoutToggle)
         initRecyclerView()
         initBookGroupData()
         initBooksData()
@@ -196,12 +199,9 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
     }
 
     private fun initBooksData() {
-        val root = groupId == BookGroup.IdRoot
-        binding.shelfHeader.wordmarkSeal.isGone = !root
-        binding.shelfHeader.tvBookshelfTitle.textSize = if (root) 35f else 22f
         if (groupId == BookGroup.IdRoot) {
             if (isAdded) {
-                binding.shelfHeader.tvBookshelfTitle.text = getString(R.string.app_name)
+                binding.titleBar.title = getString(R.string.bookshelf)
                 binding.refreshLayout.isEnabled = true
                 enableRefresh = true
             }
@@ -209,7 +209,7 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
             bookGroups.firstOrNull {
                 groupId == it.groupId
             }?.let {
-                binding.shelfHeader.tvBookshelfTitle.text = it.groupName
+                binding.titleBar.title = "${getString(R.string.bookshelf)}(${it.groupName})"
                 binding.refreshLayout.isEnabled = it.enableRefresh || SyncManager.isEnabled
                 enableRefresh = it.enableRefresh
                 onlyUpdateRead = it.onlyUpdateRead
@@ -219,27 +219,38 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
         booksFlowJob = viewLifecycleOwner.lifecycleScope.launch {
             appDb.bookDao.flowByGroup(groupId).map { list ->
                 //排序
-                list.sortedForShelf(AppConfig.getBookSortByGroupId(groupId))
-            }.map { it to ShelfSeries.fold(it.filter(shelfFilter::accepts)) }.flowWithLifecycleAndDatabaseChangeFirst(
+                when (AppConfig.getBookSortByGroupId(groupId)) {
+                    1 -> list.sortedByDescending {
+                        it.latestChapterTime
+                    }
+
+                    2 -> list.sortedWith { o1, o2 ->
+                        o1.name.cnCompare(o2.name)
+                    }
+
+                    3 -> list.sortedBy {
+                        it.order
+                    }
+
+                    4 -> list.sortedByDescending {
+                        max(it.latestChapterTime, it.durChapterTime)
+                    }
+
+                    else -> list.sortedByDescending {
+                        it.durChapterTime
+                    }
+                }
+            }.map { it to ShelfSeries.fold(it) }.flowWithLifecycleAndDatabaseChangeFirst(
                 viewLifecycleOwner.lifecycle,
                 Lifecycle.State.RESUMED,
                 AppDatabase.BOOK_TABLE_NAME
             ).catch {
                 AppLog.put("书架更新出错", it)
             }.conflate().flowOn(Dispatchers.Default).collect { (list, rows) ->
-                binding.shelfResume.showShelf(this@BookshelfFragment2, list, shelfFilter) {
-                    if (shelfFilter != it) {
-                        shelfFilter = it
-                        initBooksData()
-                    }
-                }
                 books = list
                 shelfRows = rows
                 booksAdapter.updateItems(groupId)
                 binding.tvEmptyMsg.isGone = getItemCount() > 0
-                if (getItemCount() == 0) binding.tvEmptyMsg.setText(
-                    if (list.isEmpty()) R.string.bookshelf_empty else R.string.shelf_no_matches
-                )
                 binding.refreshLayout.isEnabled = enableRefresh || SyncManager.isEnabled
                 delay(100)
             }
@@ -280,7 +291,7 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
     override fun onItemClick(item: Any) {
         when (item) {
             is BookSeries -> requireContext().showSeries(item, ::onItemClick)
-            is Book -> openShelfSheet(item)
+            is Book -> startActivityForBook(item)
 
             is BookGroup -> {
                 groupId = item.groupId

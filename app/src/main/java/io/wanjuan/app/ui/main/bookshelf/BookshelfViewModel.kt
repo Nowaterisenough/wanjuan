@@ -22,13 +22,7 @@ import io.wanjuan.app.model.webBook.WebBook
 import io.wanjuan.app.utils.FileUtils
 import io.wanjuan.app.utils.GSON
 import io.wanjuan.app.utils.NetworkUtils
-import com.google.gson.JsonParser
-import io.wanjuan.app.data.entities.BookGroup
-import io.wanjuan.app.help.book.BookTagHelper
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
+import io.wanjuan.app.utils.fromJsonArray
 import io.wanjuan.app.utils.fromJsonObject
 import io.wanjuan.app.utils.isAbsUrl
 import io.wanjuan.app.utils.isJsonArray
@@ -138,12 +132,7 @@ class BookshelfViewModel(application: Application) : BaseViewModel(application) 
                     writer.setIndent("  ")
                     writer.beginArray()
                     books.forEach {
-                        val bookMap = hashMapOf<String, Any?>()
-                        val names = appDb.bookGroupDao.getGroupNames(it.group)
-                        bookMap["groups"] = names
-                        bookMap["group"] = names.firstOrNull()
-                        bookMap["tag"] = it.customTag
-                        bookMap["title"] = it.name
+                        val bookMap = hashMapOf<String, String?>()
                         bookMap["name"] = it.name
                         bookMap["author"] = it.author
                         bookMap["intro"] = it.getDisplayIntro()
@@ -188,81 +177,34 @@ class BookshelfViewModel(application: Application) : BaseViewModel(application) 
 
     private fun importBookshelfByJson(json: String, groupId: Long) {
         execute {
-            val sources = appDb.bookSourceDao.allEnabledPart
-            val semaphore = Semaphore(AppConfig.threadCount.coerceAtLeast(1))
-            val entries = JsonParser.parseString(json).asJsonArray
-            require(entries.size() > 0) { "书单为空" }
-            val results = coroutineScope {
-                entries.map { row -> async {
-                    semaphore.withPermit {
-                        try {
-                            val item = row.asJsonObject
-                            fun field(key: String) = item[key]?.takeIf { it.isJsonPrimitive }?.asString?.trim().orEmpty()
-                            val name = field("name").ifEmpty { field("title") }
-                            val author = field("author")
-                            require(name.isNotBlank())
-                            val names = item["groups"]?.takeIf { it.isJsonArray }?.asJsonArray
-                                ?.mapNotNull { it.takeIf { it.isJsonPrimitive }?.asString?.trim() }
-                                .orEmpty().plus(field("group")).filter { it.isNotBlank() }.distinct()
-                            val existing = appDb.bookDao.getBook(name, author)
-                            val candidate = existing ?: sources.firstNotNullOfOrNull { entry ->
-                                val source = entry.getBookSource() ?: return@firstNotNullOfOrNull null
-                                WebBook.preciseSearchAwait(source, name, author).getOrNull()
-                            } ?: return@withPermit ImportResult.FAILED
-                            saveEntry(candidate, names, groupId, field("tag").ifBlank { field("customTag") })
-                        } catch (cancelled: CancellationException) {
-                            throw cancelled
-                        } catch (_: Exception) {
-                            ImportResult.FAILED
-                        }
-                    }
-                } }.awaitAll()
-            }
-            val counts = results.groupingBy { it }.eachCount()
-            ImportResult.entries.mapNotNull { key -> counts[key]?.let { "${key.label} $it" } }.joinToString(" · ")
-        }.onSuccess { summary ->
-            context.toastOnUi(summary)
-        }.onError {
-            context.toastOnUi("无法读取书单，请检查文件格式")
-        }
-    }
-
-    private enum class ImportResult(val label: String) {
-        ADDED("已加入"), MERGED("已合并"), EXISTING("已存在"), FAILED("失败")
-    }
-
-    private fun saveEntry(candidate: Book, names: List<String>, target: Long, tags: String): ImportResult {
-        var result = ImportResult.FAILED
-        appDb.runInTransaction {
-            val dao = appDb.bookDao
-            val groups = appDb.bookGroupDao
-            val previous = dao.getBook(candidate.name, candidate.author)
-            val book = previous ?: candidate
-            var mask = book.group or target.coerceAtLeast(0)
-            for (name in names) {
-                val group = groups.getByName(name)?.takeIf { it.groupId > 0 } ?: run {
-                    require(groups.canAddGroup)
-                    val id = groups.getUnusedId()
-                    require(id > 0)
-                    dao.removeGroup(id)
-                    BookGroup(groupId = id, groupName = name, order = groups.maxOrder + 1)
-                        .also { groups.insert(it) }
+            val bookSourceParts = appDb.bookSourceDao.allEnabledPart
+            val semaphore = Semaphore(AppConfig.threadCount)
+            GSON.fromJsonArray<Map<String, String?>>(json).getOrThrow().forEach { bookInfo ->
+                val name = bookInfo["name"] ?: ""
+                val author = bookInfo["author"] ?: ""
+                if (name.isEmpty() || appDb.bookDao.has(name, author)) {
+                    return@forEach
                 }
-                mask = mask or group.groupId
+                semaphore.withPermit {
+                    WebBook.preciseSearch(
+                        this, bookSourceParts, name, author,
+                        semaphore = semaphore
+                    ).onSuccess {
+                        val book = it.first
+                        if (groupId > 0) {
+                            book.group = groupId
+                        }
+                        book.save()
+                    }.onError { e ->
+                        context.toastOnUi(e.localizedMessage)
+                    }
+                }
             }
-            val merged = if (tags.isBlank()) book.customTag else
-                BookTagHelper.join(BookTagHelper.parse(book.customTag) + BookTagHelper.parse(tags))
-            result = when {
-                previous == null -> ImportResult.ADDED
-                mask != book.group || merged != book.customTag -> ImportResult.MERGED
-                else -> ImportResult.EXISTING
-            }
-            if (result != ImportResult.EXISTING) {
-                book.group = mask
-                book.customTag = merged
-                book.save()
-            }
+        }.onError {
+            it.printOnDebug()
+        }.onFinally {
+            context.toastOnUi(R.string.success)
         }
-        return result
     }
+
 }

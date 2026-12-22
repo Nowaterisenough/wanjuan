@@ -79,12 +79,6 @@ object VideoPlay : CoroutineScope by MainScope(){
     const val VIDEO_PREF_NAME = "video_config"
 
     private val videoPrefs: SharedPreferences by lazy { appCtx.getSharedPreferences(VIDEO_PREF_NAME, MODE_PRIVATE) }
-    var autoNextEpisode: Boolean
-        get() = videoPrefs.getBoolean("autoNextEpisode", true)
-        set(value) {
-            videoPrefs.edit { putBoolean("autoNextEpisode", value) }
-        }
-
     /**  是否自动播放  **/
     var autoPlay
         get() = videoPrefs.getBoolean("autoPlay", true)
@@ -180,7 +174,7 @@ object VideoPlay : CoroutineScope by MainScope(){
             }
             return
         }
-        player.seekOnStart = durChapterPos.coerceAtLeast(0).toLong()
+        durChapterPos.takeIf { it > 0 }?.toLong()?.let { player.seekOnStart = it }
         (source as? RssSource)?.let { s ->
             val rssArticle = rssStar?.toRssArticle() ?: rssRecord?.toRssArticle()
             if (rssArticle == null) {
@@ -595,30 +589,7 @@ object VideoPlay : CoroutineScope by MainScope(){
         episodes = toc.subList(startInt + 1, endInt)
     }
 
-    private fun episodeKey(): String? {
-        val owner = book ?: return null
-        val item = episodes?.getOrNull(chapterInVolumeIndex) ?: return null
-        return "episode_" + MD5Utils.md5Encode(owner.bookUrl + "\n" + item.url)
-    }
-
-    fun rememberEpisode(completed: Boolean = false) {
-        val key = episodeKey() ?: return
-        val time = videoManager.currentPosition.toInt().coerceAtLeast(0)
-        if (completed || time > 0) videoPrefs.edit { putInt(key, if (completed) 0 else time) }
-    }
-
-    fun resumeEpisode(explicit: Int = 0) {
-        val saved = episodeKey()?.let { videoPrefs.getInt(it, 0) } ?: 0
-        saveRead(if (explicit > 0) explicit else saved)
-    }
-
-    fun selectEpisode(index: Int) {
-        rememberEpisode()
-        chapterInVolumeIndex = index
-        resumeEpisode()
-    }
-
-    fun upDurIndex(offset: Int, player: StandardGSYVideoPlayer, completed: Boolean = false): Boolean {
+    fun upDurIndex(offset: Int, player: StandardGSYVideoPlayer): Boolean {
         val episodes = episodes ?: return false
         val index = chapterInVolumeIndex + offset
         if (index < 0) {
@@ -629,10 +600,8 @@ object VideoPlay : CoroutineScope by MainScope(){
             appCtx.toastOnUi("已播放完")
             return false
         }
-        if (completed) {
-            chapterInVolumeIndex = index
-            resumeEpisode()
-        } else selectEpisode(index)
+        chapterInVolumeIndex = index
+        saveRead(0)
         startPlay(player)
         postEvent(EventBus.UP_VIDEO_INFO, arrayListOf(1)) //更新选集视图
         return true
@@ -643,8 +612,7 @@ object VideoPlay : CoroutineScope by MainScope(){
         val rssStar = rssStar
         val rssRecord = rssRecord
         val durPos = durPos ?: videoManager.currentPosition.toInt()
-        durChapterPos = durPos.coerceAtLeast(0)
-        if (durPos > 0) episodeKey()?.let { key -> videoPrefs.edit { putInt(key, durPos) } }
+        durChapterPos = durPos
         if (book == null && rssStar == null && rssRecord == null) {
             videoUrl?.let { videoUrl ->
                 CacheManager.put(VIDEO_POS_NAME + videoUrl, durPos, VIDEO_POS_SAVE_TIME)

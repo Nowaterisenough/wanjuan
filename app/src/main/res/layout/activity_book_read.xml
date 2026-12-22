@@ -17,14 +17,6 @@
     </FrameLayout>
 
     <View
-        android:id="@+id/reader_warmth"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:alpha="0"
-        android:background="#FF9628"
-        android:importantForAccessibility="no" />
-
-    <View
         android:id="@+id/text_menu_position"
         android:layout_width="0dp"
         android:layout_height="0dp"
@@ -52,18 +44,6 @@
         android:layout_height="match_parent"
         android:visibility="gone" />
 
-    <TextView
-        android:id="@+id/chapter_drag_hint"
-        android:layout_width="wrap_content"
-        android:layout_height="36dp"
-        android:layout_gravity="top|end"
-        android:layout_marginEnd="68dp"
-        android:gravity="center"
-        android:paddingHorizontal="14dp"
-        android:textColor="#FFFFFF"
-        android:textSize="14sp"
-        android:visibility="invisible" />
-
     <LinearLayout
         android:id="@+id/chapter_progress_minimap_panel"
         android:layout_width="@dimen/reader_minimap_width"
@@ -75,32 +55,6 @@
         android:gravity="center_horizontal"
         android:orientation="vertical"
         android:visibility="gone">
-
-        <FrameLayout
-            android:id="@+id/btn_chapter_minimap_previous"
-            android:layout_width="@dimen/reader_minimap_width"
-            android:layout_height="36dp"
-            android:clickable="true"
-            android:clipChildren="false"
-            android:clipToOutline="false"
-            android:clipToPadding="false"
-            android:contentDescription="@string/previous_chapter"
-            android:focusable="true">
-
-            <TextView
-                android:id="@+id/tv_chapter_minimap_previous"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:drawableTop="@drawable/ic_lucide_chevron_up"
-                android:drawableTint="@color/primaryText"
-                android:paddingTop="7dp"
-                android:textColor="@color/white"
-                android:textSize="20sp" />
-
-        </FrameLayout>
 
         <FrameLayout
             android:id="@+id/chapter_progress_minimap_host"
@@ -124,11 +78,35 @@
             android:id="@+id/chapter_progress_minimap_controls"
             android:layout_width="@dimen/reader_minimap_width"
             android:layout_height="wrap_content"
-            android:layout_marginTop="0dp"
+            android:layout_marginTop="8dp"
             android:clipChildren="false"
             android:clipToPadding="false"
             android:gravity="center"
             android:orientation="vertical">
+
+            <FrameLayout
+                android:id="@+id/btn_chapter_minimap_previous"
+                android:layout_width="@dimen/reader_minimap_width"
+                android:layout_height="36dp"
+                android:clickable="true"
+                android:clipChildren="false"
+                android:clipToOutline="false"
+                android:clipToPadding="false"
+                android:contentDescription="@string/previous_chapter"
+                android:focusable="true">
+
+                <TextView
+                    android:id="@+id/tv_chapter_minimap_previous"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="@string/previous_chapter"
+                    android:textColor="@color/white"
+                    android:textSize="12sp" />
+
+            </FrameLayout>
 
             <FrameLayout
                 android:id="@+id/btn_chapter_minimap_current"
@@ -173,11 +151,9 @@
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:maxLines="1"
-                    android:drawableTop="@drawable/ic_lucide_chevron_down"
-                    android:drawableTint="@color/primaryText"
-                    android:paddingTop="7dp"
+                    android:text="@string/next_chapter"
                     android:textColor="@color/white"
-                    android:textSize="20sp" />
+                    android:textSize="12sp" />
 
             </FrameLayout>
 

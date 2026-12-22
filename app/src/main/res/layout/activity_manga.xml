@@ -131,111 +131,137 @@
         android:orientation="vertical"
         android:visibility="gone">
 
-        <LinearLayout
-            android:id="@+id/manga_minimap_rail"
-            android:clipChildren="false"
-            android:clipToPadding="false"
-            android:layout_width="match_parent"
+        <FrameLayout
+            android:id="@+id/manga_progress_minimap_host"
+            android:layout_width="@dimen/reader_minimap_width"
             android:layout_height="wrap_content"
-            android:orientation="vertical">
+            android:clipChildren="false"
+            android:clipToOutline="false"
+            android:clipToPadding="false">
 
-            <FrameLayout
-                android:id="@+id/btn_manga_minimap_previous"
-                style="@style/MangaRailAction"
-                android:contentDescription="@string/previous_chapter">
-
-                <TextView
-                    android:id="@+id/tv_manga_minimap_previous"
-                    style="@style/MangaRailLabel"
-                    android:text="@string/previous_chapter" />
-            </FrameLayout>
-
-            <FrameLayout
-                android:id="@+id/manga_progress_minimap_host"
+            <io.wanjuan.app.ui.book.manga.MangaProgressMinimapView
+                android:id="@+id/manga_progress_minimap"
                 android:layout_width="@dimen/reader_minimap_width"
                 android:layout_height="wrap_content"
-                android:clipChildren="false"
-                android:clipToOutline="false"
-                android:clipToPadding="false">
+                android:clickable="true"
+                android:contentDescription="@string/manga_progress_minimap"
+                android:focusable="true" />
 
-                <io.wanjuan.app.ui.book.manga.MangaProgressMinimapView
-                    android:id="@+id/manga_progress_minimap"
-                    android:layout_width="@dimen/reader_minimap_width"
-                    android:layout_height="wrap_content"
-                    android:clickable="true"
-                    android:contentDescription="@string/manga_progress_minimap"
-                    android:focusable="true" />
-
-            </FrameLayout>
-
-            <FrameLayout
-                android:id="@+id/btn_manga_minimap_next"
-                style="@style/MangaRailAction"
-                android:contentDescription="@string/next_chapter">
-
-                <TextView
-                    android:id="@+id/tv_manga_minimap_next"
-                    style="@style/MangaRailLabel"
-                    android:text="@string/next_chapter" />
-            </FrameLayout>
-        </LinearLayout>
+        </FrameLayout>
 
         <LinearLayout
             android:id="@+id/manga_progress_minimap_controls"
             android:layout_width="@dimen/reader_minimap_width"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:gravity="center"
             android:orientation="vertical">
 
             <FrameLayout
-                android:id="@+id/btn_manga_minimap_current"
-                style="@style/MangaRailAction"
-                android:contentDescription="@string/manga_rail_chapters">
+                android:id="@+id/btn_manga_minimap_previous"
+                android:layout_width="@dimen/reader_minimap_width"
+                android:layout_height="36dp"
+                android:clickable="true"
+                android:clipChildren="false"
+                android:clipToOutline="false"
+                android:clipToPadding="false"
+                android:contentDescription="@string/previous_chapter"
+                android:focusable="true">
 
                 <TextView
-                    android:id="@+id/tv_manga_minimap_current"
-                    style="@style/MangaRailLabel"
-                    android:text="@string/manga_rail_chapters" />
+                    android:id="@+id/tv_manga_minimap_previous"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="@string/previous_chapter"
+                    android:textColor="@color/white"
+                    android:textSize="12sp" />
+
             </FrameLayout>
 
             <FrameLayout
-                android:id="@+id/btn_manga_layout"
-                style="@style/MangaRailAction"
-                android:contentDescription="@string/manga_single_page">
+                android:id="@+id/btn_manga_minimap_current"
+                android:layout_width="@dimen/reader_minimap_width"
+                android:layout_height="36dp"
+                android:layout_marginTop="4dp"
+                android:clickable="true"
+                android:clipChildren="false"
+                android:clipToOutline="false"
+                android:clipToPadding="false"
+                android:contentDescription="@string/reader_current_chapter"
+                android:focusable="true">
 
                 <TextView
-                    android:id="@+id/tv_manga_layout"
-                    style="@style/MangaRailLabel"
-                    android:text="@string/manga_single_page" />
+                    android:id="@+id/tv_manga_minimap_current"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:ellipsize="middle"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:singleLine="true"
+                    android:textColor="@color/white"
+                    android:textSize="12sp" />
+
+            </FrameLayout>
+
+            <FrameLayout
+                android:id="@+id/btn_manga_minimap_next"
+                android:layout_width="@dimen/reader_minimap_width"
+                android:layout_height="36dp"
+                android:layout_marginTop="4dp"
+                android:clickable="true"
+                android:clipChildren="false"
+                android:clipToOutline="false"
+                android:clipToPadding="false"
+                android:contentDescription="@string/next_chapter"
+                android:focusable="true">
+
+                <TextView
+                    android:id="@+id/tv_manga_minimap_next"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="@string/next_chapter"
+                    android:textColor="@color/white"
+                    android:textSize="12sp" />
+
             </FrameLayout>
 
             <FrameLayout
                 android:id="@+id/btn_manga_double_column"
-                style="@style/MangaRailAction"
+                android:layout_width="@dimen/reader_minimap_width"
+                android:layout_height="36dp"
+                android:layout_marginTop="4dp"
+                android:clickable="true"
+                android:clipChildren="false"
+                android:clipToOutline="false"
+                android:clipToPadding="false"
                 android:contentDescription="@string/manga_double_column"
+                android:focusable="true"
                 android:visibility="gone">
 
                 <TextView
                     android:id="@+id/tv_manga_double_column"
-                    style="@style/MangaRailLabel"
-                    android:text="@string/manga_double_column" />
-            </FrameLayout>
-        </LinearLayout>
-    </LinearLayout>
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="@color/white"
+                    android:textSize="12sp" />
 
-    <TextView
-        android:id="@+id/manga_drag_preview"
-        android:layout_width="100dp"
-        android:layout_height="wrap_content"
-        android:layout_gravity="end|top"
-        android:layout_marginEnd="70dp"
-        android:drawablePadding="5dp"
-        android:gravity="center"
-        android:importantForAccessibility="no"
-        android:padding="6dp"
-        android:textSize="13sp"
-        android:textStyle="bold"
-        android:visibility="invisible" />
+            </FrameLayout>
+
+        </LinearLayout>
+
+    </LinearLayout>
 
     <io.wanjuan.app.ui.book.read.ReadAiFloatingPanel
         android:id="@+id/read_ai_panel"

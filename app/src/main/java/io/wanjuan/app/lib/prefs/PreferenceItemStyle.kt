@@ -25,7 +25,7 @@ object PreferenceItemStyle {
         )
         val dividerColor = ContextCompat.getColor(preference.context, R.color.bg_divider_line)
         val settingsRow = preference.layoutResource == R.layout.item_settings_option
-        val radius = if (settingsRow) UiCorner.scaledDp(22f) else UiCorner.panelRadius(preference.context)
+        val radius = if (settingsRow) UiCorner.scaledDp(16f) else UiCorner.panelRadius(preference.context)
         val pressedColor = if (settingsRow) ColorUtils.blendARGB(
             itemColor, ContextCompat.getColor(preference.context, R.color.primaryText), .07f
         ) else itemColor

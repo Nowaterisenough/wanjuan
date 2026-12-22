@@ -38,22 +38,22 @@
         <item>全书</item>
     </string-array>
     <string name="settings_brightness_bar">阅读主菜单显示亮度条</string>
-    <string name="settings_chapter_tools">长按书名显示章节和工具</string>
+    <string name="settings_chapter_tools">顶栏显示章节与工具</string>
     <string name="settings_reader_defaults">书源与净化</string>
     <string name="settings_replace_scope">未单独设置的书籍沿用此开关。图片类书籍和 EPUB 默认关闭。</string>
     <string name="settings_shared_scope">适用于所有书籍</string>
-    <string name="settings_reader_guide">打开书后，点正文中间。字号、间距和背景在「外观」里，屏幕方向、点击区域和本书选项在「设置」的更多选项里。</string>
+    <string name="settings_reader_guide">打开书后，点正文中间。字号、间距和背景在「外观」里，屏幕方向、点击区域和本书选项在「设置」里。</string>
     <string name="settings_app_theme">应用主题模式</string>
     <string name="settings_manage_replace">替换规则管理</string>
-    <string name="settings_path_display">书内 → 设置 → 更多 → 显示与排版</string>
-    <string name="settings_path_screen">书内 → 设置 → 更多 → 屏幕与操作</string>
+    <string name="settings_path_display">书内 → 设置 → 显示与排版</string>
+    <string name="settings_path_screen">书内 → 设置 → 屏幕与操作</string>
     <string name="settings_path_type">书内 → 外观 → 文字</string>
-    <string name="settings_path_layout">书内 → 外观 → 页面</string>
+    <string name="settings_path_layout">书内 → 外观 → 版式</string>
     <string name="settings_path_background">书内 → 外观 → 背景</string>
     <string name="settings_reader_font">字体、字号与行距</string>
     <string name="settings_reader_background">阅读背景与主题</string>
     <string name="settings_reader_spacing">页边距与段落间距</string>
-    <string name="settings_path_turn">书内 → 外观 → 页面 → 翻页设置</string>
+    <string name="settings_path_turn">书内 → 外观 → 版式 → 翻页设置</string>
     <string name="settings_reader_turn_effect">翻页动画与自动翻页</string>
     <string name="settings_screen_timeout">屏幕常亮时间</string>
     <string name="settings_area">点击区域</string>
@@ -62,8 +62,4 @@
     <string name="settings_reader_scope">外观应用范围</string>
     <string name="settings_reader_scope_book">仅本书</string>
     <string name="settings_reader_scope_default">默认外观</string>
-    <string name="reader_minimap_setting">章节缩略条</string>
-    <string name="reader_warmth_setting">阅读色温</string>
-    <string name="settings_path_menu">书内 → 设置</string>
-    <string name="settings_path_light">书内 → 亮度</string>
 </resources>

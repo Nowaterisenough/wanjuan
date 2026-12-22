@@ -229,8 +229,7 @@ object BookHelp {
             val matcher = AppPattern.imgPattern.matcher(content)
             while (matcher.find()) {
                 val src = matcher.group(1) ?: continue
-                val mSrc = if (bookChapter.bookUrl.endsWith("/index.wjcomic") && src.startsWith("/")) src
-                    else NetworkUtils.getAbsoluteURL(bookChapter.url, src)
+                val mSrc = NetworkUtils.getAbsoluteURL(bookChapter.url, src)
                 emit(mSrc)
             }
         }

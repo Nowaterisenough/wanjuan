@@ -17,12 +17,6 @@
     <string name="search_original_text">Search before replacements</string>
     <string name="expression_invalid">Invalid regular expression</string>
     <string name="reader_search_failed">Search failed. Try again.</string>
-    <string name="manga_rail_chapters">Chapters</string>
-    <string name="manga_single_page">Page</string>
-    <string name="manga_continuous">Scroll</string>
-    <string name="shelf_reading">Reading</string>
-    <string name="shelf_unread">Unread</string>
-    <string name="shelf_finished">Finished</string>
     <string name="manga_read_mode">Auto reading</string>
     <string name="manga_tap_mode">Page by page</string>
     <string name="manga_continuous_mode">Continuous scrolling</string>
@@ -37,18 +31,4 @@
     <string name="manga_color_grey">Grayscale</string>
     <string name="manga_color_mode_value">Display mode · %1$s</string>
     <string name="rss_article_history">Subscription history</string>
-    <string name="video_auto_next">Play next episode</string>
-    <string name="shelf_no_matches">No books match this filter</string>
-    <string name="shelf_details">Book details</string>
-    <string name="video_episode_list">Episodes</string>
-    <string name="shelf_subscribed">Subscribed</string>
-    <string name="open_subscription">Open feed</string>
-    <string name="shelf_read_progress">%1$s read</string>
-    <string name="shelf_restart">Start over</string>
-    <string name="bookshelf_px_6">Reading progress</string>
-    <string name="bookshelf_px_7">Date added</string>
-    <string name="reader_remove_mark">Remove bookmark</string>
-    <string name="reader_link_media">Link media</string>
-    <string name="reader_edit_link">Manage link</string>
-    <string name="reader_import_comic">Import comic (CBZ, ZIP or images)</string>
 </resources>

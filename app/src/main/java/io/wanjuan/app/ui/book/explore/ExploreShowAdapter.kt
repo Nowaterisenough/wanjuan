@@ -1,6 +1,5 @@
 package io.wanjuan.app.ui.book.explore
 
-import io.wanjuan.app.lib.theme.GlassStyle
 import android.content.Context
 import android.os.Bundle
 import android.view.ViewGroup
@@ -73,7 +72,7 @@ class ExploreShowAdapter(context: Context, val callBack: CallBack) :
                 tvLasted.text = context.getString(R.string.lasted_show, item.latestChapterTitle)
                 tvLasted.visible()
             }
-            tvIntroduce.text = item.intro?.trim()
+            tvIntroduce.text = item.trimIntro(context)
             tvIntroduce.isVisible = tvIntroduce.text.isNotBlank()
             val kinds = item.discoveryKindList()
             if (kinds.isEmpty()) {
@@ -113,7 +112,7 @@ class ExploreShowAdapter(context: Context, val callBack: CallBack) :
             if (isCompact) {
                 tvIntroduce.gone()
             } else {
-                tvIntroduce.text = item.intro?.trim()
+                tvIntroduce.text = item.trimIntro(context)
                 tvIntroduce.isVisible = tvIntroduce.text.isNotBlank()
             }
             tvInBookshelf.isVisible = callBack.isInBookshelf(item)
@@ -155,7 +154,6 @@ class ExploreShowAdapter(context: Context, val callBack: CallBack) :
     }
 
     override fun registerListener(holder: ItemViewHolder, binding: ViewBinding) {
-        GlassStyle.pressFeedback(holder.itemView)
         holder.itemView.setOnClickListener {
             getItem(holder.bindingAdapterPosition - getHeaderCount())?.let {
                 callBack.showBookInfo(it)

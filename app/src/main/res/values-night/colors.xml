@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="accent">#8CDECA</color>
     <color name="disabled">@color/md_dark_disabled</color>
 
     <color name="background">#111113</color>
@@ -50,6 +49,4 @@
     <color name="navigation_bar_bag">#222222</color>
     <color name="action_remove">#FF939D</color>
     <color name="ui_hairline">#20FFFFFF</color>
-    <color name="reader_paper_panel">#25312F</color>
-    <color name="reader_soft_action">#33584E</color>
 </resources>

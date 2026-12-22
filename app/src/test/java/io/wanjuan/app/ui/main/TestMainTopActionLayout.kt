@@ -18,9 +18,21 @@ class TestMainTopActionLayout {
         assertNotNull("main_top_action_button_gap should exist", gap)
         assertEquals("6dp", gap?.textContent?.trim())
 
-        val shelf = parseXml(repoFile("app/src/main/res/layout/view_shelf_header.xml"))
-        assertTrue(shelf.hasElementById("shelf_search"))
-        assertEquals("10dp", shelf.elementById("btn_more").androidAttr("layout_marginStart"))
+        val bookshelf1 = parseXml(repoFile("app/src/main/res/layout/fragment_bookshelf1.xml"))
+        assertEquals(
+            "@dimen/main_top_action_button_gap",
+            bookshelf1.elementById("btn_bookshelf_ai_series").androidAttr("layout_marginEnd")
+        )
+        assertEquals(
+            "@dimen/main_top_action_button_gap",
+            bookshelf1.elementById("btn_bookshelf_layout_toggle").androidAttr("layout_marginEnd")
+        )
+
+        val bookshelf2 = parseXml(repoFile("app/src/main/res/layout/fragment_bookshelf2.xml"))
+        assertEquals(
+            "@dimen/main_top_action_button_gap",
+            bookshelf2.elementById("btn_bookshelf_ai_series").androidAttr("layout_marginEnd")
+        )
 
         val explore = parseXml(repoFile("app/src/main/res/layout/fragment_explore.xml"))
         assertEquals(
@@ -36,16 +48,16 @@ class TestMainTopActionLayout {
     }
 
     @Test
-    fun discoverHeaderAndSidebarUseContextualSearch() {
+    fun discoverPageSearchOnlyUsesMainSearchButton() {
         val explore = parseXml(repoFile("app/src/main/res/layout/fragment_explore.xml"))
         assertFalse(explore.hasElementById("title_bar"))
         assertTrue(explore.hasElementById("rv_discover_books"))
-        assertTrue(explore.hasElementById("discover_search"))
+        assertFalse(explore.hasElementById("btn_discover_source_search"))
 
         val mainActivity = repoFile("app/src/main/java/io/wanjuan/app/ui/main/MainActivity.kt").readText()
         val initView = mainActivity.substringAfter("private fun initView()")
             .substringBefore("private fun scheduleLiquidGlassSetup")
-        val searchButtonBlock = mainActivity.substringAfter("internal fun bindHeaderSearch(button: View) {")
+        val searchButtonBlock = initView.substringAfter("searchButton.setOnClickListener {")
             .substringBefore("}")
         val sideSearchButtonBlock = initView.substringAfter("sideSearchButton.setOnClickListener {")
             .substringBefore("}")

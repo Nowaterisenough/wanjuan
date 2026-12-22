@@ -7,23 +7,18 @@ import android.view.View
 import android.widget.ImageView
 import android.widget.PopupWindow
 import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.widget.ActionMenuView
+import androidx.appcompat.widget.Toolbar
+import androidx.core.view.children
 import androidx.core.view.indices
 import androidx.fragment.app.activityViewModels
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.lifecycleScope
 import io.wanjuan.app.R
-import io.wanjuan.app.databinding.ViewShelfHeaderBinding
-import io.wanjuan.app.databinding.ViewShelfResumeBinding
-import io.wanjuan.app.lib.theme.GlassStyle
-import io.wanjuan.app.ui.main.MainActivity
-import io.wanjuan.app.utils.applyStatusBarPadding
-import io.wanjuan.app.utils.dpToPx
 import io.wanjuan.app.base.VMBaseFragment
 import io.wanjuan.app.constant.EventBus
 import io.wanjuan.app.data.appDb
-import io.wanjuan.app.model.localBook.LocalComic
-import io.wanjuan.app.utils.startActivityForBook
 import io.wanjuan.app.data.entities.Book
 import io.wanjuan.app.data.entities.BookGroup
 import io.wanjuan.app.databinding.DialogBookshelfConfigBinding
@@ -100,21 +95,6 @@ abstract class BaseBookshelfFragment(layoutId: Int) : VMBaseFragment<BookshelfVi
         }
     }
 
-    private val comicPicker = registerForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments()
-    ) { uris ->
-        if (uris.isEmpty()) return@registerForActivityResult
-        val ctx = requireContext().applicationContext
-        val target = groupId
-        viewLifecycleOwner.lifecycleScope.launch {
-            ctx.toastOnUi("正在导入漫画")
-            val comic = runCatching {
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { LocalComic.import(ctx, uris, target) }
-            }.getOrElse { ctx.toastOnUi(it.localizedMessage ?: "漫画导入失败"); return@launch }
-            if (isAdded) startActivityForBook(comic)
-        }
-    }
-
     private val importBookshelf = registerForActivityResult(HandleFileContract()) {
         kotlin.runCatching {
             it.uri?.readText(requireContext())?.let { text ->
@@ -169,7 +149,7 @@ abstract class BaseBookshelfFragment(layoutId: Int) : VMBaseFragment<BookshelfVi
     protected fun bindBookshelfLayoutToggle(toggle: ImageView) {
         fun updateIcon() {
             toggle.setImageResource(
-                if (AppConfig.bookshelfLayout >= GRID_COLUMNS_MIN) R.drawable.ic_lucide_list
+                if (AppConfig.bookshelfLayout >= GRID_COLUMNS_MIN) R.drawable.ic_lucide_layout_list
                 else R.drawable.ic_lucide_layout_grid
             )
         }
@@ -239,54 +219,25 @@ abstract class BaseBookshelfFragment(layoutId: Int) : VMBaseFragment<BookshelfVi
         menuInflater.inflate(R.menu.main_bookshelf, menu)
     }
 
-    protected fun bindShelfHeader(header: ViewShelfHeaderBinding, resume: ViewShelfResumeBinding) {
-        header.root.applyStatusBarPadding(withInitialPadding = true)
-        header.tvBookshelfTitle.typeface = androidx.core.content.res.ResourcesCompat.getFont(
-            requireContext(), R.font.wanjuan_wordmark
-        )
-        header.wordmarkSeal.background = android.graphics.drawable.GradientDrawable().apply {
-            cornerRadius = 4f.dpToPx()
-            setColor(if (AppConfig.isEInkMode) android.graphics.Color.BLACK else 0xffb14732.toInt())
-        }
-        GlassStyle.control(header.shelfSearch)
-        (activity as? MainActivity)?.bindHeaderSearch(header.shelfSearch)
-        GlassStyle.control(header.shelfAdd)
-        header.shelfAdd.setOnClickListener { showModernBookshelfMenu(it, adding = true) }
-        GlassStyle.control(header.btnMore)
-        header.btnMore.setOnClickListener { showModernBookshelfMenu(it) }
-        bindBookshelfLayoutToggle(resume.btnBookshelfLayoutToggle)
-        resume.shelfSort.setOnClickListener { anchor ->
-            val sortLabels = listOf(R.string.bookshelf_px_0, R.string.bookshelf_px_1,
-                R.string.bookshelf_px_2, R.string.bookshelf_px_3, R.string.bookshelf_px_4, R.string.bookshelf_px_5,
-                R.string.bookshelf_px_6, R.string.bookshelf_px_7)
-            val group = appDb.bookGroupDao.getByID(groupId)
-            val current = group?.getRealBookSort() ?: AppConfig.bookshelfSort
-            val actions = sortLabels.mapIndexed { index, label ->
-                ModernActionPopup.Action(getString(label), checked = current == index) {
-                    if (group != null && group.bookSort >= 0) {
-                        group.bookSort = index
-                        appDb.bookGroupDao.update(group)
-                    } else {
-                        AppConfig.bookshelfSort = index
+    protected fun installModernBookshelfOverflow(toolbar: Toolbar) {
+        toolbar.post {
+            toolbar.children
+                .filterIsInstance<ActionMenuView>()
+                .firstOrNull()
+                ?.children
+                ?.forEach { itemView ->
+                    itemView.setOnClickListener {
+                        showModernBookshelfMenu(itemView)
                     }
-                    upSort()
                 }
-            }
-            modernMenuPopup = ModernActionPopup.show(anchor, actions, modernMenuPopup)
         }
     }
 
-    private fun showModernBookshelfMenu(anchor: View, adding: Boolean = false) {
+    protected fun showModernBookshelfMenu(anchor: View) {
         modernMenuPopup = ModernActionPopup.showFromMenu(
             anchor,
             R.menu.main_bookshelf,
             modernMenuPopup,
-            prepare = {
-                for (index in 0 until size()) {
-                    val item = getItem(index)
-                    item.isVisible = (item.groupId == R.id.settings_add_books) == adding
-                }
-            },
             sections = mapOf(
                 R.id.settings_add_books to R.string.settings_add_books,
                 R.id.settings_organize_books to R.string.settings_organize_books,
@@ -302,7 +253,6 @@ abstract class BaseBookshelfFragment(layoutId: Int) : VMBaseFragment<BookshelfVi
     override fun onCompatOptionsItemSelected(item: MenuItem) {
         super.onCompatOptionsItemSelected(item)
         when (item.itemId) {
-            R.id.menu_ai_series -> organizeShelfSeries()
             R.id.menu_remote -> startActivity<RemoteBookActivity>()
             R.id.menu_search -> startActivity<SearchActivity>()
             R.id.menu_update_toc -> activityViewModel.upToc(currentUpdateBooks(), onlyUpdateRead)
@@ -311,7 +261,6 @@ abstract class BaseBookshelfFragment(layoutId: Int) : VMBaseFragment<BookshelfVi
             R.id.menu_book_tag_manage -> startActivity<BookshelfTagManageActivity> {
                 putExtra("groupId", groupId)
             }
-            R.id.menu_add_comic -> comicPicker.launch(arrayOf("*/*"))
             R.id.menu_add_local -> startActivity<ImportBookActivity>()
             R.id.menu_add_url -> showAddBookByUrlAlert()
             R.id.menu_bookshelf_manage -> startActivity<BookshelfManageActivity> {

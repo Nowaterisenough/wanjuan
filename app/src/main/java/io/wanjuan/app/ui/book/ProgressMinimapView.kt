@@ -17,8 +17,6 @@ abstract class ProgressMinimapView(
     defStyleAttr: Int,
     textReader: Boolean
 ) : View(context, attrs, defStyleAttr) {
-    var onPreviewStart: (() -> Unit)? = null
-    var onPreviewCancel: (() -> Unit)? = null
     var onProgressChanging: ((progressRatio: Float) -> Unit)? = null
     var onProgressChanged: ((progressRatio: Float) -> Unit)? = null
 
@@ -48,7 +46,6 @@ abstract class ProgressMinimapView(
     protected abstract fun ratioForY(y: Float): Float
     protected abstract fun pageForRatio(ratio: Float): Int
     protected open fun onDragWithoutCommit() = Unit
-    protected open fun onDragPreview(ratio: Float?) = Unit
 
     fun pinProgressRatio(progressRatio: Float) {
         pinnedProgressRatio = progressRatio.coerceIn(0f, 1f)
@@ -146,13 +143,11 @@ abstract class ProgressMinimapView(
     }
 
     private fun preview(y: Float) {
-        if (!hasDragged) onPreviewStart?.invoke()
         hasDragged = true
         updateTrackRect()
         val ratio = ratioForY(y)
         dragRatio = ratio
         invalidate()
-        onDragPreview(ratio)
         onProgressChanging?.invoke(ratio)
     }
 
@@ -166,8 +161,6 @@ abstract class ProgressMinimapView(
         isPressed = false
         isDragging = false
         dragRatio = null
-        onDragPreview(null)
-        if (!commit && hasDragged) onPreviewCancel?.invoke()
         invalidate()
         if (commit && ratio != null) onProgressChanged?.invoke(ratio) else onDragWithoutCommit()
     }

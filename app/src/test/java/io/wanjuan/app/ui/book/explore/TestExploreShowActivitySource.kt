@@ -91,16 +91,11 @@ class TestExploreShowActivitySource {
     }
 
     @Test
-    fun bookshelfBadgeKeepsDarkGreenBehindWhiteTextInBothThemes() {
+    fun bookshelfBadgeUsesReadableBlueBackground() {
         val document = xmlDocument("app/src/main/res/drawable/bg_discover_added_badge.xml")
         val solid = document.getElementsByTagName("solid").item(0) as Element
 
-        assertEquals("@color/wanjuan_green", solid.androidAttribute("color"))
-        for (theme in listOf("values", "values-night")) {
-            val palette = xmlDocument("app/src/main/res/$theme/colors.xml").documentElement
-            val green = palette.childElements().firstOrNull { it.getAttribute("name") == "wanjuan_green" }
-            if (theme == "values" || green != null) assertEquals("#176457", green?.textContent)
-        }
+        assertEquals("@color/md_blue_800", solid.androidAttribute("color"))
     }
 
     @Test

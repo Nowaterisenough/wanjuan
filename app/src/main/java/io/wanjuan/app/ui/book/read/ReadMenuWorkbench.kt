@@ -23,7 +23,6 @@ import androidx.appcompat.widget.SwitchCompat
 import androidx.core.view.doOnLayout
 import androidx.core.view.isVisible
 import io.wanjuan.app.R
-import io.wanjuan.app.lib.theme.GlassStyle
 import io.wanjuan.app.constant.EventBus
 import io.wanjuan.app.constant.PreferKey
 import io.wanjuan.app.help.config.AppConfig
@@ -38,8 +37,6 @@ import io.wanjuan.app.ui.book.read.config.ReaderUiStyle as Ui
 import io.wanjuan.app.ui.widget.SegmentSelection
 import io.wanjuan.app.ui.widget.segmentSelection
 import io.wanjuan.app.utils.ColorUtils
-import io.wanjuan.app.utils.getPrefInt
-import io.wanjuan.app.utils.putPrefInt
 import io.wanjuan.app.utils.getPrefBoolean
 import io.wanjuan.app.utils.postEvent
 import io.wanjuan.app.utils.putPrefBoolean
@@ -63,9 +60,9 @@ class ReadMenuWorkbench(
     enum class Page {
         MAIN, SEARCH, TOC, ALOUD, LAYOUT, TURN, BACKGROUND, THEME, SETTINGS, SCOPE, SAVE,
         AUTO, TOUCH, FONTS, LAYOUT_DETAILS, BACKGROUND_DETAILS, COMMENT_COLORS,
-        THEME_LIBRARY, ALOUD_DETAILS, ADVANCED_SETTINGS, PROGRESS, BRIGHTNESS, TYPOGRAPHY, TOOLS
+        THEME_LIBRARY, ALOUD_DETAILS, ADVANCED_SETTINGS, PROGRESS, BRIGHTNESS, TYPOGRAPHY
     }
-    enum class Advanced { FONT_IMPORT, IMAGE_IMPORT, FONT, BODY, TITLE, HEADER, FOOTER, BACKGROUND, PAPER_COLOR, TEXT_COLOR, VOICE, REPLACE }
+    enum class Advanced { FONT_IMPORT, FONT, BODY, TITLE, HEADER, FOOTER, BACKGROUND, TEXT_COLOR, VOICE, REPLACE }
 
     internal data class Palette(
         val surface: Int, val text: Int, val secondary: Int, val line: Int, val well: Int,
@@ -80,9 +77,7 @@ class ReadMenuWorkbench(
     var page = Page.MAIN
         private set
     val expanded get() = page != Page.MAIN
-    internal var detailDialog: android.app.Dialog? = null
-    private var detailParent = Page.LAYOUT
-    private var displayParent = Page.TOOLS
+    private var lastAppearance = Page.LAYOUT
     internal var scopeParent = Page.LAYOUT
     private var settingsScrollY = 0
     private var appearanceTab = 0
@@ -101,15 +96,10 @@ class ReadMenuWorkbench(
     internal var undoConfig: ReadBookConfig.AppearanceSnapshot? = null
     internal var backgroundCategory = 1
     internal var commentColorParent = Page.BACKGROUND
-    internal var commentColorNight = ReadBookConfig.readerNight
+    internal var commentColorNight = AppConfig.isNightTheme
     internal var touchEditor: TouchAreaEditor? = null
     internal var autoRunning = false
     internal var timerValue: TextView? = null
-    private var previewPageIndex: Int? = null
-    internal fun previewPage(index: Int?) {
-        previewPageIndex = index
-        refreshProgress()
-    }
     private var chapterProgress = false
     private var updateProgressControls: (() -> Unit)? = null
     internal var managingFonts = false
@@ -136,7 +126,7 @@ class ReadMenuWorkbench(
         sheet.addView(advancedSettingsHost, LayoutParams(-1, 0))
         sheet.addView(dockHost, LayoutParams(-1, -2))
         // When the toolbar or keyboard limits the available space, shrink the sheet before the dock.
-        addView(sheet, LayoutParams(-1, -2, 1f).apply { bottomMargin = dp(9) })
+        addView(sheet, LayoutParams(-1, -2, 1f).apply { bottomMargin = dp(Ui.GAP) })
         buildNavigation()
         refresh()
     }
@@ -148,8 +138,6 @@ class ReadMenuWorkbench(
     }
 
     override fun onDetachedFromWindow() {
-        detailDialog?.dismiss()
-        detailDialog = null
         sheet.animate().cancel()
         scope.cancel()
         super.onDetachedFromWindow()
@@ -160,21 +148,14 @@ class ReadMenuWorkbench(
         onPanelChange?.invoke()
         val previous = page
         if (previous != next) choiceSelections.clear()
-        if (next == Page.TOOLS && previous !in detailPages) settingsScrollY = 0
-        if (next in detailPages && previous !in detailPages) detailParent = previous
+        if (next == Page.SETTINGS && selectedNavigation() != 4) settingsScrollY = 0
         if (next == Page.SCOPE) scopeParent = previous
-        if (next == Page.ADVANCED_SETTINGS && previous != next) {
-            displayParent = when (previous) {
-                Page.LAYOUT, Page.SETTINGS -> previous
-                else -> Page.TOOLS
-            }
-        }
-        if (next != Page.FONTS) managingFonts = false
         sheet.animate().cancel()
         sheet.translationY = 0f
         sheet.alpha = 1f
         page = next
         library.enter(next, currentBookUrl != ReadBook.book?.bookUrl)
+        if (next in appearancePages && !(next == Page.TURN && editBookTurn)) lastAppearance = next
         if (currentBookUrl != ReadBook.book?.bookUrl) {
             appearanceTab = 0
             currentBookUrl = ReadBook.book?.bookUrl
@@ -186,8 +167,7 @@ class ReadMenuWorkbench(
             // The toolbar stays in its own slot while only the sheet enters above it.
             sheet.translationY = dp(Ui.GAP).toFloat()
             sheet.alpha = .4f
-            sheet.animate().translationY(0f).alpha(1f).setDuration(245)
-                .setInterpolator(android.view.animation.OvershootInterpolator(.65f)).start()
+            sheet.animate().translationY(0f).alpha(1f).setDuration(170).start()
         }
         callbacks.onReadMenuExpandedPanelVisibilityChanged(expanded)
         if (next == Page.TOC) library.loadChapters()
@@ -203,18 +183,15 @@ class ReadMenuWorkbench(
                 }
                 show(Page.LAYOUT)
             }
-            PreferKey.showChapterMinimap -> show(Page.SETTINGS)
-            PreferKey.readWarmth -> show(Page.BRIGHTNESS)
             "readerAnimation" -> openTurning(bookOnly = false)
             "clickRegionalConfig" -> show(Page.TOUCH)
-            PreferKey.screenOrientation, PreferKey.keepLight, PreferKey.hideStatusBar -> show(Page.TOOLS)
+            PreferKey.screenOrientation, PreferKey.keepLight, PreferKey.hideStatusBar -> show(Page.SETTINGS)
             else -> show(Page.ADVANCED_SETTINGS)
         }
     }
 
     fun beginSession() {
         undoConfig = null
-        previewPageIndex = null
         chapterProgress = AppConfig.progressBarBehavior == "page"
         show(Page.MAIN, animate = false)
     }
@@ -222,11 +199,6 @@ class ReadMenuWorkbench(
     fun goBack() {
         if (page == Page.TOUCH && touchEditor?.handleBack() == true) return
         show(if (page in detailPages) parentPage() else Page.MAIN)
-    }
-
-    fun showBookmarks() {
-        show(Page.TOC)
-        library.showBookmarkList()
     }
 
     fun showCurrentChapter() {
@@ -254,23 +226,11 @@ class ReadMenuWorkbench(
         library.clearViews()
         content = null
         val colors = palette
-        val border = when {
-            AppConfig.isEInkMode -> colors.text
-            ReadBookConfig.readerNight -> colors.line
-            else -> Color.WHITE
-        }
+        val border = if (AppConfig.isEInkMode) colors.text else colors.line
         val surface = ColorUtils.withAlpha(colors.surface, ReaderSheetStyle.menuOpacity)
-        sheet.background = if (AppConfig.isEInkMode) rounded(surface, 24, border)
-        else if (expanded && !ReadBookConfig.readerNight) {
-            GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(
-                ColorUtils.withAlpha(0xfffffdfc.toInt(), ReaderSheetStyle.menuOpacity), surface
-            )).apply {
-                cornerRadius = dp(30).toFloat()
-                setStroke(dp(1), border)
-            }
-        } else rounded(surface, 29, border)
+        sheet.background = rounded(surface, 16, border)
         sheet.elevation = if (AppConfig.isEInkMode) 0f else dp(2).toFloat()
-        navigation.elevation = if (AppConfig.isEInkMode) 0f else dp(2).toFloat()
+        navigation.elevation = if (AppConfig.isEInkMode) 0f else dp(4).toFloat()
         panelHost.isVisible = expanded
         advancedSettingsHost.isVisible = page == Page.ADVANCED_SETTINGS
         if (advancedSettingsHost.isVisible) advancedSettingsHost.refreshPreferences()
@@ -331,7 +291,7 @@ class ReadMenuWorkbench(
     internal fun actionRow(parent: LinearLayout, title: String, summary: String = "", onClick: () -> Unit): TextView {
         val line = row().apply { minimumHeight = dp(Ui.CONTROL_NORMAL); setOnClickListener { onClick() }; isFocusable = true }
         line.addView(text(title), LayoutParams(0, -2, 1f))
-        val value = text(summary, Ui.TEXT_CAPTION, palette.secondary).apply { maxLines = 1; maxWidth = dp(145); ellipsize = TextUtils.TruncateAt.END }
+        val value = text(summary, Ui.TEXT_CAPTION, palette.secondary).apply { maxLines = 1; maxWidth = dp(145) }
         line.addView(value)
         line.addView(icon(R.drawable.ic_lucide_chevron_right, "", size = Ui.ICON_LARGE).apply { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }, LayoutParams(dp(Ui.ICON_LARGE), dp(Ui.CONTROL_NORMAL)))
         parent.addView(line)
@@ -415,7 +375,7 @@ class ReadMenuWorkbench(
     }
 
     private fun buildNavigation() {
-        navigation.setPadding(dp(6), dp(6), dp(6), dp(6))
+        navigation.setPadding(dp(5), dp(5), dp(5), dp(5))
         val items = listOf(
             Triple("目录", R.drawable.ic_lucide_book_open_text, Page.TOC),
             Triple("亮度", R.drawable.ic_lucide_sun, Page.BRIGHTNESS),
@@ -424,28 +384,28 @@ class ReadMenuWorkbench(
             Triple("设置", R.drawable.ic_lucide_sliders_horizontal, Page.SETTINGS)
         )
         items.forEachIndexed { index, (name, res, target) ->
-            val tab = column().apply {
+            val tab = row().apply {
                 gravity = Gravity.CENTER
-                GlassStyle.pressFeedback(this)
                 contentDescription = name
                 isFocusable = true
                 setOnClickListener {
-                    show(if (selectedNavigation() == index && page !in detailPages) Page.MAIN else target)
+                    val destination = if (target == Page.LAYOUT) lastAppearance else target
+                    show(if (selectedNavigation() == index) Page.MAIN else destination)
                 }
             }
-            tab.addView(icon(res, name, size = 20).apply {
+            tab.addView(icon(res, name, size = 18).apply {
                 importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
                 minimumWidth = 0
                 minimumHeight = 0
-            }, LayoutParams(dp(21), dp(21)))
+            }, LayoutParams(dp(18), dp(18)))
             tab.addView(text(name, Ui.TEXT_CAPTION).apply {
                 gravity = Gravity.CENTER
                 maxLines = 1
                 importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-            }, LayoutParams(-2, -2).apply { topMargin = dp(2) })
+            }, LayoutParams(-2, -2).apply { marginStart = dp(4) })
             val slot = FrameLayout(context)
-            slot.addView(tab, FrameLayout.LayoutParams(-1, dp(52), Gravity.CENTER))
-            navigation.addView(slot, LayoutParams(0, dp(52), 1f))
+            slot.addView(tab, FrameLayout.LayoutParams(-1, dp(46), Gravity.CENTER))
+            navigation.addView(slot, LayoutParams(0, dp(46), 1f))
             navigationItems.add(tab)
         }
         addView(navigation, LayoutParams(-1, -2))
@@ -455,11 +415,8 @@ class ReadMenuWorkbench(
         Page.TOC -> 0
         Page.BRIGHTNESS -> 1
         Page.ALOUD, Page.ALOUD_DETAILS -> 2
-        Page.SETTINGS, Page.TOOLS, Page.TOUCH -> 4
-        Page.ADVANCED_SETTINGS -> if (displayParent == Page.LAYOUT) 3 else 4
-        Page.TURN, Page.THEME, Page.LAYOUT_DETAILS, Page.THEME_LIBRARY, Page.SAVE, Page.AUTO, Page.BACKGROUND, Page.BACKGROUND_DETAILS ->
-            if (detailParent == Page.SETTINGS || detailParent == Page.TOOLS) 4 else 3
-        Page.SCOPE -> if (scopeParent == Page.SETTINGS || scopeParent == Page.TOOLS) 4 else 3
+        Page.SETTINGS, Page.ADVANCED_SETTINGS, Page.TOUCH -> 4
+        Page.SCOPE -> if (scopeParent == Page.SETTINGS) 4 else 3
         Page.MAIN, Page.SEARCH, Page.PROGRESS -> -1
         else -> 3
     }
@@ -469,14 +426,14 @@ class ReadMenuWorkbench(
         val selected = selectedNavigation()
         navigationItems.forEachIndexed { index, tab ->
             tab.background = StateListDrawable().apply {
-                addState(intArrayOf(android.R.attr.state_pressed, -android.R.attr.state_selected), rounded(colors.well, 26))
+                addState(intArrayOf(android.R.attr.state_pressed, -android.R.attr.state_selected), rounded(colors.well, 11))
             }
             (tab.getChildAt(1) as TextView).setTypeface(Typeface.DEFAULT,
                 if (selected == index) Typeface.BOLD else Typeface.NORMAL)
         }
         val stroke = if (AppConfig.isEInkMode) colors.text else Color.TRANSPARENT
-        navigation.segmentSelection.bind(navigation, selected, rounded(surface, 32, border),
-            rounded(colors.selected, 26, stroke), colors.accentText, colors.text) { slot, tint ->
+        navigation.segmentSelection.bind(navigation, selected, rounded(surface, 16, border),
+            rounded(colors.selected, 11, stroke), colors.selectedText, colors.text) { slot, tint ->
             val tab = (slot as FrameLayout).getChildAt(0) as LinearLayout
             (tab.getChildAt(0) as ImageView).setColorFilter(tint)
             (tab.getChildAt(1) as TextView).setTextColor(tint)
@@ -494,27 +451,26 @@ class ReadMenuWorkbench(
         val values = resources.getStringArray(R.array.theme_mode_v)
         choose(context.getString(R.string.settings_app_theme), labels.toList()) { index ->
             val next = values[index]
-            ReadBookConfig.setReaderNightOverride(null)
             if (AppConfig.themeMode != next) {
                 context.putPrefString(PreferKey.themeMode, next)
                 ThemeConfig.applyDayNight(context)
-            } else changed(true)
+            }
         }
     }
 
     private fun brightnessRow(parent: LinearLayout) {
         val auto = context.getPrefBoolean("brightnessAuto", true)
-        val line = row().apply { minimumHeight = dp(if (page == Page.MAIN) 44 else 49) }
+        val line = row()
         line.addView(icon(R.drawable.ic_lucide_sun, "应用主题模式") {
             chooseAppTheme()
         }, LayoutParams(dp(44), dp(44)))
-        val toggle = text(context.getString(R.string.read_menu_brightness_auto), Ui.TEXT_CAPTION, if (auto) palette.accentText else palette.secondary).apply {
+        val toggle = text(context.getString(R.string.read_menu_brightness_auto), Ui.TEXT_CAPTION, if (auto) palette.selectedText else palette.secondary).apply {
             gravity = Gravity.CENTER
             isSelected = auto
-            if (auto) background = rounded(palette.well, 20)
+            if (auto) background = rounded(palette.selected, 10)
             setOnClickListener { setAutomaticBrightness(!isSelected) }
         }
-        val seek = readerSlider("亮度", if (auto) 255 else AppConfig.readBrightness, 1, 255) {
+        val seek = readerSlider("亮度", AppConfig.readBrightness, 1, 255) {
             if (toggle.isSelected) {
                 context.putPrefBoolean("brightnessAuto", false)
                 toggle.isSelected = false
@@ -526,12 +482,13 @@ class ReadMenuWorkbench(
             setBrightness(it)
         }
         line.addView(seek, LayoutParams(0, dp(44), 1f))
-        line.addView(toggle, LayoutParams(dp(46), dp(34)))
+        if (page == Page.MAIN) line.addView(toggle, LayoutParams(dp(44), dp(44)))
         parent.addView(line)
     }
 
     private fun buildDock() {
         val body = column().apply { setPadding(dp(12), dp(4), dp(12), dp(6)) }
+        if (context.getPrefBoolean(PreferKey.showBrightnessView, true)) brightnessRow(body)
         val info = row().apply { setPadding(dp(8), 0, dp(4), 0) }
         val chapter = text("", Ui.TEXT_BODY).apply {
             maxLines = 1
@@ -540,29 +497,22 @@ class ReadMenuWorkbench(
         }
         info.addView(chapter, LayoutParams(0, dp(40), 1f))
         val number = disclosureText("", Ui.TEXT_CAPTION, dropdown = true).apply {
-            setTextColor(palette.accentText)
-            setOnClickListener { chapterProgress = !chapterProgress; refreshProgress() }
-            setOnLongClickListener { show(Page.PROGRESS); true }
+            contentDescription = "阅读进度，点击调整"
+            setOnClickListener { show(Page.PROGRESS) }
         }
         info.addView(number)
         body.addView(info)
         val line = row()
-        fun chapterButton(label: String, drawable: Int, move: () -> Unit) = text("", Ui.TEXT_CAPTION).apply {
+        fun chapterButton(label: String, move: () -> Unit) = text(label, Ui.TEXT_CAPTION).apply {
             gravity = Gravity.CENTER
-            contentDescription = label
-            val glyph = androidx.appcompat.content.res.AppCompatResources.getDrawable(context, drawable)?.mutate()
-            glyph?.setTint(palette.text)
-            setCompoundDrawablesRelativeWithIntrinsicBounds(glyph, null, null, null)
-            setPaddingRelative(dp(14), 0, 0, 0)
             setOnClickListener { move() }
         }
-        val previous = chapterButton("上一章", R.drawable.ic_reader_previous) { ReadBook.moveToPrevChapter(upContent = true, toLast = false) }
-        val next = chapterButton("下一章", R.drawable.ic_reader_next) { ReadBook.moveToNextChapter(true) }
+        val previous = chapterButton("上一章") { ReadBook.moveToPrevChapter(upContent = true, toLast = false) }
+        val next = chapterButton("下一章") { ReadBook.moveToNextChapter(true) }
         line.addView(previous, LayoutParams(dp(50), dp(44)))
         line.addView(progressSlider(number, chapter, previous, next), LayoutParams(0, dp(44), 1f))
         line.addView(next, LayoutParams(dp(50), dp(44)))
         body.addView(line)
-        if (context.getPrefBoolean(PreferKey.showBrightnessView, true)) brightnessRow(body)
         dockHost.addView(body, FrameLayout.LayoutParams(-1, -2))
     }
 
@@ -572,8 +522,7 @@ class ReadMenuWorkbench(
     }
 
     private data class ProgressState(
-        val chapter: Int, val chapters: Int, val page: Int, val pages: Int, val inChapter: Boolean,
-        val map: io.wanjuan.app.model.ChapterProgressIndex = ReadBook.progressIndex
+        val chapter: Int, val chapters: Int, val page: Int, val pages: Int, val inChapter: Boolean
     )
 
     private fun progressSlider(
@@ -582,29 +531,29 @@ class ReadMenuWorkbench(
         val extent = 10000
         var rendered: ProgressState? = null
         fun showPercent(value: Int) {
-            val scope = if (chapterProgress) "本章" else if (ReadBook.progressIndex.estimated) "全书约" else "全书"
-            val percent = if (value % 100 == 0) (value / 100).toString()
-                else String.format(Locale.ROOT, "%.1f", value / 100f)
-            number.text = "$scope $percent%"
+            val scope = if (chapterProgress) "本章" else "全书"
+            number.text = scope + String.format(Locale.ROOT, " %.1f%%", value / 100f)
         }
         val slider = readerSlider("阅读进度", 0, 0, extent, preview = { value ->
             rendered = null
             showPercent(value)
-            if (!chapterProgress) {
-                val index = ReadBook.progressIndex.locate(value.toDouble() / extent).chapter
-                chapterLabel?.text = context.getString(R.string.reader_chapter_number, index + 1)
-            } else {
-                val pages = ReadBook.curTextChapter?.pageSize ?: 0
-                val title = ReadBook.curTextChapter?.title.orEmpty().replace("　", " · ")
-                if (pages > 0) chapterLabel?.text = "$title   ${1 + (value.toFloat() * (pages - 1) / extent).roundToInt()}/$pages"
-            }
+            val total = ReadBook.chapterSize.coerceAtLeast(1)
+            val index = (value / extent.toFloat() * total).toInt().coerceIn(0, total - 1)
+            if (!chapterProgress) chapterLabel?.text = context.getString(R.string.reader_chapter_number, index + 1)
         }, commitOnly = true) { value ->
             val target = value / extent.toFloat()
             if (chapterProgress) {
                 val pages = ReadBook.curTextChapter?.pageSize?.coerceAtLeast(1) ?: 1
-                ReadBook.skipToPage((target * (pages - 1)).roundToInt())
+                ReadBook.skipToPage((target * pages).toInt().coerceIn(0, pages - 1))
             } else {
-                ReadBook.seekBook(value.toDouble() / extent)
+                val total = ReadBook.chapterSize.coerceAtLeast(1)
+                val position = target * total
+                val chapter = position.toInt().coerceIn(0, total - 1)
+                ReadBook.openChapter(chapter) {
+                    val count = ReadBook.curTextChapter?.pageSize?.coerceAtLeast(1) ?: 1
+                    ReadBook.skipToPage(((position - chapter) * count).toInt().coerceIn(0, count - 1))
+                    post { refreshProgress() }
+                }
             }
             post { refreshProgress() }
         }
@@ -614,19 +563,15 @@ class ReadMenuWorkbench(
         }
         updateProgressControls = update@{
             val state = ProgressState(ReadBook.durChapterIndex, ReadBook.chapterSize,
-                previewPageIndex ?: ReadBook.durPageIndex, ReadBook.curTextChapter?.pageSize ?: 0, chapterProgress)
+                ReadBook.durPageIndex, ReadBook.curTextChapter?.pageSize ?: 0, chapterProgress)
             if (state == rendered) return@update
             rendered = state
-            val ratio = if (state.inChapter) {
-                state.page.toFloat() / (state.pages - 1).coerceAtLeast(1)
-            } else {
-                ReadBook.progressRatio(state.chapter, state.pages, state.page).toFloat()
-            }
+            val fraction = (state.page + 1f) / state.pages.coerceAtLeast(1)
+            val ratio = if (state.inChapter) fraction else (state.chapter + fraction) / state.chapters.coerceAtLeast(1)
             slider.progress = (ratio * extent).roundToInt().coerceIn(0, extent)
             showPercent(slider.progress)
-            val title = ReadBook.curTextChapter?.title?.takeIf { it.isNotBlank() }?.replace("　", " · ")
-                ?: context.getString(R.string.reader_chapter_number, state.chapter + 1)
-            chapterLabel?.text = if (state.pages > 0) "$title   ${state.page + 1}/${state.pages}" else title
+            chapterLabel?.text = context.getString(R.string.reader_chapter_number, state.chapter + 1) +
+                " / 共 ${state.chapters} 章"
             previous?.updateEnabled(state.chapter > 0)
             next?.updateEnabled(state.chapter < state.chapters - 1)
         }
@@ -642,150 +587,73 @@ class ReadMenuWorkbench(
         body.addView(progressSlider(scope), LayoutParams(-1, dp(44)))
         actionRow(body, "上一章") { ReadBook.moveToPrevChapter(upContent = true, toLast = false) }
         actionRow(body, "下一章") { ReadBook.moveToNextChapter(true) }
-
+        note(body, "拖动后松手跳转。收起面板后可使用右侧缩略条定位。")
     }
 
     private fun buildPanel() {
         val panel = column()
         panelHost.addView(panel, FrameLayout.LayoutParams(-1, -2))
-        val header = row().apply { setPadding(dp(20), dp(5), dp(10), 0) }
-        val appearance = page in appearancePages && !(page == Page.TURN && editBookTurn)
+        panel.addView(View(context).apply { background = rounded(palette.line, 2) }, LayoutParams(dp(24), dp(3)).apply {
+            gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(9)
+        })
+        val header = row().apply { setPadding(dp(Ui.INSET), 0, dp(Ui.GAP), 0) }
+        val appearance = page in appearancePages
         val titles = mapOf(
-            Page.SEARCH to "全文搜索", Page.ALOUD to "朗读", Page.SETTINGS to "设置", Page.TOOLS to "更多设置",
+            Page.SEARCH to "全文搜索", Page.ALOUD to "朗读", Page.SETTINGS to "阅读设置",
             Page.SCOPE to context.getString(R.string.settings_reader_scope), Page.SAVE to "保存为主题", Page.AUTO to context.getString(R.string.auto_next_page),
             Page.TOUCH to "点击区域", Page.FONTS to context.getString(R.string.text_font), Page.TYPOGRAPHY to "文字细节",
-            Page.LAYOUT_DETAILS to "版式预览", Page.TURN to "翻页",
-            Page.BACKGROUND to "纸张与图片", Page.BACKGROUND_DETAILS to "背景设置",
+            Page.LAYOUT_DETAILS to "页面细节", Page.TURN to "翻页",
+            Page.BACKGROUND to "阅读背景", Page.BACKGROUND_DETAILS to "背景调校",
             Page.THEME to "阅读主题", Page.THEME_LIBRARY to context.getString(R.string.read_menu_theme_mine), Page.ALOUD_DETAILS to "播放选项",
             Page.ADVANCED_SETTINGS to context.getString(R.string.settings_reader_display),
             Page.BRIGHTNESS to "亮度", Page.PROGRESS to "阅读进度"
         )
-        val quickAction = text("", 14, palette.accentText).apply {
-            gravity = Gravity.CENTER
-            setPadding(dp(10), 0, dp(10), 0)
-            isFocusable = true
-            setOnClickListener {
-                when (appearanceTab) {
-                    0 -> advanced(Advanced.FONT_IMPORT)
-                    1 -> show(Page.LAYOUT_DETAILS)
-                    else -> advanced(Advanced.IMAGE_IMPORT)
-                }
-            }
-        }
-        fun updateQuickAction() {
-            quickAction.text = when (appearanceTab) {
-                0 -> "导入字体"
-                1 -> "版式预览"
-                else -> "自选图片"
-            }
-        }
         val pager = if (page == Page.LAYOUT) {
-            ReaderAppearancePager(context, appearanceTab, {
-                appearanceTab = it
-                updateQuickAction()
-            }, ::buildAppearanceTab)
+            ReaderAppearancePager(context, appearanceTab, { appearanceTab = it }, ::buildAppearanceTab)
         } else null
         if (pager != null) {
-            header.addView(text("外观", 17, bold = true), LayoutParams(0, dp(44), 1f))
-            updateQuickAction()
-            header.addView(quickAction, LayoutParams(-2, dp(44)))
+            header.addView(pager.header, LayoutParams(0, dp(44), 1f))
         } else if (page == Page.TOC) {
             library.buildTocHeader(header)
         } else {
             if (page in detailPages) header.addView(icon(R.drawable.ic_lucide_chevron_left, context.getString(R.string.text_return), size = Ui.ICON_LARGE) { goBack() }, LayoutParams(dp(Ui.CONTROL_NORMAL), dp(Ui.CONTROL_NORMAL)))
             val title = if (page == Page.COMMENT_COLORS) context.getString(R.string.theme_color_comment_indicator) else titles[page].orEmpty()
-            header.addView(text(title, 17, bold = true), LayoutParams(0, dp(Ui.CONTROL_NORMAL), 1f))
-            if (page == Page.BACKGROUND) header.addView(text("自选图片", 14, palette.accentText).apply {
-                gravity = Gravity.CENTER
-                setOnClickListener { advanced(Advanced.IMAGE_IMPORT) }
-            }, LayoutParams(dp(78), dp(44)))
+            header.addView(text(title, Ui.TEXT_TITLE, bold = true), LayoutParams(0, dp(Ui.CONTROL_NORMAL), 1f))
             if (page == Page.FONTS) header.addView(text("＋ 导入", Ui.TEXT_CAPTION, palette.accentText).apply { gravity = Gravity.CENTER; setOnClickListener { advanced(Advanced.FONT_IMPORT) } }, LayoutParams(dp(65), dp(Ui.CONTROL_NORMAL)))
         }
-        val more: (() -> Unit)? = when (page) {
-            Page.SETTINGS -> ({ show(Page.TOOLS) })
-            Page.ALOUD -> ({ show(Page.ALOUD_DETAILS) })
-            else -> null
-        }
-        if (more != null) header.addView(icon(R.drawable.ic_lucide_more_horizontal, "更多", size = 19, onClick = more),
-            LayoutParams(dp(44), dp(44)))
         header.addView(icon(if (page == Page.TOC) R.drawable.ic_close_x else R.drawable.ic_lucide_chevron_down, "关闭面板") { show(Page.MAIN) }, LayoutParams(dp(Ui.CONTROL_NORMAL), dp(Ui.CONTROL_NORMAL)))
         panel.addView(header)
-        if (pager != null) {
-            panel.addView(pager.header, LayoutParams(-1, dp(40)).apply {
-                marginStart = dp(18)
-                marginEnd = dp(18)
-                bottomMargin = 0
-            })
-        }
         val screenHeight = rootView.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
         val desired = dp(when (page) {
             Page.ADVANCED_SETTINGS -> 472
             Page.ALOUD_DETAILS -> if (BaseReadAloudService.isRun) 435 else 344
-            Page.THEME -> 256
-            Page.THEME_LIBRARY -> 475
-            Page.BACKGROUND_DETAILS -> 372
+            Page.THEME, Page.BACKGROUND_DETAILS -> 256
             Page.COMMENT_COLORS -> 380
-            Page.FONTS -> 475
-            Page.BACKGROUND -> 548
-            Page.TURN -> 490
-            Page.LAYOUT_DETAILS -> 413
-            Page.TYPOGRAPHY -> 398
-            Page.SEARCH -> 350
+            Page.FONTS, Page.SEARCH -> 350
             Page.TOC -> if (library.tocExpanded) 900 else 438
-            Page.LAYOUT -> appearanceHeights[appearanceTab]
-            Page.BRIGHTNESS -> 240
-            Page.ALOUD -> 317
+            Page.LAYOUT -> 326
+            Page.BRIGHTNESS -> 206
             Page.PROGRESS -> 276
             Page.TOUCH -> 396
-            Page.SETTINGS -> 446
-            Page.TOOLS -> 536
+            Page.SETTINGS -> 536
             else -> 320
         })
         val maxFraction = if (page == Page.TOC && library.tocExpanded) .96f else .8f
         val panelHeight = desired.coerceAtMost((screenHeight * maxFraction).roundToInt() - dp(90)).coerceAtLeast(dp(180))
-        val reserved = 49 + (if (appearance) 56 else 0) + (if (pager != null) 40 else 0)
-        val bodyHeight = (panelHeight - dp(reserved)).coerceAtLeast(dp(35))
+        val bodyHeight = panelHeight - dp(Ui.CONTROL_NORMAL + 12 + if (appearance) Ui.CONTROL_NORMAL else 0)
         if (page == Page.ADVANCED_SETTINGS) {
             advancedSettingsHost.layoutParams = LayoutParams(-1, bodyHeight, 1f)
             return
         }
-        val body = column().apply { setPadding(dp(19), 0, dp(19), 0) }
+        val body = column().apply { setPadding(dp(Ui.INSET), 0, dp(Ui.INSET), 0) }
         content = body
         if (pager != null) {
             panel.addView(pager, LayoutParams(-1, bodyHeight, 1f))
-            pager.addOnPageChangeListener(object : androidx.viewpager.widget.ViewPager.SimpleOnPageChangeListener() {
-                override fun onPageScrolled(position: Int, offset: Float, pixels: Int) {
-                    val h = appearanceHeights[position]
-                    val target = appearanceHeights.getOrElse(position + 1) { h }
-                    val height = dp((h + (target - h) * offset).roundToInt())
-                    val limit = (screenHeight * maxFraction).roundToInt() - dp(90)
-                    val next = (height.coerceAtMost(limit) - dp(reserved)).coerceAtLeast(dp(35))
-                    if (pager.layoutParams.height != next) {
-                        pager.layoutParams = LayoutParams(-1, next, 1f)
-                        callbacks.onReadMenuExpandedPanelVisibilityChanged(true)
-                    }
-                }
-            })
         } else if (page == Page.SEARCH || page == Page.TOC) {
             panel.addView(body, LayoutParams(-1, bodyHeight, 1f))
         } else {
             val scroll = ScrollView(context).apply { isFillViewport = false; isVerticalScrollBarEnabled = true; addView(body) }
-            if (page == Page.FONTS || page == Page.THEME_LIBRARY) {
-                // Fit short libraries without reserving empty space while assets load.
-                val libraryPage = page
-                body.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
-                    val target = (bottom - top + dp(9)).coerceAtMost(bodyHeight)
-                    if (scroll.layoutParams.height != target && page == libraryPage && content === body) {
-                        scroll.post {
-                            if (page == libraryPage && content === body) {
-                                scroll.layoutParams = LayoutParams(-1, target, 1f)
-                                callbacks.onReadMenuExpandedPanelVisibilityChanged(true)
-                            }
-                        }
-                    }
-                }
-            }
-            if (page == Page.TOOLS) {
+            if (page == Page.SETTINGS) {
                 scroll.doOnLayout { it.scrollTo(0, settingsScrollY) }
                 scroll.setOnScrollChangeListener { _, _, y, _, _ -> settingsScrollY = y }
             }
@@ -796,17 +664,14 @@ class ReadMenuWorkbench(
             Page.TYPOGRAPHY -> buildTypography(body)
             Page.BRIGHTNESS -> {
                 brightnessRow(body)
-                rangeOption(body, "色温", context.getPrefInt(PreferKey.readWarmth, 0), 0..100) {
-                    context.putPrefInt(PreferKey.readWarmth, it)
-                    (callbacks as? ReadBookActivity)?.applyReaderWarmth(it)
-                }
-                paperOptions(body)
+                switchRow(body, "跟随系统亮度", context.getPrefBoolean("brightnessAuto", true), ::setAutomaticBrightness)
+                actionRow(body, context.getString(R.string.settings_app_theme),
+                    resources.getStringArray(R.array.theme_mode)[AppConfig.themeMode.toInt()]) { chooseAppTheme() }
             }
             Page.TURN -> buildTurning(body)
             Page.BACKGROUND -> buildBackground(body)
             Page.THEME -> buildThemes(body)
             Page.SETTINGS -> buildSettings(body)
-            Page.TOOLS -> buildReaderTools(body)
             Page.SEARCH -> library.buildSearch(body)
             Page.TOC -> library.buildToc(body)
             Page.ALOUD -> buildAloud(body)
@@ -823,38 +688,27 @@ class ReadMenuWorkbench(
             Page.PROGRESS -> buildProgress(body)
             Page.MAIN, Page.ADVANCED_SETTINGS -> Unit
         }
-        if (appearance) {
-            val footer = row().apply { setPadding(dp(19), 0, dp(19), dp(12)) }
-            footer.addView(text(scopeLabel, 14, palette.accentText).apply {
-                setOnClickListener { showScopeSheet() }
-            }, LayoutParams(-2, dp(44)))
+        if (appearance && !(page == Page.TURN && editBookTurn)) {
+            val footer = row().apply { setPadding(dp(Ui.INSET), 0, dp(Ui.INSET), 0) }
+            footer.addView(disclosureText(if (ReadBookConfig.hasBookAppearance) "仅本书" else "默认外观", Ui.TEXT_CAPTION, dropdown = true).apply { setOnClickListener { show(Page.SCOPE) } }, LayoutParams(-2, dp(Ui.CONTROL_NORMAL)))
             footer.addView(View(context), LayoutParams(0, 1, 1f))
-            val reset = row().apply {
-                setOnClickListener { resetCurrentSection() }
-                addView(icon(R.drawable.ic_lucide_undo, "", palette.accentText, 16), LayoutParams(dp(16), dp(18)))
-                addView(text("恢复默认", 14, palette.accentText), LayoutParams(-2, -2).apply { marginStart = dp(8) })
-            }
-            footer.addView(reset, LayoutParams(-2, dp(44)))
+            footer.addView(text("恢复默认", Ui.TEXT_CAPTION, palette.secondary).apply { setOnClickListener { resetCurrentSection() } }, LayoutParams(-2, dp(Ui.CONTROL_NORMAL)))
             panel.addView(footer)
         }
     }
 
     private fun parentPage() = when (page) {
-        Page.FONTS, Page.TYPOGRAPHY -> Page.LAYOUT
-        Page.BACKGROUND -> if (detailParent == Page.SETTINGS) Page.SETTINGS else Page.LAYOUT
-        Page.LAYOUT_DETAILS, Page.THEME -> if (detailParent == Page.SETTINGS) Page.SETTINGS else Page.LAYOUT
+        Page.FONTS, Page.LAYOUT_DETAILS, Page.TYPOGRAPHY, Page.BACKGROUND, Page.THEME -> Page.LAYOUT
         Page.TURN -> turnParent
         Page.AUTO -> Page.TURN
         Page.BACKGROUND_DETAILS -> Page.BACKGROUND
         Page.COMMENT_COLORS -> commentColorParent
         Page.THEME_LIBRARY, Page.SAVE -> Page.THEME
         Page.ALOUD_DETAILS -> Page.ALOUD
-        Page.ADVANCED_SETTINGS -> displayParent
-        Page.TOUCH -> Page.TOOLS
-        Page.TOOLS -> Page.SETTINGS
+        Page.ADVANCED_SETTINGS, Page.TOUCH -> Page.SETTINGS
         Page.SCOPE -> scopeParent
         Page.PROGRESS -> Page.MAIN
-        else -> Page.LAYOUT
+        else -> lastAppearance
     }
 
     private fun resetCurrentSection() {
@@ -871,15 +725,7 @@ class ReadMenuWorkbench(
         }
         val scopeLabel = if (ReadBookConfig.hasBookAppearance) "仅本书" else "默认外观"
         confirm(context.getString(section.title) + " · " + scopeLabel, context.getString(section.message)) {
-            val defaults = ReadMenuThemePreset.defaultPresets().single()
-            val bundled = io.wanjuan.app.help.DefaultData.readConfigs.first()
-            val preset = defaults.copy(bgType = bundled.curBgType(), bgValue = bundled.curBgStr(),
-                textColor = bundled.curTextColor(), pageAnim = bundled.curPageAnim())
-            ReadMenuThemeSuite.fromPreset("默认", preset).copy(
-                textAccent = bundled.curTextAccentColor(),
-                scrollWithPaper = bundled.curReadScrollFollowBackground(),
-                darkStatusIcons = bundled.curStatusIconDark()
-            ).applySection(section)
+            ReadMenuThemeSuite.fromPreset("默认", ReadMenuThemePreset.defaultPresets().first()).applySection(section)
             changed(true)
         }
     }
@@ -937,8 +783,7 @@ class ReadMenuWorkbench(
 
     companion object {
         const val AUTO_STOP_MINUTES = "readerAutoStopMinutes"
-        private val appearanceHeights = intArrayOf(419, 562, 540)
         private val appearancePages = listOf(Page.LAYOUT, Page.TURN, Page.BACKGROUND, Page.THEME)
-        private val detailPages = listOf(Page.TOOLS, Page.SCOPE, Page.SAVE, Page.AUTO, Page.TOUCH, Page.FONTS, Page.LAYOUT_DETAILS, Page.BACKGROUND_DETAILS, Page.COMMENT_COLORS, Page.THEME_LIBRARY, Page.ALOUD_DETAILS, Page.ADVANCED_SETTINGS, Page.PROGRESS, Page.TYPOGRAPHY, Page.TURN, Page.BACKGROUND, Page.THEME)
+        private val detailPages = listOf(Page.SCOPE, Page.SAVE, Page.AUTO, Page.TOUCH, Page.FONTS, Page.LAYOUT_DETAILS, Page.BACKGROUND_DETAILS, Page.COMMENT_COLORS, Page.THEME_LIBRARY, Page.ALOUD_DETAILS, Page.ADVANCED_SETTINGS, Page.PROGRESS, Page.TYPOGRAPHY, Page.TURN, Page.BACKGROUND, Page.THEME)
     }
 }

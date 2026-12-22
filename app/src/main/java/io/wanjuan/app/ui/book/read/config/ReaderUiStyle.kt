@@ -5,8 +5,6 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.LayerDrawable
-import android.graphics.drawable.ScaleDrawable
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -81,34 +79,18 @@ object ReaderUiStyle {
 
     fun styleSlider(view: SeekBar) = with(view) {
         val colors = ReaderSheetStyle.textReader(context)
-        val height = dp(context, 6)
-        fun track(color: Int) = GradientDrawable().apply {
-            cornerRadius = height / 2f
-            setColor(color)
-        }
-        progressDrawable = LayerDrawable(arrayOf(
-            track(colors.stroke),
-            ScaleDrawable(track(colors.accentColor), Gravity.START, 1f, -1f)
-        )).apply {
-            setId(0, android.R.id.background)
-            setId(1, android.R.id.progress)
-            repeat(numberOfLayers) {
-                setLayerHeight(it, height)
-                setLayerGravity(it, Gravity.CENTER_VERTICAL or Gravity.FILL_HORIZONTAL)
-            }
-        }
         progressTintList = ColorStateList.valueOf(colors.accentColor)
         progressBackgroundTintList = ColorStateList.valueOf(colors.stroke)
-        val size = dp(context, 26)
+        val size = dp(context, 20)
         thumb = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
             setSize(size, size)
             setColor(Color.WHITE)
-            setStroke(dp(context, 1), if (AppConfig.isEInkMode) Color.BLACK else 0xffd9dedb.toInt())
+            setStroke(dp(context, 1), if (AppConfig.isEInkMode) Color.BLACK else 0xffc7cdd6.toInt())
         }
         thumbOffset = size / 2
         splitTrack = false
-        val inset = size / 2
+        val inset = dp(context, 12)
         setPadding(inset, 0, inset, 0)
     }
 
@@ -140,9 +122,9 @@ object ReaderUiStyle {
             tab.setTypeface(Typeface.DEFAULT, if (index == selected) Typeface.BOLD else Typeface.NORMAL)
             tab.setOnClickListener { onClick(index) }
         }
-        selection.bind(container, selected, rounded(context, colors.panel, 22),
-            rounded(context, colors.surface, 20, colors.stroke),
-            colors.accentTextColor, colors.textColor, animate)
+        selection.bind(container, selected, rounded(context, colors.panel, 10),
+            rounded(context, colors.panelStrong, 8, if (AppConfig.isEInkMode) colors.textColor else Color.TRANSPARENT),
+            colors.selectedTextColor, colors.secondaryTextColor, animate)
     }
 
     fun tintSwitch(view: SwitchCompat) {

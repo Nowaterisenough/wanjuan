@@ -17,12 +17,6 @@
     <string name="search_original_text">搜索替换前的原文</string>
     <string name="expression_invalid">正则表达式无效</string>
     <string name="reader_search_failed">搜索失败，请重试</string>
-    <string name="manga_rail_chapters">章节</string>
-    <string name="manga_single_page">单页</string>
-    <string name="manga_continuous">连续</string>
-    <string name="shelf_reading">在读</string>
-    <string name="shelf_unread">未读</string>
-    <string name="shelf_finished">读完</string>
     <string name="manga_read_mode">自动阅读</string>
     <string name="manga_tap_mode">按页翻动</string>
     <string name="manga_continuous_mode">连续滚动</string>
@@ -37,18 +31,4 @@
     <string name="manga_color_grey">灰度</string>
     <string name="manga_color_mode_value">显示模式 · %1$s</string>
     <string name="rss_article_history">订阅浏览历史</string>
-    <string name="video_auto_next">自动连播</string>
-    <string name="shelf_no_matches">没有符合筛选条件的书籍</string>
-    <string name="shelf_details">书籍详情</string>
-    <string name="video_episode_list">选集</string>
-    <string name="shelf_subscribed">已订阅</string>
-    <string name="open_subscription">查看内容</string>
-    <string name="shelf_read_progress">已读 %1$s</string>
-    <string name="shelf_restart">重新阅读</string>
-    <string name="bookshelf_px_6">按阅读进度</string>
-    <string name="bookshelf_px_7">按加入顺序</string>
-    <string name="reader_remove_mark">移除书签</string>
-    <string name="reader_link_media">关联作品</string>
-    <string name="reader_edit_link">管理关联</string>
-    <string name="reader_import_comic">导入漫画 · CBZ、ZIP 或图片</string>
 </resources>

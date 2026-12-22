@@ -16,7 +16,6 @@ import io.wanjuan.app.help.book.BookContent
 import io.wanjuan.app.help.book.isEpub
 import io.wanjuan.app.help.config.AppConfig
 import io.wanjuan.app.help.config.BuiltInReadFonts
-import io.wanjuan.app.ui.font.ReaderFontLibrary
 import io.wanjuan.app.help.config.ReadBookConfig
 import io.wanjuan.app.model.ReadBook
 import io.wanjuan.app.ui.book.read.page.entities.TextChapter
@@ -200,7 +199,7 @@ object ChapterProvider {
 //            reviewPaint.textAlign = Paint.Align.CENTER
         }
         //间距
-        lineSpacingExtra = ReadBookConfig.lineHeightPercent / 100f
+        lineSpacingExtra = ReadBookConfig.lineSpacingExtra / 10f
         paragraphSpacing = ReadBookConfig.paragraphSpacing
         titleTopSpacing = ReadBookConfig.titleTopSpacing.dpToPx()
         titleBottomSpacing = ReadBookConfig.titleBottomSpacing.dpToPx()
@@ -272,7 +271,7 @@ object ChapterProvider {
                     Typeface.createFromFile(RealPathUtil.getPath(appCtx, fontPath.toUri()))
                 }
 
-                fontPath.isNotEmpty() -> ReaderFontLibrary.typeface(appCtx, fontPath)
+                fontPath.isNotEmpty() -> Typeface.createFromFile(fontPath)
                 else -> when (ReadBookConfig.systemTypeface) {
                     1 -> Typeface.SERIF
                     2 -> Typeface.MONOSPACE
@@ -320,7 +319,7 @@ object ChapterProvider {
         tPaint.color = ReadBookConfig.textColor
         tPaint.letterSpacing = ReadBookConfig.letterSpacing
         tPaint.typeface = titleFont
-        tPaint.textSize = with(ReadBookConfig) { (textSize + titleSize).coerceAtLeast(1) }.toFloat().spToPx()
+        tPaint.textSize = with(ReadBookConfig) { textSize + titleSize }.toFloat().spToPx()
         tPaint.isAntiAlias = true
         if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.Q && AppConfig.optimizeRender) {
             tPaint.isLinearText = true

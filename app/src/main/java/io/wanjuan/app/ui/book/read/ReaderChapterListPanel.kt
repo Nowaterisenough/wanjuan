@@ -6,28 +6,12 @@ import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.LinearLayout
-import android.widget.ImageView
-import com.bumptech.glide.Glide
-import io.wanjuan.app.data.entities.Book
-import io.wanjuan.app.help.book.BookHelp
-import io.wanjuan.app.help.book.isImage
-import io.wanjuan.app.model.BookCover
-import io.wanjuan.app.model.ReadManga
-import androidx.lifecycle.findViewTreeLifecycleOwner
-import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.Dispatchers.IO
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.collect
 import android.widget.TextView
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import io.wanjuan.app.R
-import io.wanjuan.app.lib.theme.GlassStyle
 import io.wanjuan.app.data.entities.BookChapter
 import io.wanjuan.app.ui.book.read.config.ReaderSheetStyle
 import io.wanjuan.app.ui.book.read.config.ReaderUiStyle as Ui
@@ -39,11 +23,7 @@ class ReaderChapterListPanel(
     close: () -> Unit,
     private val select: (BookChapter) -> Unit
 ) : LinearLayout(context) {
-    var manga: Book? = null
-    private data class Artwork(val first: String?, val pages: Int?)
-    private val artwork = mutableMapOf<String, Artwork>()
     private val colors = ReaderSheetStyle.resolve(context)
-    private val numberedChapter = Regex("""^第.{1,12}[章回话卷集]""")
     private var chapters = emptyList<BookChapter>()
     private var displayed = emptyList<BookChapter>()
     private val filter = EditText(context)
@@ -57,7 +37,7 @@ class ReaderChapterListPanel(
 
     init {
         orientation = VERTICAL
-        background = GlassStyle.surface(context, 28, colors.surface)
+        background = Ui.rounded(context, colors.surface, Ui.RADIUS_SHEET, colors.stroke)
         clipToOutline = true
         isClickable = true
         setPadding(dp(Ui.INSET), dp(Ui.GAP), dp(Ui.INSET), dp(Ui.GAP))
@@ -65,7 +45,7 @@ class ReaderChapterListPanel(
             LayoutParams(dp(24), dp(3)).apply { gravity = Gravity.CENTER_HORIZONTAL })
         addView(LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
-            addView(label(context.getString(R.string.manga_rail_chapters), Ui.TEXT_TITLE).apply { setTypeface(typeface, Typeface.BOLD) },
+            addView(label("目录", Ui.TEXT_TITLE).apply { setTypeface(typeface, Typeface.BOLD) },
                 LayoutParams(0, dp(Ui.CONTROL_NORMAL), 1f))
             addView(label("定位当前", Ui.TEXT_CAPTION).apply {
                 gravity = Gravity.CENTER
@@ -111,11 +91,7 @@ class ReaderChapterListPanel(
     private fun locateCurrent() {
         filter.setText("")
         val index = displayed.indexOfFirst { it.index == currentChapter }
-        if (index >= 0) {
-            // Keep the previous episode accessible even after the thumbnail finishes loading.
-            val first = if (manga?.isImage == true && index > 0) index - 1 else index
-            (list.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(first, 0)
-        }
+        if (index >= 0) (list.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(index, 0)
     }
 
     fun closeKeyboard() {
@@ -135,7 +111,7 @@ class ReaderChapterListPanel(
         override fun getItemCount() = displayed.size
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ChapterHolder {
             val root = LinearLayout(context).apply {
-                orientation = HORIZONTAL
+                orientation = VERTICAL
                 minimumHeight = dp(Ui.CONTROL_NORMAL)
                 setPadding(dp(10), dp(Ui.GAP), dp(10), dp(Ui.GAP))
                 layoutParams = RecyclerView.LayoutParams(-1, -2)
@@ -143,78 +119,21 @@ class ReaderChapterListPanel(
             }
             val title = label("")
             val detail = label("正在阅读", Ui.TEXT_CAPTION).apply { setTextColor(colors.selectedTextColor) }
-            root.gravity = Gravity.CENTER_VERTICAL
-            val cover = ImageView(context).apply {
-                scaleType = ImageView.ScaleType.CENTER_CROP
-                background = Ui.rounded(context, colors.panel, 8)
-                clipToOutline = true
-                importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-            }
-            root.addView(cover, LayoutParams(dp(44), dp(58)).apply { marginEnd = dp(12) })
-            root.addView(LinearLayout(context).apply {
-                orientation = VERTICAL
-                addView(title)
-                addView(detail, LayoutParams(-1, -2).apply { topMargin = dp(4) })
-            }, LayoutParams(0, -2, 1f))
-            return ChapterHolder(root, title, detail, cover)
+            root.addView(title)
+            root.addView(detail, LayoutParams(-1, -2).apply { topMargin = dp(4) })
+            return ChapterHolder(root, title, detail)
         }
 
         override fun onBindViewHolder(holder: ChapterHolder, position: Int) {
             val chapter = displayed[position]
             val selected = chapter.index == currentChapter
-            holder.title.text = if (numberedChapter.containsMatchIn(chapter.title)) chapter.title
-                else "${chapter.index + 1}  ${chapter.title}"
+            holder.title.text = "${chapter.index + 1}  ${chapter.title}"
             holder.title.setTextColor(if (selected) colors.selectedTextColor else colors.textColor)
-            holder.job?.cancel()
             holder.detail.isVisible = selected
-            holder.detail.text = "正在阅读"
-            holder.cover.isVisible = false
-            val book = manga
-            holder.root.minimumHeight = dp(if (book?.isImage == true && !chapter.isVolume) 74 else Ui.CONTROL_NORMAL)
-            if (book?.isImage == true && !chapter.isVolume) {
-                fun render(art: Artwork) {
-                    holder.cover.isVisible = !art.first.isNullOrBlank()
-                    if (holder.cover.isVisible) BookCover.loadManga(context, art.first, sourceOrigin = book.origin)
-                        .override(dp(88), dp(116)).centerCrop().into(holder.cover)
-                    holder.detail.text = listOfNotNull(if (selected) "正在阅读" else null,
-                        art.pages?.let { "$it 页" }).joinToString(" · ")
-                    holder.detail.setTextColor(if (selected) colors.selectedTextColor else colors.secondaryTextColor)
-                    holder.detail.isVisible = holder.detail.text.isNotBlank()
-                }
-                val loaded = listOfNotNull(ReadManga.curMangaChapter, ReadManga.prevMangaChapter, ReadManga.nextMangaChapter)
-                    .firstOrNull { it.chapter.bookUrl == book.bookUrl && it.chapter.index == chapter.index }
-                val known = loaded?.let { Artwork(it.imageUrls.firstOrNull(), it.imageCount) } ?: artwork[chapter.url]
-                val count = chapter.wordCount?.takeIf { it.endsWith("页") }?.removeSuffix("页")?.trim()?.toIntOrNull()
-                render(known ?: Artwork(chapter.imgUrl, count))
-                if (known == null && count == null) {
-                    holder.job = this@ReaderChapterListPanel.findViewTreeLifecycleOwner()?.lifecycleScope?.launch {
-                        val result = withContext(IO) {
-                            var first = chapter.imgUrl
-                            var size = 0
-                            val cached = runCatching { BookHelp.getContent(book, chapter) }.getOrNull()
-                            if (!cached.isNullOrEmpty()) BookHelp.flowImages(chapter, cached).distinctUntilChanged().collect {
-                                if (size++ == 0) first = it
-                            }
-                            Artwork(first, size.takeIf { it > 0 })
-                        }
-                        artwork[chapter.url] = result
-                        if (isAttachedToWindow && displayed.getOrNull(holder.bindingAdapterPosition) === chapter) render(result)
-                    }
-                }
-            }
-            holder.root.isSelected = selected
-            holder.title.setTypeface(Typeface.DEFAULT, if (selected) Typeface.BOLD else Typeface.NORMAL)
             holder.root.background = if (selected) Ui.rounded(context, colors.panelStrong) else null
             holder.root.setOnClickListener { if (!chapter.isVolume) select(chapter) }
         }
-        override fun onViewRecycled(holder: ChapterHolder) {
-            holder.job?.cancel()
-            if (holder.cover.drawable != null) Glide.with(holder.cover.context.applicationContext).clear(holder.cover)
-        }
     }
 
-    private class ChapterHolder(val root: LinearLayout, val title: TextView, val detail: TextView,
-        val cover: ImageView) : RecyclerView.ViewHolder(root) {
-        var job: Job? = null
-    }
+    private class ChapterHolder(val root: LinearLayout, val title: TextView, val detail: TextView) : RecyclerView.ViewHolder(root)
 }

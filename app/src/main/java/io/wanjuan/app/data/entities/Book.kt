@@ -21,8 +21,6 @@ import io.wanjuan.app.help.book.simulatedTotalChapterNum
 import io.wanjuan.app.help.config.AppConfig
 import io.wanjuan.app.help.config.ReadBookConfig
 import io.wanjuan.app.model.ReadBook
-import io.wanjuan.app.model.ReadingPosition
-import io.wanjuan.app.model.MangaAnchor
 import io.wanjuan.app.sync.SyncManager
 import io.wanjuan.app.utils.GSON
 import io.wanjuan.app.utils.fromJsonObject
@@ -482,10 +480,7 @@ data class Book(
         var mangaPageAnim: Int? = null,
         var mangaDoubleColumn: Boolean? = null,
         var readerAppearance: String? = null,
-        var savedReaderAppearance: String? = null,
-        var mangaScrollSpeed: Int? = null,
-        var readingPosition: ReadingPosition? = null,
-        var mangaAnchor: MangaAnchor? = null
+        var mangaScrollSpeed: Int? = null
     ) : Parcelable
 
     class Converters {

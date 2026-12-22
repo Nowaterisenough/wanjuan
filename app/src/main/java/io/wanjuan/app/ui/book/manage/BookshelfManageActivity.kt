@@ -41,7 +41,7 @@ import io.wanjuan.app.ui.widget.recycler.DragSelectTouchHelper
 import io.wanjuan.app.ui.widget.recycler.ItemTouchCallback
 import io.wanjuan.app.ui.widget.recycler.VerticalDivider
 import io.wanjuan.app.utils.applyTint
-import io.wanjuan.app.ui.main.bookshelf.sortedForShelf
+import io.wanjuan.app.utils.cnCompare
 import io.wanjuan.app.utils.isAbsUrl
 import io.wanjuan.app.utils.sendToClip
 import io.wanjuan.app.utils.setEdgeEffectColor
@@ -56,6 +56,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.max
 
 /**
  * 书架管理
@@ -220,7 +221,27 @@ class BookshelfManageActivity :
         booksFlowJob = lifecycleScope.launch {
             val bookSort = AppConfig.getBookSortByGroupId(viewModel.groupId)
             appDb.bookDao.flowByGroup(viewModel.groupId).map { list ->
-                list.sortedForShelf(bookSort)
+                when (bookSort) {
+                    1 -> list.sortedByDescending {
+                        it.latestChapterTime
+                    }
+
+                    2 -> list.sortedWith { o1, o2 ->
+                        o1.name.cnCompare(o2.name)
+                    }
+
+                    3 -> list.sortedBy {
+                        it.order
+                    }
+
+                    4 -> list.sortedByDescending {
+                        max(it.latestChapterTime, it.durChapterTime)
+                    }
+
+                    else -> list.sortedByDescending {
+                        it.durChapterTime
+                    }
+                }
             }.catch {
                 AppLog.put("书架管理界面获取书籍列表失败\n${it.localizedMessage}", it)
             }.flowOn(IO)

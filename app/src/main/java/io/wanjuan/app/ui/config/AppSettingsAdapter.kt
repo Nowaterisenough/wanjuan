@@ -5,7 +5,6 @@ import android.content.Context
 import android.view.View
 import android.widget.ImageView
 import android.widget.TextView
-import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.isVisible
 import androidx.preference.Preference
@@ -15,14 +14,11 @@ import androidx.preference.PreferenceScreen
 import androidx.preference.PreferenceViewHolder
 import androidx.recyclerview.widget.GridLayoutManager
 import io.wanjuan.app.R
-import io.wanjuan.app.lib.theme.GlassStyle
-import io.wanjuan.app.help.config.AppConfig
 import io.wanjuan.app.lib.prefs.Preference as AppPreference
 import io.wanjuan.app.lib.prefs.PreferenceItemStyle
 import io.wanjuan.app.lib.prefs.SwitchPreference
 import io.wanjuan.app.lib.theme.UiCorner
 import io.wanjuan.app.lib.theme.WindowStyle
-import io.wanjuan.app.utils.dpToPx
 import io.wanjuan.app.lib.theme.primaryTextColor
 import io.wanjuan.app.lib.theme.secondaryTextColor
 
@@ -32,11 +28,6 @@ internal class AppSettingsAdapter(screen: PreferenceScreen, private val home: Bo
     private val ink = context.primaryTextColor
     private val iconTint = ColorUtils.setAlphaComponent(ink, 184)
     private val shortcutSurface = WindowStyle.selectionFill(context)
-    private val shortcutTones = mapOf(
-        "rssSourceManage" to 0xff995320.toInt(),
-        "bookmark" to 0xffad4533.toInt(),
-        "readRecord" to 0xff375f82.toInt()
-    )
 
     fun spans(columns: Int) = object : GridLayoutManager.SpanSizeLookup() {
         override fun getSpanSize(position: Int): Int =
@@ -51,13 +42,8 @@ internal class AppSettingsAdapter(screen: PreferenceScreen, private val home: Bo
         when (option.layoutResource) {
             R.layout.item_settings_shortcut -> {
                 val icon = holder.findViewById(android.R.id.icon) as ImageView
-                val tone = if (AppConfig.isEInkMode) ink
-                    else shortcutTones[option.key] ?: shortcutSurface
-                val card = ContextCompat.getColor(context, R.color.background_card)
-                val tint = ColorUtils.blendARGB(card, tone, .15f)
-                icon.setColorFilter(if (ColorUtils.calculateContrast(tone, tint) >= 3) tone else ink)
-                icon.background = GlassStyle.surface(context, 16, tint)
-                GlassStyle.pressFeedback(holder.itemView)
+                icon.setColorFilter(WindowStyle.onFill(shortcutSurface))
+                icon.background = UiCorner.opaqueRounded(shortcutSurface, UiCorner.scaledDp(13f))
             }
             R.layout.item_settings_option -> bindOption(holder, option)
         }
@@ -71,15 +57,7 @@ internal class AppSettingsAdapter(screen: PreferenceScreen, private val home: Bo
             )
             PreferenceItemStyle.apply(option, holder)
         }
-        (holder.findViewById(R.id.preference_icon) as ImageView).apply {
-            setColorFilter(if (home) WindowStyle.accent(context) else iconTint)
-            if (home && drawable != null) {
-                val inset = 6.dpToPx()
-                layoutParams = layoutParams.apply { width = 32.dpToPx(); height = width }
-                setPadding(inset, inset, inset, inset)
-                background = UiCorner.opaqueRounded(ColorUtils.blendARGB(ContextCompat.getColor(context, R.color.background_card), shortcutSurface, .10f), UiCorner.scaledDp(10f))
-            }
-        }
+        (holder.findViewById(R.id.preference_icon) as ImageView).setColorFilter(iconTint)
         (holder.findViewById(R.id.preference_title) as TextView).setTextColor(ink)
         (holder.findViewById(R.id.preference_desc) as TextView).apply {
             setTextColor(context.secondaryTextColor)
@@ -98,7 +76,7 @@ internal class AppSettingsAdapter(screen: PreferenceScreen, private val home: Bo
                 "network_setting" -> R.string.settings_home_network
                 else -> 0
             }
-            isVisible = !home && hint != 0 && resources.configuration.screenWidthDp >= 360 &&
+            isVisible = hint != 0 && resources.configuration.screenWidthDp >= 360 &&
                 resources.configuration.fontScale <= 1.15f
             if (isVisible) setText(hint)
         }

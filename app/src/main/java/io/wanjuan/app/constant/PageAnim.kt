@@ -17,8 +17,6 @@ object PageAnim {
 
     const val linkedCoverPageAnim = 5
 
-    const val fadePageAnim = 6
-
     @Target(AnnotationTarget.VALUE_PARAMETER)
     @Retention(AnnotationRetention.SOURCE)
     @IntDef(
@@ -27,8 +25,7 @@ object PageAnim {
         simulationPageAnim,
         scrollPageAnim,
         noAnim,
-        linkedCoverPageAnim,
-        fadePageAnim
+        linkedCoverPageAnim
     )
     annotation class Anim
 

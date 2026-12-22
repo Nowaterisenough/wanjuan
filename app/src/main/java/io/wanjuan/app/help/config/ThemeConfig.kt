@@ -175,7 +175,7 @@ object ThemeConfig {
             )
             else -> context.getPrefInt(
                 PreferKey.cBackground,
-                context.getCompatColor(R.color.background)
+                context.getCompatColor(R.color.md_grey_100)
             )
         }
     }
@@ -264,7 +264,7 @@ object ThemeConfig {
                     if (!theme.isNightTheme && theme.themeName == "默认" &&
                         theme.primaryColor.equals("#795548", true) && theme.accentColor.equals("#E53935", true)
                     ) {
-                        theme.copy(primaryColor = "#176457", accentColor = "#176457")
+                        theme.copy(primaryColor = "#0A84FF", accentColor = "#0A84FF")
                     } else theme
                 }
             }.onFailure {
@@ -428,9 +428,9 @@ object ThemeConfig {
         val accent =
             context.getPrefInt(PreferKey.cAccent, context.getCompatColor(R.color.accent))
         val background =
-            context.getPrefInt(PreferKey.cBackground, context.getCompatColor(R.color.background))
+            context.getPrefInt(PreferKey.cBackground, context.getCompatColor(R.color.md_grey_100))
         val bBackground =
-            context.getPrefInt(PreferKey.cBBackground, context.getCompatColor(R.color.background_menu))
+            context.getPrefInt(PreferKey.cBBackground, context.getCompatColor(R.color.md_grey_200))
         val bgImgPath =
             context.getPrefString(PreferKey.bgImage)
         val bgImgBlur =
@@ -592,9 +592,9 @@ object ThemeConfig {
                 val accent =
                     getPrefInt(PreferKey.cAccent, getCompatColor(R.color.accent))
                 val background =
-                    getPrefInt(PreferKey.cBackground, getCompatColor(R.color.background))
+                    getPrefInt(PreferKey.cBackground, getCompatColor(R.color.md_grey_100))
                 val bBackground =
-                    getPrefInt(PreferKey.cBBackground, getCompatColor(R.color.background_menu))
+                    getPrefInt(PreferKey.cBBackground, getCompatColor(R.color.md_grey_200))
                 val appBackground =
                     if (hasUsableBgImage(this)) Color.TRANSPARENT else ColorUtils.withAlpha(background, 1f)
                 ThemeStore.editTheme(this)

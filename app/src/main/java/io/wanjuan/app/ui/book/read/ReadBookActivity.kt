@@ -73,7 +73,6 @@ import io.wanjuan.app.ui.about.AppLogDialog
 import io.wanjuan.app.ui.book.bookmark.BookmarkDialog
 import io.wanjuan.app.ui.book.changesource.ChangeBookSourceDialog
 import io.wanjuan.app.ui.book.changesource.ChangeChapterSourceDialog
-import io.wanjuan.app.lib.theme.GlassStyle
 import io.wanjuan.app.ui.book.constrainProgressMinimapPanel
 import io.wanjuan.app.ui.book.info.BookInfoActivity
 import io.wanjuan.app.ui.book.read.config.BgTextConfigDialog.Companion.BG_COLOR
@@ -95,7 +94,6 @@ import io.wanjuan.app.ui.book.searchContent.SearchResult
 import io.wanjuan.app.model.SourceCallBack
 import io.wanjuan.app.ui.book.source.edit.BookSourceEditActivity
 import io.wanjuan.app.ui.font.FontSelectDialog
-import io.wanjuan.app.ui.font.ReaderFontLibrary
 import io.wanjuan.app.ui.book.toc.TocActivityResult
 import io.wanjuan.app.ui.book.toc.rule.TxtTocRuleDialog
 import io.wanjuan.app.ui.browser.WebViewActivity
@@ -116,7 +114,6 @@ import io.wanjuan.app.utils.buildMainHandler
 import io.wanjuan.app.utils.dpToPx
 import io.wanjuan.app.utils.setLightStatusBar
 import io.wanjuan.app.utils.ColorUtils
-import io.wanjuan.app.utils.getPrefInt
 import io.wanjuan.app.utils.getPrefBoolean
 import io.wanjuan.app.utils.getPrefString
 import io.wanjuan.app.utils.gone
@@ -170,55 +167,21 @@ class ReadBookActivity : BaseReadBookActivity(),
     LayoutProgressListener {
 
     private val importReaderFontFiles = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        if (uris.isEmpty()) return@registerForActivityResult
-        val owner = ReadBook.book?.bookUrl
-        lifecycleScope.launch {
+        if (uris.isNotEmpty()) lifecycleScope.launch {
             val results = withContext(IO) {
                 uris.distinct().map { uri ->
-                    runCatching { ReaderFontLibrary.import(this@ReadBookActivity, uri) }
+                    runCatching { io.wanjuan.app.ui.font.ReaderFontLibrary.import(this@ReadBookActivity, uri) }
                 }
             }
-            if (owner != ReadBook.book?.bookUrl) return@launch
-            val imported = results.mapNotNull { it.getOrNull() }.distinctBy { it.path }
-            val failed = results.count { it.isFailure }
-            when {
-                imported.isEmpty() -> toastOnUi(results.first().exceptionOrNull()?.localizedMessage ?: "导入失败")
-                failed > 0 -> toastOnUi("已导入 ${imported.size} 款，$failed 款失败")
-                imported.size == 1 -> selectFont(imported.single().path)
-                else -> toastOnUi("已导入 ${imported.size} 款字体")
-            }
+            val imported = results.count { it.isSuccess }
+            val failed = results.size - imported
+            toastOnUi(when {
+                imported == 0 -> results.firstOrNull()?.exceptionOrNull()?.localizedMessage ?: "导入失败"
+                failed > 0 -> "已导入 $imported 个字体，$failed 个失败。点选字体后应用。"
+                else -> "已导入 $imported 个字体，点选字体后应用。"
+            })
             binding.readMenu.showWorkbenchPage(ReadMenuWorkbench.Page.FONTS)
         }
-    }
-
-    private val importReaderImage = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri == null) return@registerForActivityResult
-        val owner = ReadBook.book?.bookUrl
-        lifecycleScope.launch {
-            val image = withContext(IO) {
-                runCatching { ReaderBackgroundLibrary.import(this@ReadBookActivity, uri) }
-            }.getOrElse {
-                toastOnUi(it.localizedMessage ?: "图片导入失败")
-                return@launch
-            }
-            if (owner == ReadBook.book?.bookUrl) binding.readMenu.applyImportedBackground(image.name)
-        }
-    }
-
-    private val importReaderTheme = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) lifecycleScope.launch {
-            val theme = runCatching { withContext(IO) { ReaderThemeArchive.import(this@ReadBookActivity, uri) } }
-                .getOrElse { toastOnUi(it.localizedMessage ?: "主题导入失败"); return@launch }
-            ReadMenuThemeSuiteStore.save(this@ReadBookActivity, theme)
-            binding.readMenu.showWorkbenchPage(ReadMenuWorkbench.Page.THEME_LIBRARY)
-            toastOnUi("已导入「${theme.name}」")
-        }
-    }
-
-    internal fun importTheme() = importReaderTheme.launch(arrayOf("*/*"))
-
-    fun importReaderBackground() {
-        importReaderImage.launch(arrayOf("image/*"))
     }
 
     fun importReaderFonts() {
@@ -344,13 +307,8 @@ class ReadBookActivity : BaseReadBookActivity(),
     private var syncDialog: AlertDialog? = null
 
     @SuppressLint("ClickableViewAccessibility")
-    internal fun applyReaderWarmth(value: Int) {
-        binding.readerWarmth.alpha = value.coerceIn(0, 100) / 450f
-    }
-
     override fun onActivityCreated(savedInstanceState: Bundle?) {
         super.onActivityCreated(savedInstanceState)
-        applyReaderWarmth(getPrefInt(PreferKey.readWarmth, 0))
         binding.cursorLeft.setColorFilter(accentColor)
         binding.cursorRight.setColorFilter(accentColor)
         binding.cursorLeft.setOnTouchListener(this)
@@ -480,22 +438,12 @@ class ReadBookActivity : BaseReadBookActivity(),
             setOnMenuItemClickListener { item -> this@ReadBookActivity.onMenuItemClick(item) }
         }.menu
         this.menu = actions
-        fun shortcut(id: Int) {
+        listOf(R.id.menu_read_ai, R.id.menu_read_search, R.id.menu_add_bookmark).forEach { id ->
             val source = actions.findItem(id)
             menu.add(Menu.NONE, id, Menu.NONE, source.title)
                 .setIcon(source.icon?.constantState?.newDrawable()?.mutate() ?: source.icon)
                 .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
         }
-        shortcut(R.id.menu_read_search)
-        if (!AppConfig.isEInkMode) {
-            val night = ReadBookConfig.readerNight
-            menu.add(Menu.NONE, R.id.menu_reader_night, Menu.NONE, if (night) R.string.day else R.string.night_theme)
-                .setIcon(if (night) R.drawable.ic_lucide_sun else R.drawable.ic_reader_moon)
-                .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
-        }
-        shortcut(R.id.menu_add_bookmark)
-        bookmarkShortcut = menu.findItem(R.id.menu_add_bookmark)
-        refreshBookmark()
         binding.readMenu.refreshMenuColorFilter()
         return true
     }
@@ -558,17 +506,6 @@ class ReadBookActivity : BaseReadBookActivity(),
 
     override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
-            R.id.menu_reader_night -> {
-                ReadBookConfig.setReaderNightOverride(!ReadBookConfig.readerNight)
-                binding.readView.upBg()
-                binding.readView.upStyle()
-                binding.readView.invalidateTextPage()
-                binding.readMenu.reset()
-                updateChapterProgressMinimap()
-                upSystemUiVisibility()
-                return true
-            }
-
             R.id.menu_read_search -> {
                 binding.readMenu.showWorkbenchPage(ReadMenuWorkbench.Page.SEARCH)
                 return true
@@ -619,10 +556,7 @@ class ReadBookActivity : BaseReadBookActivity(),
 
             R.id.menu_download -> showDownloadDialog()
             R.id.menu_login -> showLogin()
-            R.id.menu_add_bookmark -> {
-                if (item === bookmarkShortcut) togglePageBookmark() else addBookmark()
-                return true
-            }
+            R.id.menu_add_bookmark -> addBookmark()
             R.id.menu_simulated_reading -> showSimulatedReading()
             R.id.menu_edit_content -> showDialogFragment(ContentEditDialog())
             R.id.menu_update_toc -> ReadBook.book?.let {
@@ -1239,31 +1173,15 @@ class ReadBookActivity : BaseReadBookActivity(),
     /**
      * 椤甸潰鏀瑰彉
      */
-    override fun refreshProgress() { binding.readMenu.refreshProgress() }
-
     override fun pageChanged() {
         pageChanged = true
         binding.readView.onPageChange()
         handler.post {
             updateChapterProgressMinimap()
-            if (binding.readMenu.isVisible) refreshBookmark()
         }
     }
 
-    private var undoChapterPreview: (() -> Unit)? = null
-
     private fun bindChapterProgressMinimap() {
-        binding.chapterDragHint.background = io.wanjuan.app.lib.theme.WindowStyle.filledBackground(
-            0xff176457.toInt(), 18f.dpToPx())
-        binding.chapterProgressMinimap.onPreviewStart = {
-            undoChapterPreview = binding.readView.curPage.capturePreviewRestore()
-        }
-        binding.chapterProgressMinimap.onPreviewCancel = {
-            undoChapterPreview?.invoke()
-            binding.readMenu.previewPage(null)
-            undoChapterPreview = null
-            binding.chapterDragHint.visibility = View.INVISIBLE
-        }
         binding.chapterProgressMinimap.onProgressChanging = ::previewChapterProgressMinimap
         binding.chapterProgressMinimap.onProgressChanged = ::commitChapterProgressMinimap
         binding.btnChapterMinimapPrevious.setOnClickListener {
@@ -1279,18 +1197,11 @@ class ReadBookActivity : BaseReadBookActivity(),
 
     private fun setupChapterMinimapAppearance() = binding.run {
         chapterProgressMinimap.refreshPalette()
-        val tint = io.wanjuan.app.ui.book.read.config.ReaderSheetStyle.textReader(this@ReadBookActivity)
-        chapterProgressMinimapPanel.background = GlassStyle.surface(this@ReadBookActivity, 26, tint.surface)
-        val arrows = android.content.res.ColorStateList.valueOf(tint.textColor)
-        tvChapterMinimapPrevious.compoundDrawableTintList = arrows
-        tvChapterMinimapNext.compoundDrawableTintList = arrows
         btnChapterMinimapPrevious.applyMinimapChapterNavigationStyle(tvChapterMinimapPrevious, textReader = true)
-        btnChapterMinimapNext.applyMinimapChapterNavigationStyle(tvChapterMinimapNext, textReader = true)
         btnChapterMinimapCurrent.applyMinimapChapterNavigationStyle(tvChapterMinimapCurrent, textReader = true, current = true)
+        btnChapterMinimapNext.applyMinimapChapterNavigationStyle(tvChapterMinimapNext, textReader = true)
         val chapterNumber = getString(R.string.reader_chapter_number, ReadBook.durChapterIndex + 1)
-        val section = ReadBook.curTextChapter?.title?.substringBefore("　", "")
-            ?.takeIf { it.isNotBlank() && it.length <= 3 }
-        tvChapterMinimapCurrent.text = section ?: chapterNumber
+        tvChapterMinimapCurrent.text = chapterNumber
         btnChapterMinimapCurrent.contentDescription = chapterNumber
         btnChapterMinimapPrevious.isEnabled = ReadBook.durChapterIndex > 0
         btnChapterMinimapNext.isEnabled = ReadBook.durChapterIndex < ReadBook.chapterSize - 1
@@ -1302,8 +1213,7 @@ class ReadBookActivity : BaseReadBookActivity(),
         binding.readMenu.refreshProgress()
         val textChapter = ReadBook.curTextChapter
         val pageCount = textChapter?.pageSize ?: 0
-        val shouldShow = show && !binding.readMenu.isExpandedPanelVisible &&
-            getPrefBoolean(PreferKey.showChapterMinimap, true)
+        val shouldShow = show && !binding.readMenu.isExpandedPanelVisible
         binding.chapterProgressMinimapPanel.gone(!shouldShow || pageCount <= 1)
         if (!shouldShow || pageCount <= 1 || textChapter == null) return
         // A new layout creates a new chapter or appends pages. Moving the thumb only changes progress.
@@ -1324,7 +1234,6 @@ class ReadBookActivity : BaseReadBookActivity(),
         if (!preservePanelPosition && !constrainChapterProgressMinimapPanel()) {
             binding.chapterProgressMinimapPanel.gone()
         }
-        fitPageToMenu()
     }
 
     private fun scheduleChapterProgressMinimapStableSync() {
@@ -1340,7 +1249,6 @@ class ReadBookActivity : BaseReadBookActivity(),
                 !binding.chapterProgressMinimap.shouldPreservePanelPosition()
             ) {
                 updateChapterProgressMinimap(show = true)
-                fitPageToMenu()
             }
         }
     }
@@ -1370,7 +1278,6 @@ class ReadBookActivity : BaseReadBookActivity(),
             host = binding.chapterProgressMinimapHost,
             track = binding.chapterProgressMinimap,
             controlsWidth = resources.getDimensionPixelSize(R.dimen.reader_minimap_width),
-            railButtonsHeight = binding.btnChapterMinimapPrevious.layoutParams.height,
             fallbackBottom = 80.dpToPx()
         ) { maxHeight ->
             resources.getDimensionPixelSize(R.dimen.reader_minimap_height).coerceAtMost(maxHeight)
@@ -1380,24 +1287,10 @@ class ReadBookActivity : BaseReadBookActivity(),
     private fun previewChapterProgressMinimap(ratio: Float) {
         val target = chapterProgressTarget(ratio) ?: return
         binding.readView.previewChapterProgress(target.pageIndex, target.pageOffset)
-        binding.readMenu.previewPage(target.pageIndex)
-        val track = binding.chapterProgressMinimap
-        val location = IntArray(2)
-        track.getLocationInWindow(location)
-        val y = location[1]
-        binding.root.getLocationInWindow(location)
-        binding.chapterDragHint.apply {
-            text = "${target.pageIndex + 1} / ${ReadBook.curTextChapter?.pageSize ?: 1}"
-            translationY = y - location[1] + 10.dpToPx() + (track.height - 56.dpToPx()).coerceAtLeast(0) * ratio
-            visibility = View.VISIBLE
-        }
     }
 
     private fun commitChapterProgressMinimap(ratio: Float) {
-        undoChapterPreview = null
-        binding.chapterDragHint.visibility = View.INVISIBLE
         val target = chapterProgressTarget(ratio) ?: return
-        binding.readMenu.previewPage(null)
         ReadBook.commitChapterProgressPosition(target.chapterPosition) {
             updateChapterProgressMinimap(show = true)
             binding.chapterProgressMinimap.pinProgressRatio(ratio)
@@ -1638,7 +1531,6 @@ class ReadBookActivity : BaseReadBookActivity(),
     override fun selectFont(path: String) {
         if (path != ReadBookConfig.textFont || path.isEmpty()) {
             ReadBookConfig.textFont = path
-            ReadBookConfig.systemTypeface = 0
             ReadBookConfig.save()
             binding.readMenu.reset()
             postEvent(EventBus.UP_CONFIG, arrayListOf(2, 5))
@@ -2036,7 +1928,6 @@ class ReadBookActivity : BaseReadBookActivity(),
         when (dialogId) {
             TEXT_COLOR -> {
                 setCurTextColor(color)
-                ReadBookConfig.save()
                 postEvent(EventBus.UP_CONFIG, arrayListOf(2, 6, 9, 11))
                 if (AppConfig.readBarStyleFollowPage) {
                     postEvent(EventBus.UPDATE_READ_ACTION_BAR, true)
@@ -2046,7 +1937,6 @@ class ReadBookActivity : BaseReadBookActivity(),
 
             TEXT_ACCENT_COLOR -> {
                 setCurTextAccentColor(color)
-                ReadBookConfig.save()
                 postEvent(EventBus.UP_CONFIG, arrayListOf(2, 6, 9, 11))
                 if (AppConfig.readBarStyleFollowPage) {
                     postEvent(EventBus.UPDATE_READ_ACTION_BAR, true)
@@ -2055,8 +1945,6 @@ class ReadBookActivity : BaseReadBookActivity(),
 
             BG_COLOR -> {
                 setCurBg(0, "#${color.hexString}")
-                if (ReadBookConfig.bgAlpha == 0) ReadBookConfig.bgAlpha = 100
-                ReadBookConfig.save()
                 postEvent(EventBus.UP_CONFIG, arrayListOf(1))
                 if (AppConfig.readBarStyleFollowPage) {
                     postEvent(EventBus.UPDATE_READ_ACTION_BAR, true)
@@ -2107,44 +1995,20 @@ class ReadBookActivity : BaseReadBookActivity(),
         skipToSearch(searchResult)
     }
 
-    private fun fitPageToMenu() = binding.run {
-        if (!readMenu.isVisible) return@run
-        val toolbar = readMenu.findViewById<View>(R.id.title_bar_shell)
-        val panelTop = readMenu.visiblePanelTop()
-        val rail = if (chapterProgressMinimapPanel.isVisible) {
-            resources.getDimensionPixelSize(R.dimen.reader_minimap_width) + 14.dpToPx()
-        } else 0
-        val available = panelTop - toolbar.bottom
-        val gap = when {
-            available >= 210.dpToPx() -> 46
-            available >= 100.dpToPx() -> 20
-            else -> 6
-        }
-        readView.curPage.fitMenu(toolbar.bottom + gap.dpToPx(), panelTop - 4.dpToPx(), rail, readMenu.isExpandedPanelVisible)
-    }
-
     override fun onMenuShow() {
-        refreshBookmark()
-        binding.root.doOnPreDraw { fitPageToMenu() }
         updateChapterProgressMinimap(show = true)
         scheduleChapterProgressMinimapStableSync()
         binding.readView.autoPager.pause()
     }
 
     override fun onMenuHide() {
-        binding.readView.curPage.fitMenu(0, 0, 0)
         minimapChapter = null
         binding.readView.autoPager.resume()
         binding.chapterProgressMinimap.clearPinnedProgressRatio()
         binding.chapterProgressMinimapPanel.gone()
     }
 
-    override fun drawPagePreview(canvas: android.graphics.Canvas, width: Int, height: Int) {
-        binding.readView.curPage.drawPreview(canvas, width, height)
-    }
-
     override fun onReadMenuExpandedPanelVisibilityChanged(isVisible: Boolean) {
-        binding.root.doOnPreDraw { fitPageToMenu() }
         syncReaderStatusIcons()
         binding.chapterProgressMinimap.clearPinnedProgressRatio()
         if (isVisible || !binding.readMenu.isVisible) {
@@ -2196,60 +2060,6 @@ class ReadBookActivity : BaseReadBookActivity(),
             }
             binding.readView.isTextSelected = true
             isSelectingSearchResult = false
-        }
-    }
-
-    private var bookmarkShortcut: MenuItem? = null
-    private var bookmarkQuery: kotlinx.coroutines.Job? = null
-    private var bookmarkWrite: kotlinx.coroutines.Job? = null
-
-    private fun pageBookmarks(book: Book, index: Int, position: Int, end: Int) =
-        appDb.bookmarkDao.getByBook(book.name, book.author).filter {
-            it.chapterIndex == index && it.chapterPos in position until end
-        }
-
-    private fun refreshBookmark() {
-        val button = bookmarkShortcut ?: return
-        val book = ReadBook.book ?: return
-        val page = ReadBook.curTextChapter?.getPage(ReadBook.durPageIndex) ?: return
-        val chapter = ReadBook.durChapterIndex
-        val start = page.chapterPosition
-        bookmarkQuery?.cancel()
-        bookmarkQuery = lifecycleScope.launch {
-            val active = withContext(IO) { pageBookmarks(book, chapter, start, start + page.charSize).isNotEmpty() }
-            if (ReadBook.book !== book || button !== bookmarkShortcut || chapter != ReadBook.durChapterIndex) return@launch
-            button.setIcon(if (active) R.drawable.ic_reader_marked else R.drawable.ic_bookmark)
-            button.setTitle(if (active) R.string.reader_remove_mark else R.string.bookmark_add)
-            binding.readMenu.refreshMenuColorFilter()
-        }
-    }
-
-    private fun togglePageBookmark() {
-        if (bookmarkWrite?.isActive == true) return
-        val book = ReadBook.book ?: return
-        val page = ReadBook.curTextChapter?.getPage(ReadBook.durPageIndex) ?: return
-        val start = page.chapterPosition
-        val index = ReadBook.durChapterIndex
-        val mark = book.createBookMark().apply {
-            chapterIndex = index
-            chapterPos = start
-            chapterName = page.title
-            bookText = page.text.trim()
-        }
-        bookmarkWrite = lifecycleScope.launch {
-            val saved = withContext(IO) { pageBookmarks(book, index, start, start + page.charSize) }
-            if (saved.size > 1) {
-                binding.readMenu.showBookmarks()
-            } else if (saved.singleOrNull()?.content?.isNotBlank() == true ||
-                saved.singleOrNull()?.bookText?.let { it != mark.bookText } == true) {
-                showDialogFragment(BookmarkDialog(saved.single(), 0))
-            } else {
-                withContext(IO) {
-                    if (saved.isEmpty()) appDb.bookmarkDao.insert(mark) else appDb.bookmarkDao.delete(saved.single())
-                }
-                refreshBookmark()
-                toastOnUi(if (saved.isEmpty()) "已添加书签" else "已移除书签")
-            }
         }
     }
 
@@ -2358,10 +2168,7 @@ class ReadBookActivity : BaseReadBookActivity(),
             it.forEach { value ->
                 when (value) {
                     0 -> upSystemUiVisibility()
-                    1 -> {
-                        readView.upBg()
-                        upNavigationBarColor()
-                    }
+                    1 -> readView.upBg()
                     2 -> readView.upStyle()
                     3 -> readView.upBgAlpha()
                     4 -> readView.upPageSlopSquare()

@@ -5,7 +5,7 @@ import androidx.core.graphics.withTranslation
 import io.wanjuan.app.ui.book.read.page.ReadView
 import io.wanjuan.app.ui.book.read.page.entities.PageDirection
 
-class SlidePageDelegate(readView: ReadView, val fade: Boolean = false) : HorizontalPageDelegate(readView) {
+class SlidePageDelegate(readView: ReadView) : HorizontalPageDelegate(readView) {
 
     override fun onAnimStart(animationSpeed: Int) {
         val distanceX: Float
@@ -39,14 +39,6 @@ class SlidePageDelegate(readView: ReadView, val fade: Boolean = false) : Horizon
         ) return
         val distanceX = if (offsetX > 0) offsetX - viewWidth else offsetX + viewWidth
         if (!isRunning) return
-        if (fade && viewWidth > 0) {
-            val fraction = (kotlin.math.abs(offsetX) / viewWidth).coerceIn(0f, 1f)
-            curRecorder.draw(canvas)
-            val layer = canvas.saveLayerAlpha(null, (255 * fraction).toInt())
-            if (mDirection == PageDirection.PREV) prevRecorder.draw(canvas) else nextRecorder.draw(canvas)
-            canvas.restoreToCount(layer)
-            return
-        }
         if (mDirection == PageDirection.PREV) {
             canvas.withTranslation(distanceX + viewWidth) {
                 curRecorder.draw(this)

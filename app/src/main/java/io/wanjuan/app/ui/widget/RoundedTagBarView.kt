@@ -47,7 +47,6 @@ class RoundedTagBarView @JvmOverloads constructor(
     private var items = emptyList<Item>()
     private var selectedIndex = RecyclerView.NO_POSITION
     private var underline = false
-    private var pills = false
     private val selection = SegmentSelection()
     private val selectedText = WindowStyle.selectionContent(context)
     private val activeText get() = if (underline) context.accentColor else selectedText
@@ -83,21 +82,9 @@ class RoundedTagBarView @JvmOverloads constructor(
     /** Use a slim selection marker on content pages while retaining the scroll and long press behavior. */
     fun useUnderlineStyle() {
         if (underline) return
-        pills = false
         underline = true
         clipToOutline = false
         background = null
-        setPadding(0, 0, 0, 0)
-        recyclerView.setPadding(0, 0, 0, 0)
-        adapter.notifyDataSetChanged()
-    }
-
-    fun usePillStyle() {
-        if (pills) return
-        pills = true
-        underline = false
-        background = null
-        card.cornerRadius = 22f.dpToPx()
         setPadding(0, 0, 0, 0)
         recyclerView.setPadding(0, 0, 0, 0)
         adapter.notifyDataSetChanged()
@@ -234,18 +221,13 @@ class RoundedTagBarView @JvmOverloads constructor(
             holder.textView.isSelected = position == selectedIndex
             holder.textView.setTextColor(selection.labelColor(position, activeText, normalText))
             if (underline) holder.textView.apply {
-                if (layoutParams.height != LayoutParams.MATCH_PARENT) layoutParams.height = LayoutParams.MATCH_PARENT
-                background = null
-                textSize = 15f
-                setPadding(9.dpToPx(), 0, 9.dpToPx(), 3.dpToPx())
+                if (layoutParams.height != LayoutParams.MATCH_PARENT) {
+                    layoutParams = layoutParams.apply { height = LayoutParams.MATCH_PARENT }
+                    background = null
+                    textSize = 14f
+                    setPadding(10.dpToPx(), 0, 10.dpToPx(), 3.dpToPx())
+                }
                 setTypeface(Typeface.DEFAULT, if (isSelected) Typeface.BOLD else Typeface.NORMAL)
-            }
-            if (pills) holder.textView.apply {
-                setTypeface(Typeface.DEFAULT, Typeface.NORMAL)
-                textSize = 14f
-                layoutParams.height = LayoutParams.MATCH_PARENT
-                setPadding(16.dpToPx(), 0, 16.dpToPx(), 0)
-                background = if (isSelected) null else io.wanjuan.app.lib.theme.GlassStyle.surface(context, 22)
             }
             holder.textView.setOnClickListener {
                 val bindingPosition = holder.bindingAdapterPosition

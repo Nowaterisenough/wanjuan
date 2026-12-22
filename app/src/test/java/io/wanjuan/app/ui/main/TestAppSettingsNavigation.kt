@@ -56,7 +56,7 @@ class TestAppSettingsNavigation {
         val defaults = all.associate { it.getAttribute("android:key") to it.getAttribute("android:defaultValue") }
         assertEquals(all.size, defaults.size)
         assertEquals("true", defaults["showDiscovery"])
-        assertEquals("true", defaults["showRss"])
+        assertEquals("false", defaults["showRss"])
         assertEquals("auto", defaults["language"])
         assertEquals("bookshelf", defaults["defaultHomePage"])
         assertEquals("false", defaults["webService"])
