@@ -3,7 +3,8 @@
     <color name="launcher_background">#FF4496D3</color>
     <color name="primary">@color/accent</color>
     <color name="primaryDark">@color/accent</color>
-    <color name="accent">#176457</color>
+    <color name="wanjuan_green">#176457</color>
+    <color name="accent">@color/wanjuan_green</color>
 
     <color name="disabled">@color/md_light_disabled</color>
 
