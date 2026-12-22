@@ -37,7 +37,8 @@ internal fun ReadMenuWorkbench.option(parent: LinearLayout, title: String, summa
         addView(text(title, 15), LayoutParams(0, -2, 1f))
         if (summary.isNotBlank()) addView(text(summary, 13, palette.secondary).apply {
             maxLines = 1
-            maxWidth = dp(145)
+            maxWidth = dp(174)
+            ellipsize = android.text.TextUtils.TruncateAt.END
         }, LayoutParams(-2, -2).apply { marginEnd = dp(12) })
         addView(icon(R.drawable.ic_lucide_chevron_right, "", palette.text, 16).apply {
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -130,17 +131,30 @@ internal fun ReadMenuWorkbench.toggleOption(
 
 internal fun ReadMenuWorkbench.rangeOption(
     parent: LinearLayout, title: String, value: Int, range: IntRange,
-    divider: Boolean = true, format: (Int) -> String = { it.toString() }, change: (Int) -> Unit
+    divider: Boolean = true, format: (Int) -> String = { it.toString() }, numeric: Boolean = true, change: (Int) -> Unit
 ) {
     val line = control(parent, divider)
-    line.addView(text(title, 15), LayoutParams(-2, -2).apply { marginEnd = dp(4) })
+    val label = text(title, 15)
+    line.addView(label, LayoutParams(-2, dp(48)).apply { marginEnd = dp(4) })
     val number = text(format(value), 14, palette.accentText).apply {
         minWidth = dp(40)
         gravity = Gravity.END or Gravity.CENTER_VERTICAL
     }
-    line.addView(readerSlider(title, value, range.first, range.last,
-        preview = { number.text = format(it) }, change = change), LayoutParams(0, dp(48), 1f))
-    line.addView(number)
+    val seek = readerSlider(title, value, range.first, range.last,
+        preview = { number.text = format(it) }, change = change)
+    line.addView(seek, LayoutParams(0, dp(48), 1f))
+    line.addView(number, LayoutParams(-2, dp(48)))
+    if (numeric) {
+        val enter = View.OnClickListener {
+            numberDialog(title, seek.progress + range.first, range.first, range.last) {
+                seek.progress = it - range.first
+                number.text = format(it)
+                change(it)
+            }
+        }
+        label.setOnClickListener(enter)
+        number.setOnClickListener(enter)
+    }
 }
 
 internal fun ReadMenuWorkbench.mainAction(parent: LinearLayout, title: String, symbol: Int? = null, action: () -> Unit) {

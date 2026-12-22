@@ -4,16 +4,13 @@ import android.content.Intent
 import android.graphics.Color
 import android.view.Gravity
 import android.view.View
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.LinearLayout.LayoutParams
 import androidx.appcompat.app.AlertDialog
-import androidx.core.net.toUri
 import io.wanjuan.app.R
 import io.wanjuan.app.help.config.AppConfig
 import io.wanjuan.app.help.config.ReadBookConfig
 import io.wanjuan.app.help.config.ThemeConfig
-import io.wanjuan.app.help.glide.ImageLoader
 import io.wanjuan.app.ui.book.read.ReadMenuWorkbench.Advanced
 import io.wanjuan.app.ui.book.read.ReadMenuWorkbench.Page
 import io.wanjuan.app.ui.book.read.config.ReaderUiStyle as Ui
@@ -27,50 +24,15 @@ internal fun ReadMenuWorkbench.previewLabel(name: String, selected: Boolean) =
         maxLines = 1
     }
 
-internal fun ReadMenuWorkbench.buildBackground(body: LinearLayout) {
-    commentColorRow(body)
-    body.addView(choiceBar(listOf("纯色", "纸张", "图片"), backgroundCategory) {
-        backgroundCategory = it
-        refresh()
-    })
-    val colors = if (AppConfig.isNightTheme) listOf("墨蓝" to "#131C29", "石墨" to "#282D35", "暖灰" to "#332D27", "深绿" to "#20332B", "纯黑" to "#000000")
-        else listOf("纸白" to "#F5F1E7", "暖纸" to "#EEE5D0", "青绿" to "#DCE5D4", "雾蓝" to "#DCE5E8", "纯白" to "#FFFFFF")
-    val assets = if (backgroundCategory == 1) ReaderBackgrounds.paper else ReaderBackgrounds.pictures
-    val entries = if (backgroundCategory == 0) colors.map { Triple(it.first, 0, it.second) } else assets.map { Triple(it.substringBeforeLast('.'), 1, it) }
-    entries.chunked(3).forEach { items ->
-        val line = row()
-        items.forEach { (name, type, value) ->
-            val selected = ReadBookConfig.durConfig.curBgType() == type && ReadBookConfig.durConfig.curBgStr().equals(value, true)
-            val card = column().apply {
-                isSelected = selected
-                if (selected) background = rounded(palette.selected, 9)
-                setOnClickListener { ReadBookConfig.durConfig.setCurBg(type, value); changed(true) }
-            }
-            val preview = ImageView(context).apply {
-                scaleType = ImageView.ScaleType.CENTER_CROP
-                background = rounded(if (type == 0) Color.parseColor(value) else palette.well, 9, if (selected) accent else palette.line)
-                clipToOutline = true
-                contentDescription = name
-                if (type == 1) ImageLoader.load(context, "file:///android_asset/bg/$value".toUri()).into(this)
-                if (AppConfig.isNightTheme && type == 1) alpha = .65f
-            }
-            card.addView(preview, LayoutParams(-1, dp(Ui.CONTROL_NORMAL)))
-            card.addView(previewLabel(name, selected), LayoutParams(-1, dp(23)))
-            line.addView(card, LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
-        }
-        repeat(3 - items.size) { line.addView(View(context), LayoutParams(0, 1, 1f)) }
-        body.addView(line, LayoutParams(-1, -2).apply { topMargin = dp(6) })
-    }
-    actionRow(body, "自选图片与颜色", "更多调校") { show(Page.BACKGROUND_DETAILS) }
-}
-
 internal fun ReadMenuWorkbench.buildBackgroundDetails(body: LinearLayout) {
-    actionRow(body, "选择图片或自定义颜色") { advanced(Advanced.BACKGROUND) }
+    actionRow(body, "自选图片") { advanced(Advanced.IMAGE_IMPORT) }
+    actionRow(body, "纸张颜色") { advanced(Advanced.PAPER_COLOR) }
     actionRow(body, "文字颜色") { advanced(Advanced.TEXT_COLOR) }
-    slider(body, "透明度", ReadBookConfig.bgAlpha, 0, 100, { "$it%" }) { ReadBookConfig.bgAlpha = it; changed(flags = arrayListOf(3)) }
+    actionRow(body, "高级样式", "墨色、下划线、导入与导出") { advanced(Advanced.BACKGROUND) }
+    slider(body, "不透明度", ReadBookConfig.bgAlpha, 0, 100, { "$it%" }) { ReadBookConfig.bgAlpha = it; changed(flags = arrayListOf(3)) }
 }
 
-private fun ReadMenuWorkbench.commentColorRow(body: LinearLayout) {
+internal fun ReadMenuWorkbench.commentColorRow(body: LinearLayout) {
     val summary = ThemeConfig.getCommentIndicatorColor(context)
         ?: context.getString(R.string.theme_color_follow_source)
     actionRow(body, context.getString(R.string.theme_comment_indicator), summary) {

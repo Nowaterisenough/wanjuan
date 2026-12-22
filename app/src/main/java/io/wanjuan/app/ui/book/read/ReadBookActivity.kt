@@ -96,6 +96,7 @@ import io.wanjuan.app.ui.book.searchContent.SearchResult
 import io.wanjuan.app.model.SourceCallBack
 import io.wanjuan.app.ui.book.source.edit.BookSourceEditActivity
 import io.wanjuan.app.ui.font.FontSelectDialog
+import io.wanjuan.app.ui.font.ReaderFontLibrary
 import io.wanjuan.app.ui.book.toc.TocActivityResult
 import io.wanjuan.app.ui.book.toc.rule.TxtTocRuleDialog
 import io.wanjuan.app.ui.browser.WebViewActivity
@@ -170,21 +171,43 @@ class ReadBookActivity : BaseReadBookActivity(),
     LayoutProgressListener {
 
     private val importReaderFontFiles = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        if (uris.isNotEmpty()) lifecycleScope.launch {
+        if (uris.isEmpty()) return@registerForActivityResult
+        val owner = ReadBook.book?.bookUrl
+        lifecycleScope.launch {
             val results = withContext(IO) {
                 uris.distinct().map { uri ->
-                    runCatching { io.wanjuan.app.ui.font.ReaderFontLibrary.import(this@ReadBookActivity, uri) }
+                    runCatching { ReaderFontLibrary.import(this@ReadBookActivity, uri) }
                 }
             }
-            val imported = results.count { it.isSuccess }
-            val failed = results.size - imported
-            toastOnUi(when {
-                imported == 0 -> results.firstOrNull()?.exceptionOrNull()?.localizedMessage ?: "导入失败"
-                failed > 0 -> "已导入 $imported 个字体，$failed 个失败。点选字体后应用。"
-                else -> "已导入 $imported 个字体，点选字体后应用。"
-            })
+            if (owner != ReadBook.book?.bookUrl) return@launch
+            val imported = results.mapNotNull { it.getOrNull() }.distinctBy { it.path }
+            val failed = results.count { it.isFailure }
+            when {
+                imported.isEmpty() -> toastOnUi(results.first().exceptionOrNull()?.localizedMessage ?: "导入失败")
+                failed > 0 -> toastOnUi("已导入 ${imported.size} 款，$failed 款失败")
+                imported.size == 1 -> selectFont(imported.single().path)
+                else -> toastOnUi("已导入 ${imported.size} 款字体")
+            }
             binding.readMenu.showWorkbenchPage(ReadMenuWorkbench.Page.FONTS)
         }
+    }
+
+    private val importReaderImage = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@registerForActivityResult
+        val owner = ReadBook.book?.bookUrl
+        lifecycleScope.launch {
+            val image = withContext(IO) {
+                runCatching { ReaderBackgroundLibrary.import(this@ReadBookActivity, uri) }
+            }.getOrElse {
+                toastOnUi(it.localizedMessage ?: "图片导入失败")
+                return@launch
+            }
+            if (owner == ReadBook.book?.bookUrl) binding.readMenu.applyImportedBackground(image.name)
+        }
+    }
+
+    fun importReaderBackground() {
+        importReaderImage.launch(arrayOf("image/*"))
     }
 
     fun importReaderFonts() {
@@ -1560,6 +1583,7 @@ class ReadBookActivity : BaseReadBookActivity(),
     override fun selectFont(path: String) {
         if (path != ReadBookConfig.textFont || path.isEmpty()) {
             ReadBookConfig.textFont = path
+            ReadBookConfig.systemTypeface = 0
             ReadBookConfig.save()
             binding.readMenu.reset()
             postEvent(EventBus.UP_CONFIG, arrayListOf(2, 5))
@@ -1957,6 +1981,7 @@ class ReadBookActivity : BaseReadBookActivity(),
         when (dialogId) {
             TEXT_COLOR -> {
                 setCurTextColor(color)
+                ReadBookConfig.save()
                 postEvent(EventBus.UP_CONFIG, arrayListOf(2, 6, 9, 11))
                 if (AppConfig.readBarStyleFollowPage) {
                     postEvent(EventBus.UPDATE_READ_ACTION_BAR, true)
@@ -1966,6 +1991,7 @@ class ReadBookActivity : BaseReadBookActivity(),
 
             TEXT_ACCENT_COLOR -> {
                 setCurTextAccentColor(color)
+                ReadBookConfig.save()
                 postEvent(EventBus.UP_CONFIG, arrayListOf(2, 6, 9, 11))
                 if (AppConfig.readBarStyleFollowPage) {
                     postEvent(EventBus.UPDATE_READ_ACTION_BAR, true)
@@ -1974,6 +2000,8 @@ class ReadBookActivity : BaseReadBookActivity(),
 
             BG_COLOR -> {
                 setCurBg(0, "#${color.hexString}")
+                if (ReadBookConfig.bgAlpha == 0) ReadBookConfig.bgAlpha = 100
+                ReadBookConfig.save()
                 postEvent(EventBus.UP_CONFIG, arrayListOf(1))
                 if (AppConfig.readBarStyleFollowPage) {
                     postEvent(EventBus.UPDATE_READ_ACTION_BAR, true)
@@ -2027,12 +2055,12 @@ class ReadBookActivity : BaseReadBookActivity(),
     private fun fitPageToMenu() = binding.run {
         if (!readMenu.isVisible) return@run
         val toolbar = readMenu.findViewById<View>(R.id.title_bar_shell)
-        val dock = readMenu.findViewById<View>(R.id.bottom_menu)
+        val panelTop = readMenu.visiblePanelTop()
         val rail = if (chapterProgressMinimapPanel.isVisible) {
             resources.getDimensionPixelSize(R.dimen.reader_minimap_width) + 14.dpToPx()
         } else 0
-        val gap = if (dock.top - toolbar.bottom >= 210.dpToPx()) 46 else 20
-        readView.curPage.fitMenu(toolbar.bottom + gap.dpToPx(), dock.top - 4.dpToPx(), rail, readMenu.isExpandedPanelVisible)
+        val gap = if (panelTop - toolbar.bottom >= 210.dpToPx()) 46 else 20
+        readView.curPage.fitMenu(toolbar.bottom + gap.dpToPx(), panelTop - 4.dpToPx(), rail, readMenu.isExpandedPanelVisible)
     }
 
     override fun onMenuShow() {
@@ -2211,7 +2239,10 @@ class ReadBookActivity : BaseReadBookActivity(),
             it.forEach { value ->
                 when (value) {
                     0 -> upSystemUiVisibility()
-                    1 -> readView.upBg()
+                    1 -> {
+                        readView.upBg()
+                        upNavigationBarColor()
+                    }
                     2 -> readView.upStyle()
                     3 -> readView.upBgAlpha()
                     4 -> readView.upPageSlopSquare()

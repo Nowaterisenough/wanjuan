@@ -32,7 +32,7 @@ internal fun ReadMenuWorkbench.buildAloud(body: LinearLayout) {
     }
     val rate = AppConfig.speechRatePlay
     rangeOption(body, "语速", rate, 0..maxOf(15, rate),
-        format = { if (it % 10 == 5) "${(it + 5) / 10}×" else String.format(Locale.ROOT, "%.1f×", (it + 5) / 10f) }) {
+        format = { if (it % 10 == 5) "${(it + 5) / 10}×" else String.format(Locale.ROOT, "%.1f×", (it + 5) / 10f) }, numeric = false) {
         AppConfig.ttsFlowSys = false
         setSpeechRate(it)
     }

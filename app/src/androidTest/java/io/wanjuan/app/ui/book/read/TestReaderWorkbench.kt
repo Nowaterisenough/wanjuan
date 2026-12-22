@@ -144,19 +144,24 @@ class TestReaderWorkbench {
                 val target = if (field.isClickable) field else field.parent as View
                 assertTrue(label, target.performClick())
             }
+            menu.openSetting("readerFont")
+            click("导入字体")
             menu.show(ReadMenuWorkbench.Page.FONTS, false)
             click("＋ 导入")
             menu.show(ReadMenuWorkbench.Page.BACKGROUND_DETAILS, false)
-            click("选择图片或自定义颜色")
+            click("自选图片")
+            click("纸张颜色")
             click("文字颜色")
+            click("高级样式")
             menu.show(ReadMenuWorkbench.Page.ALOUD, false)
-            click("朗读引擎")
-            click("播放选项")
+            click("朗读声音")
+            menu.descendants.first { it.contentDescription == "更多" }.performClick()
             assertEquals(ReadMenuWorkbench.Page.ALOUD_DETAILS, menu.page)
             menu.goBack()
             assertEquals(ReadMenuWorkbench.Page.ALOUD, menu.page)
-            assertEquals(listOf(ReadMenuWorkbench.Advanced.FONT_IMPORT,
-                ReadMenuWorkbench.Advanced.BACKGROUND, ReadMenuWorkbench.Advanced.TEXT_COLOR,
+            assertEquals(listOf(ReadMenuWorkbench.Advanced.FONT_IMPORT, ReadMenuWorkbench.Advanced.FONT_IMPORT,
+                ReadMenuWorkbench.Advanced.IMAGE_IMPORT, ReadMenuWorkbench.Advanced.PAPER_COLOR,
+                ReadMenuWorkbench.Advanced.TEXT_COLOR, ReadMenuWorkbench.Advanced.BACKGROUND,
                 ReadMenuWorkbench.Advanced.VOICE), calls)
         }
     }
@@ -201,7 +206,7 @@ class TestReaderWorkbench {
             } else listOf(v)
             slots[3].performClick()
             val pager = descendants(menu).filterIsInstance<ViewPager>().single()
-            for ((index, name) in listOf("文字", "版式", "背景").withIndex()) {
+            for ((index, name) in listOf("文字", "页面", "背景").withIndex()) {
                 descendants(menu).filterIsInstance<TextView>().first { it.text == name }.performClick()
                 assertSame(pager, descendants(menu).filterIsInstance<ViewPager>().single())
                 assertEquals(index, pager.currentItem)

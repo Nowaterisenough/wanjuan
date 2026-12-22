@@ -225,6 +225,15 @@ class ReadMenu @JvmOverloads constructor(
         if (isVisible) workbench.refreshProgress()
     }
 
+    internal fun visiblePanelTop(): Int {
+        if (editor?.isVisible != true) return binding.bottomMenu.top
+        val panel = findViewById<View>(R.id.layout_margin_adjust_panel)
+        val bounds = Rect()
+        panel.getDrawingRect(bounds)
+        offsetDescendantRectToMyCoords(panel, bounds)
+        return bounds.top
+    }
+
     private fun showEditor(mode: ReadMarginPreviewView.Mode) {
         val controls = editor ?: ReaderLayoutEditor(
             this, binding.readerLayoutEditorStub.inflate(),
@@ -233,6 +242,7 @@ class ReadMenu @JvmOverloads constructor(
         ).also { editor = it }
         workbench.setLayoutEditorVisible(true)
         controls.show(mode, bgColor)
+        callBack.onReadMenuExpandedPanelVisibilityChanged(true)
     }
 
     private fun dismissEditor() {
@@ -260,6 +270,7 @@ class ReadMenu @JvmOverloads constructor(
             ReadMenuWorkbench.Advanced.TITLE -> showEditor(ReadMarginPreviewView.Mode.Title)
             ReadMenuWorkbench.Advanced.HEADER -> showEditor(ReadMarginPreviewView.Mode.Header)
             ReadMenuWorkbench.Advanced.FOOTER -> showEditor(ReadMarginPreviewView.Mode.Footer)
+            ReadMenuWorkbench.Advanced.IMAGE_IMPORT -> (activity as? ReadBookActivity)?.importReaderBackground()
             ReadMenuWorkbench.Advanced.BACKGROUND -> activity?.showDialogFragment<BgTextConfigDialog>()
             ReadMenuWorkbench.Advanced.PAPER_COLOR -> pickTextColor(paper = true)
             ReadMenuWorkbench.Advanced.TEXT_COLOR -> pickTextColor()
@@ -483,6 +494,7 @@ class ReadMenu @JvmOverloads constructor(
             editor?.isVisible == true -> {
                 dismissEditor()
                 workbench.refresh()
+                callBack.onReadMenuExpandedPanelVisibilityChanged(workbench.expanded)
             }
             workbench.expanded -> workbench.goBack()
             else -> runMenuOut()
@@ -610,6 +622,12 @@ class ReadMenu @JvmOverloads constructor(
 
     fun refreshLayoutEditor() {
         editor?.refreshIfVisible(bgColor)
+    }
+
+    internal fun applyImportedBackground(name: String) {
+        workbench.backgroundCategory = 2
+        workbench.applyReaderBackground(2, name)
+        showWorkbenchPage(ReadMenuWorkbench.Page.BACKGROUND)
     }
 
     fun refreshAppearance() {
