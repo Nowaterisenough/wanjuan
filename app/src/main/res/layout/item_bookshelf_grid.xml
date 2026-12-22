@@ -81,15 +81,41 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/bookshelf_grid_title_spacing"
             android:ellipsize="end"
-            android:gravity="top|center_horizontal"
+            android:gravity="start"
+            android:textStyle="bold"
             android:includeFontPadding="false"
-            android:lines="2"
+            android:maxLines="1"
             android:scrollbars="none"
             android:text="@string/book_name"
             android:textColor="@color/primaryText"
             android:textSize="@dimen/bookshelf_grid_title_size"
             tools:ignore="RtlHardcoded,RtlSymmetry" />
 
+        <LinearLayout
+            android:id="@+id/grid_metadata"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:gravity="center_vertical">
+
+            <TextView
+                android:id="@+id/grid_author"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:textSize="12sp"
+                android:textColor="@color/secondaryText" />
+
+            <TextView
+                android:id="@+id/grid_progress"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="3dp"
+                android:textSize="11sp"
+                android:textColor="@color/secondaryText" />
+        </LinearLayout>
     </LinearLayout>
 
     <View

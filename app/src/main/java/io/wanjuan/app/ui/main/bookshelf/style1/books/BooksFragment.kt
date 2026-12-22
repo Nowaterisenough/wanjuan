@@ -14,6 +14,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.RecyclerView.Adapter.StateRestorationPolicy
 import io.wanjuan.app.R
+import io.wanjuan.app.ui.main.bookshelf.ShelfFilter
 import io.wanjuan.app.base.BaseFragment
 import io.wanjuan.app.constant.AppConst
 import io.wanjuan.app.constant.AppLog
@@ -234,6 +235,14 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books),
         binding.refreshLayout.isEnabled = enable || SyncManager.isEnabled
     }
 
+    private var shelfFilter = ShelfFilter.ALL
+
+    internal fun setShelfFilter(filter: ShelfFilter) {
+        if (shelfFilter == filter) return
+        shelfFilter = filter
+        if (view != null) upRecyclerData()
+    }
+
     fun setBookTagFilter(tag: String) {
         val normalized = tag.trim()
         if (bookTagFilter == normalized) return
@@ -269,10 +278,8 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books),
                     else -> list.sortedByDescending { it.durChapterTime }
                 }
             }.map { list ->
-                val filteredList = if (bookTagFilter.isBlank()) {
-                    list
-                } else {
-                    list.filter { it.hasCustomTag(bookTagFilter) }
+                val filteredList = list.filter {
+                    shelfFilter.accepts(it) && (bookTagFilter.isBlank() || it.hasCustomTag(bookTagFilter))
                 }
                 Triple(list, filteredList, ShelfSeries.fold(filteredList))
             }.flowWithLifecycleAndDatabaseChangeFirst(
@@ -286,6 +293,9 @@ class BooksFragment() : BaseFragment(R.layout.fragment_books),
                     ?.onBooksChanged(groupId, allBooks)
                 visibleBooks = list
                 binding.tvEmptyMsg.isGone = rows.isNotEmpty()
+                if (rows.isEmpty()) binding.tvEmptyMsg.setText(
+                    if (allBooks.isEmpty()) R.string.bookshelf_empty else R.string.shelf_no_matches
+                )
                 binding.refreshLayout.isEnabled = enableRefresh || SyncManager.isEnabled
                 booksAdapter.setItems(rows)
                 delay(100)

@@ -134,6 +134,14 @@
             android:textSize="13sp" />
     </LinearLayout>
 
+    <include
+        android:id="@+id/shelf_resume"
+        layout="@layout/view_shelf_resume"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:visibility="gone"
+        app:layout_constraintTop_toBottomOf="@id/title_row" />
+
     <FrameLayout
         android:id="@+id/tab_bar_container"
         android:layout_width="0dp"
@@ -143,7 +151,7 @@
         android:layout_marginEnd="@dimen/bookshelf_tag_bar_margin_horizontal"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/title_row">
+        app:layout_constraintTop_toBottomOf="@id/shelf_resume">
 
         <com.qmdeve.liquidglass.widget.LiquidGlassView
             android:id="@+id/tab_bar_glass_view"

@@ -27,6 +27,15 @@
             android:paddingTop="@dimen/bookshelf_title_row_margin_top"
             android:paddingBottom="0dp">
 
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="10dp"
+                android:text="@string/discovery"
+                android:textColor="@color/primaryText"
+                android:textSize="22sp"
+                android:textStyle="bold" />
+
             <LinearLayout
                 android:id="@+id/ll_discover_source_select"
                 android:layout_width="wrap_content"
@@ -36,8 +45,8 @@
                 android:focusable="true"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingStart="0dp"
-                android:paddingEnd="0dp">
+                android:paddingStart="12dp"
+                android:paddingEnd="8dp">
 
                 <TextView
                     android:id="@+id/tv_discover_source_select"
@@ -47,7 +56,7 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="@color/primaryText"
-                    android:textSize="22sp"
+                    android:textSize="15sp"
                     android:textStyle="bold"
                     tools:text="默认书源" />
 

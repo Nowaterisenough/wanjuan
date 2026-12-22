@@ -81,7 +81,7 @@
                 app:horizontalItemTextAppearanceActive="@style/MainNavHorizontalLabel"
                 app:horizontalItemTextAppearanceInactive="@style/MainNavHorizontalLabel"
                 app:iconLabelHorizontalSpacing="5dp"
-                app:labelVisibilityMode="selected"
+                app:labelVisibilityMode="labeled"
                 app:menu="@menu/main_bnv" />
 
         </FrameLayout>

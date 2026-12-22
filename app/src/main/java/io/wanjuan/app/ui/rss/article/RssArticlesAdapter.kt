@@ -1,5 +1,6 @@
 package io.wanjuan.app.ui.rss.article
 
+import io.wanjuan.app.lib.theme.GlassStyle
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.drawable.Drawable
@@ -111,6 +112,7 @@ class RssArticlesAdapter(context: Context, callBack: CallBack, style: Int) :
     }
 
     override fun registerListener(holder: ItemViewHolder, binding: ItemRssArticleBinding) {
+        GlassStyle.pressFeedback(holder.itemView)
         holder.itemView.setOnClickListener {
             getItem(holder.layoutPosition)?.let {
                 callBack.readRss(it)

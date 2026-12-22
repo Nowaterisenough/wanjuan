@@ -15,8 +15,8 @@
 
     <FrameLayout
         android:id="@+id/fl_cover"
-        android:layout_width="72dp"
-        android:layout_height="104dp"
+        android:layout_width="84dp"
+        android:layout_height="116dp"
         android:layout_marginStart="0dp"
         android:layout_marginTop="10dp"
         android:layout_marginBottom="10dp"
@@ -165,7 +165,7 @@
     <View
         android:layout_width="0dp"
         android:layout_height="1dp"
-        android:layout_marginStart="86dp"
+        android:layout_marginStart="98dp"
         android:layout_marginEnd="0dp"
         android:alpha="0.45"
         android:background="@color/divider"

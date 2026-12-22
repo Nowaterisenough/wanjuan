@@ -19,7 +19,7 @@ internal object NavigationSettings {
 
     fun available(prefs: SharedPreferences) = visiblePages(
         prefs.getBoolean(PreferKey.showDiscovery, true),
-        prefs.getBoolean(PreferKey.showRss, false)
+        prefs.getBoolean(PreferKey.showRss, true)
     )
 
     fun home(prefs: SharedPreferences): String =
@@ -27,7 +27,7 @@ internal object NavigationSettings {
 
     fun canMerge(prefs: SharedPreferences): Boolean =
         prefs.getString(PreferKey.bottomBarLayoutMode, "floating") != "sidebar" &&
-            prefs.getBoolean(PreferKey.showDiscovery, true) && prefs.getBoolean(PreferKey.showRss, false)
+            prefs.getBoolean(PreferKey.showDiscovery, true) && prefs.getBoolean(PreferKey.showRss, true)
 
     fun themeValue(value: Any?): String =
         value?.toString()?.toIntOrNull()?.takeIf { it in 0..3 }?.toString() ?: "0"

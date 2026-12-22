@@ -17,6 +17,9 @@
     <string name="search_original_text">Search before replacements</string>
     <string name="expression_invalid">Invalid regular expression</string>
     <string name="reader_search_failed">Search failed. Try again.</string>
+    <string name="shelf_reading">Reading</string>
+    <string name="shelf_unread">Unread</string>
+    <string name="shelf_finished">Finished</string>
     <string name="manga_read_mode">Auto reading</string>
     <string name="manga_tap_mode">Page by page</string>
     <string name="manga_continuous_mode">Continuous scrolling</string>
@@ -31,4 +34,5 @@
     <string name="manga_color_grey">Grayscale</string>
     <string name="manga_color_mode_value">Display mode · %1$s</string>
     <string name="rss_article_history">Subscription history</string>
+    <string name="shelf_no_matches">No books match this filter</string>
 </resources>

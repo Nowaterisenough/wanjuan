@@ -9,6 +9,7 @@ import io.wanjuan.app.data.entities.Book
 import io.wanjuan.app.databinding.ItemBookshelfGrid2Binding
 import io.wanjuan.app.databinding.ItemBookshelfGridBinding
 import io.wanjuan.app.help.config.AppConfig
+import io.wanjuan.app.ui.main.bookshelf.bindCaption
 import io.wanjuan.app.ui.main.bookshelf.updateShelfRefresh
 import io.wanjuan.app.utils.gone
 import io.wanjuan.app.utils.visible
@@ -32,6 +33,7 @@ class BooksAdapterGrid(context: Context, private val callBack: CallBack) :
     ) {
         when (binding) {
             is ItemBookshelfGridBinding -> binding.run {
+                bindCaption(item, showBookname == 0)
                 if (payloads.isEmpty()) {
                     if (showBookname == 0) {
                         tvName.visible()

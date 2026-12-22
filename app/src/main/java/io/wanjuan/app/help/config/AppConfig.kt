@@ -268,11 +268,12 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
         }
 
     var bookshelfLayout: Int
-        get() = appCtx.getPrefInt(PreferKey.bookshelfLayout, 0)
+        get() = appCtx.getPrefInt(PreferKey.bookshelfLayout, 3)
         set(value) {
             val previous = bookshelfLayout
             appCtx.putPrefInt(PreferKey.bookshelfLayout, value)
             if (value in 0..1) {
+                if (previous >= 2) appCtx.putPrefInt(PreferKey.bookshelfGridColumns, previous.coerceAtMost(7))
                 appCtx.putPrefInt(PreferKey.bookshelfListLayout, value)
             } else if (value >= 2) {
                 if (previous in 0..1) appCtx.putPrefInt(PreferKey.bookshelfListLayout, previous)
@@ -365,7 +366,7 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
         }
 
     val showRSS: Boolean
-        get() = appCtx.getPrefBoolean(PreferKey.showRss, false)
+        get() = appCtx.getPrefBoolean(PreferKey.showRss, true)
 
     var bookshelfHiddenTags: Map<Long, Set<String>>
         get() {

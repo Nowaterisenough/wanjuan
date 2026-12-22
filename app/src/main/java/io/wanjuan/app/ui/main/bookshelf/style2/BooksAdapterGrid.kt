@@ -11,6 +11,7 @@ import io.wanjuan.app.databinding.ItemBookshelfGridBinding
 import io.wanjuan.app.databinding.ItemBookshelfGridGroup2Binding
 import io.wanjuan.app.databinding.ItemBookshelfGridGroupBinding
 import io.wanjuan.app.help.config.AppConfig
+import io.wanjuan.app.ui.main.bookshelf.bindCaption
 import io.wanjuan.app.ui.main.bookshelf.BookSeries
 import io.wanjuan.app.ui.main.bookshelf.SeriesShelfView
 import io.wanjuan.app.ui.main.bookshelf.updateShelfRefresh
@@ -92,6 +93,7 @@ class BooksAdapterGrid(context: Context, callBack: CallBack) :
         }
 
         fun onBind(item: Book, position: Int, payloads: MutableList<Any>) = binding.run {
+            bindCaption(item, showBookname != 1)
             if (payloads.isEmpty()) {
                 onBind(item, position)
             } else {

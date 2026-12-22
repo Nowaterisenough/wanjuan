@@ -13,6 +13,8 @@ import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import io.wanjuan.app.R
+import io.wanjuan.app.lib.theme.GlassStyle
+import io.wanjuan.app.lib.theme.applyMistHeader
 import io.wanjuan.app.base.VMBaseFragment
 import io.wanjuan.app.constant.AppLog
 import io.wanjuan.app.constant.SourceType
@@ -72,6 +74,12 @@ class RssFragment() : VMBaseFragment<RssViewModel>(R.layout.fragment_rss), MainF
     private var lastRenderedWebSourceUrl: String? = null
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
+        view.applyMistHeader()
+        with(binding) {
+            GlassStyle.control(llRssSourceSelect)
+            listOf(btnRssSourceSearch, btnRssSourceStar, btnRssSourceRefresh, btnRssSourceLogin).forEach { GlassStyle.control(it) }
+            rvRssTags.useUnderlineStyle()
+        }
         applyWebContainerBottomPadding()
         bindRssActions()
         observeRssSources()

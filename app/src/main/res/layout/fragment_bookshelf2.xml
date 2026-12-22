@@ -44,6 +44,14 @@
         app:layout_constraintEnd_toStartOf="@id/btn_bookshelf_layout_toggle"
         app:layout_constraintTop_toTopOf="@id/title_bar" />
 
+    <include
+        android:id="@+id/shelf_resume"
+        layout="@layout/view_shelf_resume"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:visibility="gone"
+        app:layout_constraintTop_toBottomOf="@id/title_bar" />
+
     <TextView
         android:id="@+id/tv_last_refresh"
         android:layout_width="0dp"
@@ -55,7 +63,7 @@
         android:visibility="invisible"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/title_bar" />
+        app:layout_constraintTop_toBottomOf="@id/shelf_resume" />
 
     <io.wanjuan.app.ui.widget.BookshelfSwipeRefreshLayout
         android:id="@+id/refresh_layout"
@@ -90,7 +98,7 @@
         android:visibility="gone"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/title_bar" />
+        app:layout_constraintTop_toBottomOf="@id/shelf_resume" />
 
     <TextView
         android:id="@+id/tv_empty_msg"
@@ -101,7 +109,7 @@
         android:gravity="center"
         android:text="@string/bookshelf_empty"
         android:visibility="gone"
-        app:layout_constraintTop_toBottomOf="@+id/title_bar"
+        app:layout_constraintTop_toBottomOf="@id/shelf_resume"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintLeft_toLeftOf="parent"
         app:layout_constraintRight_toRightOf="parent"

@@ -10,6 +10,10 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import io.wanjuan.app.R
+import io.wanjuan.app.lib.theme.GlassStyle
+import io.wanjuan.app.lib.theme.applyMistHeader
+import io.wanjuan.app.ui.main.bookshelf.ShelfFilter
+import io.wanjuan.app.ui.main.bookshelf.showShelf
 import io.wanjuan.app.constant.AppConst
 import io.wanjuan.app.constant.AppLog
 import io.wanjuan.app.constant.EventBus
@@ -76,7 +80,12 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
     override var onlyUpdateRead = false
     private var bookshelfMargin = AppConfig.bookshelfMargin
 
+    private var shelfFilter = ShelfFilter.ALL
+
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
+        view.applyMistHeader(325)
+        GlassStyle.control(binding.btnBookshelfAiSeries)
+        GlassStyle.control(binding.btnBookshelfLayoutToggle)
         setSupportToolbar(binding.titleBar.toolbar)
         binding.titleBar.setColorFilter(primaryTextColor)
         binding.btnBookshelfAiSeries.setColorFilter(primaryTextColor)
@@ -240,17 +249,26 @@ class BookshelfFragment2() : BaseBookshelfFragment(R.layout.fragment_bookshelf2)
                         it.durChapterTime
                     }
                 }
-            }.map { it to ShelfSeries.fold(it) }.flowWithLifecycleAndDatabaseChangeFirst(
+            }.map { it to ShelfSeries.fold(it.filter(shelfFilter::accepts)) }.flowWithLifecycleAndDatabaseChangeFirst(
                 viewLifecycleOwner.lifecycle,
                 Lifecycle.State.RESUMED,
                 AppDatabase.BOOK_TABLE_NAME
             ).catch {
                 AppLog.put("书架更新出错", it)
             }.conflate().flowOn(Dispatchers.Default).collect { (list, rows) ->
+                binding.shelfResume.showShelf(this@BookshelfFragment2, list, shelfFilter) {
+                    if (shelfFilter != it) {
+                        shelfFilter = it
+                        initBooksData()
+                    }
+                }
                 books = list
                 shelfRows = rows
                 booksAdapter.updateItems(groupId)
                 binding.tvEmptyMsg.isGone = getItemCount() > 0
+                if (getItemCount() == 0) binding.tvEmptyMsg.setText(
+                    if (list.isEmpty()) R.string.bookshelf_empty else R.string.shelf_no_matches
+                )
                 binding.refreshLayout.isEnabled = enableRefresh || SyncManager.isEnabled
                 delay(100)
             }

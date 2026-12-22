@@ -1,5 +1,6 @@
 package io.wanjuan.app.ui.book.explore
 
+import io.wanjuan.app.lib.theme.GlassStyle
 import android.content.Context
 import android.os.Bundle
 import android.view.ViewGroup
@@ -154,6 +155,7 @@ class ExploreShowAdapter(context: Context, val callBack: CallBack) :
     }
 
     override fun registerListener(holder: ItemViewHolder, binding: ViewBinding) {
+        GlassStyle.pressFeedback(holder.itemView)
         holder.itemView.setOnClickListener {
             getItem(holder.bindingAdapterPosition - getHeaderCount())?.let {
                 callBack.showBookInfo(it)

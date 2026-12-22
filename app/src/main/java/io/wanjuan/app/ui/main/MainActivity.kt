@@ -1024,6 +1024,12 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
         }
     }
 
+    private fun navigationTint() = androidx.core.graphics.ColorUtils.blendARGB(
+        ContextCompat.getColor(this, R.color.background_card),
+        WindowStyle.selectionFill(this),
+        if (AppConfig.isNightTheme) .28f else .17f
+    )
+
     private fun createBottomNavigationIndicatorBackground(): GradientDrawable {
         return GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
@@ -1031,7 +1037,8 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
             if (AppConfig.isEInkMode) {
                 setColor(primaryColor)
             } else {
-                setColor(WindowStyle.selectionFill(this@MainActivity))
+                setColor(navigationTint())
+                setStroke(1.dpToPx(), 0x55ffffff)
             }
         }
     }
@@ -1051,7 +1058,8 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
         if (!AppConfig.isEInkMode) {
             val surface = ContextCompat.getColor(this@MainActivity, R.color.background_card)
             val ink = ContextCompat.getColor(this@MainActivity, R.color.primaryText)
-            val active = WindowStyle.selectionContent(this@MainActivity)
+            val tint = WindowStyle.accent(this@MainActivity)
+            val active = if (androidx.core.graphics.ColorUtils.calculateContrast(tint, navigationTint()) >= 4.5) tint else ink
             val normal = androidx.core.graphics.ColorUtils.blendARGB(surface, ink, .72f)
             val colors = ColorStateList(
                 arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf(android.R.attr.state_selected), intArrayOf()),
@@ -1074,10 +1082,10 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
             typeface = Typeface.DEFAULT_BOLD
         }
         val labelWidth = items.maxOf { labelPaint.measureText(it.title.toString()) }
-        val horizontal = cell >= itemIconSize + iconLabelHorizontalSpacing + labelWidth + 12.dpToPx()
+        val horizontal = resources.configuration.screenWidthDp >= 600 && cell >= itemIconSize + iconLabelHorizontalSpacing + labelWidth + 12.dpToPx()
         itemGravity = if (horizontal) NavigationBarView.ITEM_GRAVITY_CENTER else NavigationBarView.ITEM_GRAVITY_TOP_CENTER
         itemIconGravity = if (horizontal) NavigationBarView.ITEM_ICON_GRAVITY_START else NavigationBarView.ITEM_ICON_GRAVITY_TOP
-        labelVisibilityMode = if (horizontal) NavigationBarView.LABEL_VISIBILITY_LABELED else NavigationBarView.LABEL_VISIBILITY_SELECTED
+        labelVisibilityMode = NavigationBarView.LABEL_VISIBILITY_LABELED
         // Material wraps horizontal items to their labels. Give each destination the same hit area.
         items.forEach { item ->
             findViewById<View>(item.itemId)?.findViewById<View>(
@@ -1309,8 +1317,8 @@ class MainActivity : VMBaseActivity<ActivityMainBinding, MainViewModel>(),
             .alpha(1f)
             .scaleX(1f)
             .scaleY(1f)
-            .setDuration(180L)
-            .setInterpolator(bottomGlassPulseInterpolator)
+            .setDuration(310L)
+            .setInterpolator(android.view.animation.OvershootInterpolator(0.8f))
             .start()
     }
 
